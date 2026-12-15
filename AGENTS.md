@@ -14,6 +14,6 @@ cargo build --locked --lib --target wasm32-unknown-unknown --all-features
 RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps --all-features
 ```
 
-Do not edit src/terms.rs by hand. Follow docs/ephemeris.md for offline regeneration and record the impact of time-scale updates. Use only public, redistributable test sources. Never commit credentials or personal birth data. Do not publish packages or create releases without explicit approval.
+Do not hand-edit src/terms.rs or src/eot.rs. Follow docs/ephemeris.md and docs/solar-time.md for offline regeneration and record the impact of time-scale updates. Use only public, redistributable test sources. Never commit credentials or personal birth data. Do not publish packages or create releases without explicit approval.
 
-M1 covers four pillars and 24 solar terms. Next, evaluate lunisolar conversion, including leap months and the 2033 winter-solstice case, before adding alternate year rules. Avoid adding a workspace or bindings until a second consumer needs them.
+M2 adds mean and apparent clocks. Preserve civil compatibility and the instant/label separation. Proptest uses a fixed seed and shrinks failures. Retain the minimal case as a named regression. Evaluate DUT1 and update sensitivity before claiming subsecond physical accuracy. Avoid adding a workspace or bindings until a second consumer needs them.

@@ -1,4 +1,4 @@
-//! Four Pillars on a Gregorian civil clock, with global solar-term boundaries.
+//! Four Pillars on civil, mean or apparent solar clocks, with global solar-term boundaries.
 //!
 //! ```
 //! use wanxiang::{DateTime, DayBoundary, four_pillars};
@@ -13,13 +13,14 @@
 //! For a named zone, enable `iana` and use `resolve_local`. No host clock
 //! or default time zone is consulted. See the repository for time scales.
 
+mod eot;
 mod ganzhi;
+mod solar;
 mod terms;
 
-#[cfg(feature = "iana")]
-pub use chrono::NaiveDateTime;
-pub use chrono::{DateTime, FixedOffset};
+pub use chrono::{DateTime, FixedOffset, NaiveDateTime, TimeDelta};
 use chrono::{Datelike, Timelike};
+pub use solar::{Clock, Longitude, clock_time, equation_of_time};
 #[cfg(feature = "iana")]
 mod zone;
 pub use ganzhi::{Branch, GanZhi, Stem};
@@ -34,11 +35,11 @@ pub use zone::{Tz, resolve_local};
 /// All three policies agree at other times. Choose explicitly.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum DayBoundary {
-    /// Use the civil date for both the day and the hour stem.
+    /// Use the selected date for both the day and the hour stem.
     Midnight,
     /// Advance both the day and the hour stem basis at 23:00.
     ZiStart,
-    /// Keep the civil day, deriving the hour stem from the following day.
+    /// Keep the selected day, deriving the hour stem from the following day.
     SplitZi,
 }
 
@@ -61,6 +62,8 @@ pub struct FourPillars {
 pub enum Error {
     /// Local Gregorian year is outside 1900–2052.
     OutOfRange,
+    /// Longitude must be finite and within ±180 degrees.
+    InvalidLongitude,
     /// Input denotes a leap second.
     LeapSecond,
     /// No such IANA identifier in this database.
@@ -75,6 +78,7 @@ impl std::fmt::Display for Error {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(match self {
             Self::OutOfRange => "supported civil years are 1900 through 2052",
+            Self::InvalidLongitude => "expected a finite longitude from -180 to 180 degrees",
             Self::LeapSecond => "leap-second input is unsupported",
             Self::NonexistentTime => "time is in a local clock gap",
             Self::UnknownZone => "unknown IANA time zone",
@@ -123,14 +127,30 @@ pub fn four_pillars(
     birth: DateTime<FixedOffset>,
     boundary: DayBoundary,
 ) -> Result<FourPillars, Error> {
-    if birth.timestamp_subsec_nanos() >= 1_000_000_000 {
-        return Err(Error::LeapSecond);
-    }
-    let clock = birth
-        .naive_utc()
-        .checked_add_offset(*birth.offset())
-        .ok_or(Error::OutOfRange)?;
-    let year = clock.year();
+    four_pillars_with_clock(birth, boundary, Clock::Civil)
+}
+
+/// Compute the day and hour on a selected clock. The physical instant alone
+/// determines the solar year and month, even when the clock crosses a jie.
+/// The input must be a non-leap second in local years 1900–2052.
+///
+/// ```
+/// use wanxiang::{Clock, DateTime, DayBoundary, Longitude, four_pillars_with_clock};
+/// let birth = DateTime::parse_from_rfc3339("2024-02-04T16:30:00+08:00")?;
+/// let clock = Clock::LocalApparent(Longitude::from_degrees(116.4)?);
+/// let chart = four_pillars_with_clock(birth, DayBoundary::SplitZi, clock)?;
+/// assert_eq!(chart.year.to_string(), "甲辰");
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
+// Inline both dispatch points to let civil-only binaries omit the solar table.
+#[inline]
+pub fn four_pillars_with_clock(
+    birth: DateTime<FixedOffset>,
+    boundary: DayBoundary,
+    mode: Clock,
+) -> Result<FourPillars, Error> {
+    let civil = solar::civil_time(birth)?;
+    let year = civil.year();
     // Even at extreme offsets the first and last jie fall inside the same
     // local year. The first two jie open Chou and Yin respectively.
     let terms = year_terms(year)?;
@@ -140,6 +160,7 @@ pub fn four_pillars(
     let year_index = solar_year - 4;
     let month_from_yin = (jie + 10) % 12;
 
+    let clock = solar::read_clock(birth, civil, mode);
     // At local noon, JDN = days from CE + 1,721,425. Jia-Zi is JDN 11 mod 60.
     let day = clock.num_days_from_ce() + 1_721_425 - 11;
     let late_zi = clock.hour() == 23;
