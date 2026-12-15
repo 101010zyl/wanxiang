@@ -3,13 +3,17 @@
 ## Proposed rule
 
 Take an offset timestamp (civil year 1900–2052, no leap seconds), a
-[selected clock](../solar-time.md) and one day policy. Reject unsupported
-inputs before calculating. Use the original instant for year and month.
-Use the selected **label**, including its date carry, for day and hour.
+[selected clock](../solar-time.md) and one day policy. The chart rejects
+a leap second (`LeapSecond`) or an unsupported year (`OutOfRange`).
+See [WX-T](time.md) for validation and clock limits. Use the original
+instant for year and month. Use the selected **label**, including its
+date carry, for day and hour.
 All four results are cycle indices modulo 60, with 甲子 at 0. Use
-nonnegative remainders, including for dates before an anchor.
+nonnegative remainders, including for dates before an anchor. Read stem
+and branch as [indices](relations.md) modulo 10 and 12 respectively.
 
-**Events.** For civil year Y, column i of the [term table](../ephemeris.md)
+**Events.** In row Y − 1900 for civil year Y, each column i (0–23)
+of the [term table](../ephemeris.md)
 represents an apparent geocentric solar longitude of (285 + 15i) mod 360
 degrees. The physical model uses DE421 and the true ecliptic of date.
 The table rounds to the nearest second on its Greenwich scale. Compare
@@ -52,14 +56,15 @@ or `a` (apparent), the latter two followed by signed degrees east.
 All event cases use a zero civil offset and SplitZi.
 
 - `given` supplies an invented event as timestamp/column. Apply only the
-  rule to these times. `table` uses year/column in the real table as
-  input, then applies the same reasoning. Compare **year,month,side**.
+  rule to these times. The API cannot inject them. `table` uses
+  year/column from `solar_terms` as input to `four_pillars_with_clock`
+  and `clock_time`. Compare **year,month,side**.
   Side is −1, 0 or 1 as the selected naive label reads before, at or
   after the UTC display of T. It has no bearing on ownership. At +15°
   mean time is one hour ahead, so at T − 1 ns the label is already
   past T. At −30° the two-hour shift dominates the seasonal correction.
 - `days` supplies a UTC timestamp. Each result lists **day,q,hour**
-  for ZiStart / SplitZi / Midnight in that order. Compare day and hour
+  for ZiStart / SplitZi / Midnight in that order. Compare chart day and hour
   directly and check the stem implied by q. The basis itself is inferred
   from the choice between adjacent dates, never returned separately.
 
@@ -69,6 +74,12 @@ does nothing. For 2000-12-31 the anchor difference is −6,601 days,
 giving d = 59. A late 子 hour can therefore wrap to 0 even while the
 day remains 59. These are arithmetic predictions. The table supplies
 the event inputs, so agreement cannot validate the ephemeris.
+For replay outside Rust, the [stored 1984 seconds](../../src/terms.rs)
+for columns 0, 2, 3 and 4 are 442208451, 444755924, 446037372 and
+447326679 respectively. These are same-source inputs. For instance
+P05 uses 1984-02-04 15:18:44 UTC. One ns earlier the mean label at +15°
+already reads 16:18:43.999999999, but the pillars still belong to 丑
+in year 59.
 
 **Compatibility and open scope.** The stored-second tie and all three
 policies follow the existing [chart contract](../architecture.md).

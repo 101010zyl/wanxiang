@@ -1,7 +1,8 @@
 # WX-R · Hidden stems and growth stages (Draft)
 
 **Proposed rule.** Use the [cycle indices](../ganzhi.md#cycles-and-polarity)
-starting at 甲 (stem 0) and 子 (branch 0). These two lookups are total on
+in order from zero. Stems are 甲乙丙丁戊己庚辛壬癸 and branches are
+子丑寅卯辰巳午未申酉戌亥. These two lookups are total on
 their typed inputs. They require no birth, date, zone or astronomical data.
 A raw index outside 0–9 for a stem or 0–11 for a branch is outside this
 rule. Do not wrap it. A growth query accepts *any* stem and branch,

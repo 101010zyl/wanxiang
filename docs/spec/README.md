@@ -5,12 +5,25 @@ crate. These four drafts distinguish proposed rules, compatibility
 observations for one revision and open choices. An observed rejection
 order or an internal padding range does not settle a design question.
 
-| Rule | Scope and cases | Comparison |
+| Rule | Scope and cases | Native test |
 | --- | --- | --- |
-| [WX-T](time.md) | [T](time.tsv) · input gates, EoT, clocks, offset and zone resolution | Equalities, exact labels, chart indices and errors |
-| [WX-P](pillars.md) | [P](pillars.tsv) · Lichun, jie and Zi | Three ticks per boundary, exact cycle indices |
-| [WX-L](lunar.md) | [L](lunar.tsv) · calendar, partial years and errors | Dates in both directions, month lengths, annual queries and rejection |
-| [WX-R](relations.md) | [R](relations.tsv) · hidden stems and growth | All 12 lists and both 10 × 12 grids |
+| [WX-T](time.md) | [T](time.tsv) · input gates, EoT, clocks, offset and zone resolution | [Clock and zone tests](../../tests/spec/time.rs) · 22 fixed + 9 named |
+| [WX-P](pillars.md) | [P](pillars.tsv) · Lichun, jie and Zi | [Boundary tests](../../tests/spec/pillars.rs) · 12 rows × 3 ticks |
+| [WX-L](lunar.md) | [L](lunar.tsv) · calendar, partial years and errors | [Calendar tests](../../tests/spec/lunar.rs) · 53 rows + 1,024 edge calls |
+| [WX-R](relations.md) | [R](relations.tsv) · hidden stems and growth | [Relation tests](../../tests/spec/relations.rs) · 12 lists + two 10 × 12 grids |
+
+From the repository root, run the [comparison](../../tests/spec.rs)
+with the locked dependencies.
+
+```sh
+cargo test --locked --test spec
+cargo test --locked --test spec --all-features
+```
+
+Of 138 rows, 119 run by default and nine more with `iana`. T28–33,
+P01–02 and L17–18 are rule-only. The tests also check the database
+assumptions behind the resolver and every possible day value for the
+two selected months outside coverage. See [all checks](../../AGENTS.md#match-ci).
 
 ## Evidence and format
 
@@ -26,13 +39,16 @@ names the inputs needed to predict the checked fields.
 Read each UTF-8 TSV by splitting lines on tabs, with one header and no
 quoting. The rule page defines input, policy, expected fields and source
 tags. IDs identify cases. Numeric indices start at zero except for dates
-and month numbers. These are test fixtures, not a serialization contract.
+and month numbers. These fixtures define no public serialization format.
 
 `api` denotes native public calls. `iana` requires that feature. `rule`
 denotes paper examples or proposals only. Known answers in existing
 documents, direct table transcriptions and arithmetic deductions are
-identified separately. Deductions using a supplied event test ownership,
-not the astronomical calculation of the event.
+identified separately. Deductions using a supplied event test ownership
+only. The [first draft and expectations](https://github.com/101010zyl/wanxiang/commit/a4069553e64974f709ae716f012edc4954cbf19e)
+precede source comparison. All four TSV files retain their original
+values. WX-L records where the proposed diagnostics differ. For changes,
+retain the original case and document the evidence for any revision.
 
 ## Limits
 
@@ -41,5 +57,7 @@ polarity, elements, ten gods, xun, void branches and Na Yin. This draft
 uses some as inputs and does not specify their full behavior. It samples
 the 24 terms, clock interpolation and bidirectional calendar without
 revalidating every astronomical event, historical zone or calendar date.
-It does not define parsing, presentation, seasonal weights, interpretation,
-luck periods, other chart traditions or bindings.
+For exhaustive calendar round trips and annual queries, including years
+without a leap month, see the [existing tests](../../tests/lunisolar.rs).
+The draft leaves parsing, presentation, seasonal weights, interpretation,
+luck periods, other chart traditions and bindings outside its scope.

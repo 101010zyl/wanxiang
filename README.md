@@ -144,6 +144,8 @@ are outside this version. No predictive claims are made.
 
 ## Contributing
 
+Use the [draft rules and public test vectors](docs/spec/README.md) to
+work through boundary cases and compare results with Rust.
 Read the [architecture](docs/architecture.md) for module responsibilities
 and design choices. The [contributor guide](AGENTS.md) covers focused
 tests, CI and offline table regeneration. To browse the full API, run
