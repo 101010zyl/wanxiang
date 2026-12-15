@@ -44,6 +44,30 @@ Use local civil time with its known offset. `Z` chooses a UTC clock. Converting 
 
 There is no implicit profile. Year changes at Lichun and months at the twelve *jie*. All 24 solar terms are available via `solar_terms(year)`. The [rules and derivation](docs/calculation.md) include source references.
 
+## Stems and branches
+
+Use [directed relationships and fixed tables](docs/ganzhi.md) with any
+pair, including the pillars of a chart. Every cycle index starts at zero.
+A checked constructor returns `None` for a mismatched stem and branch.
+The caller chooses how the Earth stems traverse the growth stages.
+
+```rust
+use wanxiang::{Branch, EarthGrowth, GanZhi, GrowthStage, Stem, TenGod};
+
+let p = GanZhi::new(Stem::Jia, Branch::Zi).unwrap();
+assert_eq!(p.offset(-1).index(), 59);
+assert_eq!(p.xun().void_branches(), [Branch::Xu, Branch::Hai]);
+assert_eq!(Stem::Jia.ten_god(Stem::Geng), TenGod::QiSha);
+let h = Branch::Yin.hidden_stems();
+assert_eq!(h.main(), Stem::Jia);
+let stage = Stem::Wu.growth_stage(Branch::Yin, EarthGrowth::FollowsFire);
+assert_eq!(stage, GrowthStage::ChangSheng);
+```
+
+Run `cargo run --example fundamentals` to see the four pillars, hidden
+stems, ten gods, NaYin, xun and both ways to choose a reference stem
+for the growth stages. A renderer can choose how to label the day stem.
+
 ## Calendar conversion
 
 Date conversion uses fixed +08 calendar days and the [modern month rules](docs/lunisolar.md).

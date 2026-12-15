@@ -16,6 +16,8 @@
 mod eot;
 mod ganzhi;
 pub mod lunisolar;
+mod nayin;
+mod relations;
 mod solar;
 mod terms;
 
@@ -24,7 +26,11 @@ use chrono::{Datelike, Timelike};
 pub use solar::{Clock, Longitude, clock_time, equation_of_time};
 #[cfg(feature = "iana")]
 mod zone;
-pub use ganzhi::{Branch, GanZhi, Stem};
+pub use ganzhi::{Branch, GanZhi, Stem, Xun};
+pub use nayin::NaYin;
+pub use relations::{
+    EarthGrowth, Element, ElementRelation, GrowthStage, HiddenStems, TenGod, YinYang,
+};
 use terms::{FIRST_YEAR, TERMS};
 #[cfg(feature = "iana")]
 pub use tzdb::VERSION as IANA_TZDB_VERSION;

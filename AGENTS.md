@@ -23,3 +23,9 @@ Read docs/lunisolar.md before changing event generation or date bounds.
 Regenerate src/lunisolar/data.rs offline. Run the Python generator checks,
 compare full date mappings and inspect same-day terms and both padding
 months. Keep time-of-birth interpretation separate.
+
+M3a adds finite-domain rules. Read docs/ganzhi.md and run
+`cargo test --locked --test fundamentals` and `cargo run --example fundamentals`.
+Keep cycle validity, directed relationships and display labels separate.
+Distinguish membership, rank and seasonal rules. Cite the source of any
+new convention and enumerate the full domain under each convention.
