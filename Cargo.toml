@@ -1,0 +1,19 @@
+[package]
+name = "wanxiang"
+version = "0.1.0"
+edition = "2024"
+description = "Deterministic Four Pillars calculations on the Gregorian calendar"
+repository = "https://github.com/101010zyl/wanxiang"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[dependencies]
+chrono = { version = "0.4.42", default-features = false, features = ["std"] }
+chrono-tz = { version = "0.10.4", optional = true, default-features = false }
+
+[features]
+iana = ["dep:chrono-tz"]
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"

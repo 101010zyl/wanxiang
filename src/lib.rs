@@ -1,0 +1,166 @@
+//! Four Pillars on a Gregorian civil clock, with global solar-term boundaries.
+//!
+//! ```
+//! use wanxiang::{DateTime, DayBoundary, four_pillars};
+//!
+//! let birth = DateTime::parse_from_rfc3339("2019-01-27T23:30:00+08:00")?;
+//! let chart = four_pillars(birth, DayBoundary::SplitZi)?;
+//! assert_eq!(chart.day.index(), 0);
+//! assert_eq!(chart.hour.to_string(), "丙子");
+//! # Ok::<(), Box<dyn std::error::Error>>(())
+//! ```
+//!
+//! For a named zone, enable `iana` and use `resolve_local`. No host clock
+//! or default time zone is consulted. See the repository for time scales.
+
+mod ganzhi;
+mod terms;
+
+#[cfg(feature = "iana")]
+pub use chrono::NaiveDateTime;
+pub use chrono::{DateTime, FixedOffset};
+use chrono::{Datelike, Timelike};
+#[cfg(feature = "iana")]
+pub use chrono_tz::{IANA_TZDB_VERSION, Tz};
+pub use ganzhi::{Branch, GanZhi, Stem};
+use terms::{FIRST_YEAR, TERMS};
+
+/// Policy for the first half of the Zi hour, from 23:00 to midnight.
+///
+/// All three policies agree at other times. Choose explicitly.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum DayBoundary {
+    /// Use the civil date for both the day and the hour stem.
+    Midnight,
+    /// Advance both the day and the hour stem basis at 23:00.
+    ZiStart,
+    /// Keep the civil day, deriving the hour stem from the following day.
+    SplitZi,
+}
+
+/// A chart in chronological order.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct FourPillars {
+    /// Solar year, starting at Lichun.
+    pub year: GanZhi,
+    /// Solar month, starting at a jie.
+    pub month: GanZhi,
+    /// Day on the chosen clock and rollover policy.
+    pub day: GanZhi,
+    /// Double hour, with Zi spanning 23:00 through 00:59.
+    pub hour: GanZhi,
+}
+
+/// Invalid time or unavailable ephemeris.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
+pub enum Error {
+    /// Local Gregorian year is outside 1900–2052.
+    OutOfRange,
+    /// Input denotes a leap second.
+    LeapSecond,
+    /// A local clock jumped forward over the requested time.
+    NonexistentTime,
+    /// A local clock repeated the requested time.
+    AmbiguousTime,
+}
+
+impl std::fmt::Display for Error {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::OutOfRange => "supported civil years are 1900 through 2052",
+            Self::LeapSecond => "leap-second input is unsupported",
+            Self::NonexistentTime => "time is in a local clock gap",
+            Self::AmbiguousTime => "time occurs twice, supply a resolved offset",
+        })
+    }
+}
+
+impl std::error::Error for Error {}
+
+/// Resolve a local time using the embedded IANA database.
+///
+/// Returns an error for gaps, folds, leap seconds or unsupported local years.
+/// To choose a side of a fold, pass an explicit offset to [`four_pillars`].
+#[cfg(feature = "iana")]
+pub fn resolve_local(local: NaiveDateTime, zone: Tz) -> Result<DateTime<FixedOffset>, Error> {
+    use chrono::{LocalResult, TimeZone};
+    year_terms(local.year())?;
+    if local.nanosecond() >= 1_000_000_000 {
+        return Err(Error::LeapSecond);
+    }
+    match zone.from_local_datetime(&local) {
+        LocalResult::Single(t) => Ok(t.fixed_offset()),
+        LocalResult::None => Err(Error::NonexistentTime),
+        LocalResult::Ambiguous(..) => Err(Error::AmbiguousTime),
+    }
+}
+
+/// Apparent geocentric solar longitude crossing at whole-second resolution.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct SolarTerm {
+    /// Target longitude in degrees in the range 0..360.
+    pub longitude: u16,
+    /// Seconds since 1970-01-01, approximating UT1 before 1972, UTC thereafter.
+    pub unix_seconds: i64,
+}
+
+fn year_terms(year: i32) -> Result<&'static [i64; 24], Error> {
+    let index = year.checked_sub(FIRST_YEAR).ok_or(Error::OutOfRange)?;
+    TERMS.get(index as usize).ok_or(Error::OutOfRange)
+}
+
+/// The 24 terms of a Gregorian year, starting with Xiaohan (285°).
+///
+/// Returns [`Error::OutOfRange`] outside 1900–2052. The resolution of the
+/// table is one second. Historical time scales and future leap seconds are
+/// uncertain, especially for births close to a crossing.
+pub fn solar_terms(year: i32) -> Result<impl ExactSizeIterator<Item = SolarTerm>, Error> {
+    Ok(year_terms(year)?
+        .iter()
+        .enumerate()
+        .map(|(i, &unix_seconds)| SolarTerm {
+            longitude: ((285 + 15 * i) % 360) as u16,
+            unix_seconds,
+        }))
+}
+
+/// Compute the pillars for a Gregorian birth with an explicit civil offset.
+///
+/// Year and month change at the first stored second of the new period.
+/// Day and hour use the supplied wall clock without any solar correction.
+/// Returns an error for leap seconds or local years outside 1900–2052.
+pub fn four_pillars(
+    birth: DateTime<FixedOffset>,
+    boundary: DayBoundary,
+) -> Result<FourPillars, Error> {
+    if birth.timestamp_subsec_nanos() >= 1_000_000_000 {
+        return Err(Error::LeapSecond);
+    }
+    let clock = birth
+        .naive_utc()
+        .checked_add_offset(*birth.offset())
+        .ok_or(Error::OutOfRange)?;
+    let year = clock.year();
+    // Even at extreme offsets the first and last jie fall inside the same
+    // local year. The first two jie open Chou and Yin respectively.
+    let terms = year_terms(year)?;
+    let elapsed = terms.partition_point(|&t| t <= birth.timestamp());
+    let jie = elapsed.div_ceil(2) as i32;
+    let solar_year = year - i32::from(jie < 2);
+    let year_index = solar_year - 4;
+    let month_from_yin = (jie + 10) % 12;
+
+    // At local noon, JDN = days from CE + 1,721,425. Jia-Zi is JDN 11 mod 60.
+    let day = clock.num_days_from_ce() + 1_721_425 - 11;
+    let late_zi = clock.hour() == 23;
+    let day_index = day + i32::from(late_zi && boundary == DayBoundary::ZiStart);
+    let hour_day = day + i32::from(late_zi && boundary != DayBoundary::Midnight);
+    let hour_branch = (clock.hour().div_ceil(2) % 12) as i32;
+    Ok(FourPillars {
+        year: GanZhi::cyclic(year_index),
+        month: GanZhi::cyclic(12 * year_index + 2 + month_from_yin),
+        day: GanZhi::cyclic(day_index),
+        hour: GanZhi::cyclic(12 * hour_day + hour_branch),
+    })
+}

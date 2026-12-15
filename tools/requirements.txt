@@ -1,0 +1,7 @@
+# Offline ephemeris generation only. Tested with Python 3.12.
+skyfield==1.55
+skyfield-data==7.0.0
+numpy==2.5.5
+jplephem==2.24
+sgp4==2.27
+certifi==2026.11.20
