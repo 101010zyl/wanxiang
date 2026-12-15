@@ -21,9 +21,13 @@ pub use chrono::NaiveDateTime;
 pub use chrono::{DateTime, FixedOffset};
 use chrono::{Datelike, Timelike};
 #[cfg(feature = "iana")]
-pub use chrono_tz::{IANA_TZDB_VERSION, Tz};
+mod zone;
 pub use ganzhi::{Branch, GanZhi, Stem};
 use terms::{FIRST_YEAR, TERMS};
+#[cfg(feature = "iana")]
+pub use tzdb::VERSION as IANA_TZDB_VERSION;
+#[cfg(feature = "iana")]
+pub use zone::{Tz, resolve_local};
 
 /// Policy for the first half of the Zi hour, from 23:00 to midnight.
 ///
@@ -59,6 +63,8 @@ pub enum Error {
     OutOfRange,
     /// Input denotes a leap second.
     LeapSecond,
+    /// No such IANA identifier in this database.
+    UnknownZone,
     /// A local clock jumped forward over the requested time.
     NonexistentTime,
     /// A local clock repeated the requested time.
@@ -71,30 +77,13 @@ impl std::fmt::Display for Error {
             Self::OutOfRange => "supported civil years are 1900 through 2052",
             Self::LeapSecond => "leap-second input is unsupported",
             Self::NonexistentTime => "time is in a local clock gap",
+            Self::UnknownZone => "unknown IANA time zone",
             Self::AmbiguousTime => "time occurs twice, supply a resolved offset",
         })
     }
 }
 
 impl std::error::Error for Error {}
-
-/// Resolve a local time using the embedded IANA database.
-///
-/// Returns an error for gaps, folds, leap seconds or unsupported local years.
-/// To choose a side of a fold, pass an explicit offset to [`four_pillars`].
-#[cfg(feature = "iana")]
-pub fn resolve_local(local: NaiveDateTime, zone: Tz) -> Result<DateTime<FixedOffset>, Error> {
-    use chrono::{LocalResult, TimeZone};
-    year_terms(local.year())?;
-    if local.nanosecond() >= 1_000_000_000 {
-        return Err(Error::LeapSecond);
-    }
-    match zone.from_local_datetime(&local) {
-        LocalResult::Single(t) => Ok(t.fixed_offset()),
-        LocalResult::None => Err(Error::NonexistentTime),
-        LocalResult::Ambiguous(..) => Err(Error::AmbiguousTime),
-    }
-}
 
 /// Apparent geocentric solar longitude crossing at whole-second resolution.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

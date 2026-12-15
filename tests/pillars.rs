@@ -153,13 +153,13 @@ fn local_resolution_rejects_dst_gaps_and_folds() {
     use wanxiang::{Tz, resolve_local};
     for (zone, gap, fold, summer) in [
         (
-            Tz::Asia__Shanghai,
+            "Asia/Shanghai".parse::<Tz>().unwrap(),
             "1986-05-04T02:30:00",
             "1986-09-14T01:30:00",
             "1986-06-01T12:00:00+09:00",
         ),
         (
-            Tz::America__Chicago,
+            "America/Chicago".parse::<Tz>().unwrap(),
             "2024-03-10T02:30:00",
             "2024-11-03T01:30:00",
             "2024-06-01T12:00:00-05:00",
@@ -178,4 +178,20 @@ fn local_resolution_rejects_dst_gaps_and_folds() {
         assert_eq!(resolved.offset(), expected.offset());
         assert_eq!(resolved, expected);
     }
+}
+
+#[cfg(feature = "iana")]
+#[test]
+fn vancouver_keeps_pacific_time_in_november_2026() {
+    // https://archive.news.gov.bc.ca/releases/news_releases_2024-2028/2026AG0013-000209.pdf
+    let zone = "America/Vancouver".parse().unwrap();
+    for hour in [0, 1, 2, 23] {
+        let t = format!("2026-11-01T{hour:02}:00:00").parse().unwrap();
+        let resolved = wanxiang::resolve_local(t, zone).unwrap();
+        assert_eq!(resolved.offset().local_minus_utc(), -7 * 3600);
+    }
+    assert!(matches!(
+        "Invalid/Zone".parse::<wanxiang::Tz>(),
+        Err(Error::UnknownZone)
+    ));
 }

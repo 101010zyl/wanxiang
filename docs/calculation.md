@@ -28,6 +28,6 @@ For example, at 2019-01-27 23:30 UTC+08 the day/hour results in that order are ç
 
 ## Implementation choices
 
-One crate keeps the hot path a table search and integer arithmetic. Chrono supplies Gregorian validation, ordinal dates and offsets with the system clock feature disabled. The optional chrono-tz dependency embeds IANA rules (2025b in this lockfile). Inspect `IANA_TZDB_VERSION` before relying on recent zone changes. Neither dependency defines the BaZi rules. The only Chinese labels in runtime code are in display formatting. Bindings can consume cycle indices independently.
+One crate keeps the hot path a table search and integer arithmetic. Chrono supplies Gregorian validation, ordinal dates and offsets with the system clock feature disabled. The optional tzdb dependency embeds IANA rules (2026f in this lockfile). The tz-rs resolver uses a stack buffer and reports gaps and folds. This separates zone data updates from date arithmetic. Inspect `IANA_TZDB_VERSION` before relying on recent zone changes. No dependency defines the BaZi rules. The only Chinese labels in runtime code are in display formatting. Bindings can consume cycle indices independently.
 
 A future solar-clock option must preserve the physical instant for year and month. Clock correction, DST removal, longitude, equation of time and day carry need separate tests. A lunar year boundary needs a specified calendar and month-stem policy. These options are not silently approximated.

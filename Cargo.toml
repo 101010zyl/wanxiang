@@ -9,10 +9,11 @@ publish = false
 
 [dependencies]
 chrono = { version = "0.4.42", default-features = false, features = ["std"] }
-chrono-tz = { version = "0.10.4", optional = true, default-features = false }
+tz-rs = { version = "0.7.3", optional = true, default-features = false }
+tzdb = { version = "0.7.4", optional = true, default-features = false }
 
 [features]
-iana = ["dep:chrono-tz"]
+iana = ["dep:tz-rs", "dep:tzdb"]
 
 [lints.rust]
 unsafe_code = "forbid"
