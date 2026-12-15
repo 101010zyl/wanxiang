@@ -35,7 +35,7 @@ There is no implicit profile. Year changes at Lichun and months at the twelve *j
 
 ## Scope and limits
 
-M1 supports **1900–2052** by local Gregorian year. The [ephemeris](docs/ephemeris.md) uses JPL DE421, estimated UT1 before 1972 and UTC thereafter. Future leap seconds are unknown. Whole-second storage does not imply whole-second accuracy. Treat results close to a crossing with care. The optional zone database is versioned separately. Historical offsets can be uncertain.
+M1 supports **1900–2052** by local Gregorian year. The [ephemeris](docs/ephemeris.md) uses JPL DE421, estimated UT1 before 1972 and UTC thereafter. Future leap seconds are unknown. Whole-second storage does not imply whole-second accuracy. Treat results close to a crossing with care. The optional zone database is **2025b** in this lockfile. It misses later changes, including Vancouver in late 2026. Supply an independently verified fixed offset where newer rules apply. Historical offsets can also be uncertain.
 
 Lunisolar input, local mean or apparent solar time, luck periods and interpretation are outside this version. No predictive claims are made. See [development notes](AGENTS.md) for tests, API docs and next steps.
 
