@@ -43,6 +43,10 @@ proptest! {
         let next = Longitude::from_microdegrees(microdegrees + 1_000_000).unwrap();
         let mean = clock_time(birth, LocalMean(lon)).unwrap();
         let eot = equation_of_time(utc).unwrap();
+        let tick = TimeDelta::nanoseconds(1);
+        let step = |mode| clock_time(birth + tick, mode).unwrap() - clock_time(birth, mode).unwrap();
+        prop_assert_eq!(step(LocalMean(lon)), tick);
+        prop_assert!((TimeDelta::zero()..=tick * 2).contains(&step(LocalApparent(lon))));
         prop_assert_eq!(eot, equation_of_time(birth).unwrap());
         prop_assert_eq!(mean, utc.naive_utc() + TimeDelta::microseconds(i64::from(microdegrees) * 240));
         prop_assert_eq!(clock_time(birth, LocalMean(next)).unwrap() - mean, TimeDelta::minutes(4));
@@ -201,4 +205,71 @@ fn daylight_saving_is_removed_exactly_once() {
     let late = time("2024-11-03T01:30:00-06:00");
     assert_eq!(solar(early), early.naive_local() - TimeDelta::hours(1));
     assert_eq!(solar(late), late.naive_local());
+}
+
+fn assert_forward(stamp: &str, longitude: f64) {
+    let first = time(stamp);
+    let second = first + TimeDelta::nanoseconds(1);
+    let clock = LocalApparent(east(longitude));
+    let wall = |t| clock_time(t, clock).unwrap();
+    let chart = |t| four_pillars_with_clock(t, Midnight, clock).unwrap();
+    let (a, b) = (chart(first), chart(second));
+    assert!(
+        wall(first) <= wall(second),
+        "{} {}/{} -> {} {}/{}",
+        wall(first),
+        a.day,
+        a.hour,
+        wall(second),
+        b.day,
+        b.hour
+    );
+    assert_eq!(a, b);
+    assert_eq!(wall(second) - wall(first), TimeDelta::nanoseconds(1));
+}
+
+#[test]
+fn nanosecond_step_at_beijing_midnight() {
+    assert_forward("2002-01-13T00:22:45.139656396+08:00", 116.4);
+}
+
+#[test]
+fn nanosecond_step_near_greenwich_midnight() {
+    assert_forward("2024-01-01T00:03:04.798036095Z", 0.000006);
+}
+
+#[test]
+fn apparent_clock_crosses_each_pillar_boundary_only_once() {
+    let tick = TimeDelta::nanoseconds(1);
+    for date in ["1900-02-05", "2002-01-13", "2024-01-01", "2052-12-15"] {
+        for hour in ["23", "00", "01"] {
+            let target = time(&format!("{date}T{hour}:00:00Z")).naive_utc();
+            let mode = LocalApparent(east(116.4));
+            // Solve for the first physical tick at or after the wall boundary.
+            let mut low = (target - TimeDelta::hours(9)).and_utc().fixed_offset();
+            let mut high = low + TimeDelta::hours(2);
+            let wall = |t| clock_time(t, mode).unwrap();
+            while high - low > tick {
+                let mid = low + (high - low) / 2;
+                if wall(mid) < target {
+                    low = mid
+                } else {
+                    high = mid
+                }
+            }
+            assert!(wall(low) < target && target <= wall(high));
+            for rule in [Midnight, SplitZi, ZiStart] {
+                let pair = |t| {
+                    let p = four_pillars_with_clock(t, rule, mode).unwrap();
+                    (p.day, p.hour)
+                };
+                let (before, after) = (pair(low), pair(high));
+                for i in -1024..=1024 {
+                    let t = high + tick * i;
+                    assert_eq!(pair(t), if i < 0 { before } else { after });
+                    assert!(wall(t) <= wall(t + tick));
+                }
+            }
+        }
+    }
 }

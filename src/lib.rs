@@ -98,6 +98,14 @@ pub struct SolarTerm {
     pub unix_seconds: i64,
 }
 
+fn check_civil_year(year: i32) -> Result<(), Error> {
+    if (1900..=2052).contains(&year) {
+        Ok(())
+    } else {
+        Err(Error::OutOfRange)
+    }
+}
+
 fn year_terms(year: i32) -> Result<&'static [i64; 24], Error> {
     let index = year.checked_sub(FIRST_YEAR).ok_or(Error::OutOfRange)?;
     TERMS.get(index as usize).ok_or(Error::OutOfRange)
@@ -106,8 +114,8 @@ fn year_terms(year: i32) -> Result<&'static [i64; 24], Error> {
 /// The 24 terms of a Gregorian year, starting with Xiaohan (285°).
 ///
 /// Returns [`Error::OutOfRange`] outside 1900–2052. The resolution of the
-/// table is one second. Historical time scales and future leap seconds are
-/// uncertain, especially for births close to a crossing.
+/// table is one second. Historical time scales and the precision of the model
+/// matter for births close to a crossing.
 pub fn solar_terms(year: i32) -> Result<impl ExactSizeIterator<Item = SolarTerm>, Error> {
     Ok(year_terms(year)?
         .iter()

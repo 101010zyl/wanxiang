@@ -1,5 +1,5 @@
 //! Solar clock labels, independent of civil time-zone rules.
-use crate::{DateTime, Error, FixedOffset, NaiveDateTime, TimeDelta, eot, year_terms};
+use crate::{DateTime, Error, FixedOffset, NaiveDateTime, TimeDelta, check_civil_year, eot};
 use chrono::Datelike;
 
 /// East-positive geographic longitude, in whole microdegrees.
@@ -57,7 +57,7 @@ pub(super) fn civil_time(birth: DateTime<FixedOffset>) -> Result<NaiveDateTime, 
         .naive_utc()
         .checked_add_offset(*birth.offset())
         .ok_or(Error::OutOfRange)?;
-    year_terms(local.year())?;
+    check_civil_year(local.year())?;
     Ok(local)
 }
 
@@ -87,7 +87,7 @@ pub(super) fn read_clock(
     }
 }
 
-/// Apparent minus mean solar time at the given instant, rounded to microseconds.
+/// Apparent minus mean solar time at the given instant, rounded to nanoseconds.
 ///
 /// Uses six neighboring DE421 samples. Numerical resolution is finer than
 /// physical accuracy. Rejects leap seconds and local years outside 1900–2052.
@@ -110,7 +110,9 @@ fn interpolate(birth: DateTime<FixedOffset>) -> TimeDelta {
             y[i] += (x - i as f64) * (y[i + 1] - y[i]) / span as f64;
         }
     }
-    TimeDelta::microseconds((y[0] * (1_000_000.0 / TICKS_PER_SECOND)).round() as i64)
+    // Match the input tick. Rounding a decreasing correction to microseconds
+    // would turn a 1 ns step across a rounding threshold into a 999 ns reversal.
+    TimeDelta::nanoseconds((y[0] * (1_000_000_000.0 / TICKS_PER_SECOND)).round() as i64)
 }
 
 #[cfg(test)]
@@ -126,9 +128,13 @@ mod tests {
                 .fixed_offset();
             if (1900..=2052).contains(&t.year()) {
                 assert_eq!(
-                    equation_of_time(t).unwrap().num_microseconds(),
-                    Some(i64::from(sample) * 31_250)
+                    equation_of_time(t).unwrap().num_nanoseconds(),
+                    Some(i64::from(sample) * 31_250_000)
                 );
+                let tick = TimeDelta::nanoseconds(1);
+                for side in [t - tick, t + tick] {
+                    assert_eq!(equation_of_time(side), equation_of_time(t));
+                }
             }
         }
     }

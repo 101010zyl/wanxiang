@@ -45,10 +45,10 @@ midnight. Subtract the UT1 time of day and reduce to [−12 h, 12 h).
 This isolates the seasonal effect of obliquity and orbital eccentricity.
 After 1972, G approximates UT1 by UTC. The omitted DUT1 = UT1 − UTC
 shifts **both** solar clocks relative to Earth rotation. Its magnitude
-can be much larger than interpolation error. Future leap seconds and
-Earth rotation are unknown. Historical ΔT and civil offsets are uncertain.
+can be much larger than interpolation error. Continuous UTC from May 2027
+allows a wider UT1−UTC range. Future Earth rotation is uncertain. Historical ΔT and civil offsets are uncertain.
 Close to a boundary, test the sensitivity of the chart to these effects.
-Microsecond output precision describes the representation only.
+Nanosecond output resolution describes the representation only.
 
 ## Reproduction and resolution
 
@@ -57,7 +57,7 @@ The offline generator samples the same DE421 kernel and Skyfield time
 scales every eight days, including padding for extreme time zones and
 interpolation. The 6,991 signed 16-bit samples take 13,982 bytes.
 Each tick is 1/32 second. The Rust evaluator uses Neville interpolation
-through the six nearest nodes, then rounds to a microsecond. It requires
+through the six nearest nodes, then rounds to a nanosecond. It requires
 no trigonometric library, external data, allocation or runtime I/O.
 
 ```sh
@@ -71,3 +71,22 @@ The generated LF file has SHA-256
 Tests recover every in-range knot and check four independent values in
 the [2024 NAOJ calendar](https://eco.mtk.nao.ac.jp/koyomi/cande/pdf/cande2024.pdf)
 within 0.2 second. This tolerance is specific to those samples.
+
+## Adjacent ticks
+
+Use the same nanosecond grid for the correction and input. A decreasing
+correction rounded to microseconds could drop 1,000 ns during a single
+1 ns step. At fixed longitude mean time always advances one tick. Apparent
+time can advance zero, one or two ticks. All three APIs use one evaluator.
+
+The interpolant is continuous at shared sample nodes. On a normalized
+interval x in [2, 3] the six Lagrange basis denominators have magnitudes
+i! (5−i)!. Each differentiated numerator has five products of four factors
+bounded by 3 × 3 × 2 × 2. The sum of reciprocal denominators is 32/120.
+Even allowing 1,024 seconds per sample, the absolute correction rate
+is bounded by 48 × 1,024 / 691,200 < 0.072. Thus adjacent exact corrections
+differ by much less than a nanosecond. The evaluator uses a local interval
+fraction to keep floating-point resolution well below a tick. Tests cover
+both sides of every interior node, generated adjacent instants and fine
+sweeps across actual pillar transitions. This argument concerns numerical
+ordering. It says nothing about the accuracy of the solar model.

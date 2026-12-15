@@ -32,8 +32,12 @@ counting 86,400 seconds per civil date. The time scale depends on the year.
 - **1972 onward** uses UTC with Skyfield's bundled leap-second history.
   The last change was 2017-01-01, when TAI minus UTC reached 37 seconds.
   [IERS Bulletin C 72](https://datacenter.iers.org/data/html/bulletinc-072.html)
-  confirms no leap second at the end of 2026. Projections keep the offset
-  fixed. New leap seconds would shift projected UTC timestamps.
+  confirms no leap second at the end of 2026. [CGPM Resolution 5 (2026)](https://www.bipm.org/en/cgpm-2026/resolution-5)
+  sets 20 May 2027 as the start of continuous UTC and increases the maximum
+  allowed absolute UT1−UTC difference to 3,600 s. Our projection holds
+  TAI−UTC at 37 s, so TT−UTC is 69.184 s. Recheck announcements through
+  the transition. The new limit does not predict the actual drift of UT1
+  or change historical leap seconds.
 
 The table's one-second resolution does not establish one-second physical
 accuracy. A chart within seconds of a crossing can change under an updated

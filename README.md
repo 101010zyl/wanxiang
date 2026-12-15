@@ -46,7 +46,7 @@ There is no implicit profile. Year changes at Lichun and months at the twelve *j
 
 ## Scope and limits
 
-Wanxiang supports **1900–2052** by local Gregorian year. The [ephemeris](docs/ephemeris.md) uses JPL DE421, estimated UT1 before 1972 and UTC thereafter. Future leap seconds are unknown. Whole-second storage does not imply whole-second accuracy. Treat results close to a crossing with care. The optional zone database is **2026f** in this lockfile. Supply an independently verified fixed offset where newer rules apply. Historical offsets can also be uncertain.
+Wanxiang supports **1900–2052** by local Gregorian year. The [ephemeris](docs/ephemeris.md) uses JPL DE421, estimated UT1 before 1972 and UTC thereafter. The projection retains TAI−UTC at 37 seconds under the planned move to continuous UTC. Whole-second storage does not imply whole-second accuracy. Treat results close to a crossing with care. The optional zone database is **2026f** in this lockfile. Supply an independently verified fixed offset where newer rules apply. Historical offsets can also be uncertain.
 
 Solar clocks use UTC as a proxy for UT1 after 1971 and omit DUT1. Lunisolar input, luck periods and interpretation are outside this version. No predictive claims are made. See [development notes](AGENTS.md) for tests, API docs and next steps.
 

@@ -1,5 +1,5 @@
 //! Convert a local clock to a unique instant using only the bundled IANA data.
-use crate::{DateTime, Error, FixedOffset, NaiveDateTime, year_terms};
+use crate::{DateTime, Error, FixedOffset, NaiveDateTime, check_civil_year};
 use chrono::{Datelike, Timelike};
 use std::str::FromStr;
 
@@ -27,7 +27,7 @@ impl FromStr for Tz {
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 pub fn resolve_local(local: NaiveDateTime, zone: Tz) -> Result<DateTime<FixedOffset>, Error> {
-    year_terms(local.year())?;
+    check_civil_year(local.year())?;
     if local.nanosecond() >= 1_000_000_000 {
         return Err(Error::LeapSecond);
     }
