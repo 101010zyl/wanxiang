@@ -21,7 +21,7 @@ Let D denote the local Gregorian date, with Jan 1 of year 1 numbered 1. Its [Jul
 The hour branch is ceil(hour / 2) modulo 12. Zi runs from 23:00 inclusive to 01:00 exclusive. A Jia day starts with Jia-Zi. The hour index is 12 times the chosen day basis plus the branch. Only 23:00–23:59:59… distinguishes the policies.
 
 - `SplitZi` retains the civil date for the day and advances the hour basis. [Chen Wen, San Cai Fa Mi](https://www.shidianguji.com/book/SDZJ0165/chapter/1k4pzvrdogco6) gives the late Zi of a Jia day as Bing-Zi.
-- `ZiStart` treats all of Zi as belonging to the following day from 23:00. This day boundary is discussed in [Liu's account of sexagenary days](https://ytliu0.github.io/ChineseCalendar/sexagenary.html).
+- `ZiStart` treats all of Zi as belonging to the following day from 23:00. This convention uses the start of the [Zi interval described by Liu](https://ytliu0.github.io/ChineseCalendar/sexagenary.html) as the day boundary. See also [Tyme’s default policy](https://github.com/6tail/tyme4rs/blob/84fec158fb7b054b67c5862c58166a4d5f9050ff/src/tyme/eightchar/provider.rs).
 - `Midnight` applies the same civil date to both lookups in the HKO tables. This explicit convention changes the hour stem at midnight within one Zi interval.
 
 For example, at 2019-01-27 23:30 UTC+08 the day/hour results in that order are 甲子/丙子, 乙丑/丙子 and 甲子/甲子. The year/month stay 戊戌/乙丑. The [2019 calendar](https://www.hko.gov.hk/en/gts/time/calendar/pdf/files/2019e.pdf) places the date well between Xiaohan and Lichun.
