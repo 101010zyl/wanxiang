@@ -27,7 +27,7 @@ def residual(ephemeris, time, target):
 def crossings(ephemeris, ts, years, index, target):
     # Start near January 6. Mean solar motion is a good local derivative
     # throughout the orbit, even though the terms are not equally spaced.
-    january = ts.tt(np.repeat(years, 24), 1, 1)
+    january = ts.tt(years, 1, 1)
     days_per_degree = 365.2422 / 360
     time = january + (5 + index * 15 * days_per_degree)
     for _ in range(12):
@@ -73,7 +73,7 @@ def main():
     target = (285 + 15 * index) % 360
     ts = load.timescale(builtin=True)
     with closing(load_file(str(kernel))) as ephemeris:
-        time = crossings(ephemeris, ts, years, index, target)
+        time = crossings(ephemeris, ts, np.repeat(years, 24), index, target)
         seconds = unix_seconds(time)
         check_rounding(ephemeris, ts, seconds, target)
     rows = seconds.reshape(-1, 24)

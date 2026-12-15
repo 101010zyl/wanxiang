@@ -1,4 +1,4 @@
-//! Four Pillars on civil, mean or apparent solar clocks, with global solar-term boundaries.
+//! Four Pillars on civil, mean or apparent solar clocks and [lunisolar] date conversion.
 //!
 //! ```
 //! use wanxiang::{DateTime, DayBoundary, four_pillars};
@@ -15,10 +15,11 @@
 
 mod eot;
 mod ganzhi;
+pub mod lunisolar;
 mod solar;
 mod terms;
 
-pub use chrono::{DateTime, FixedOffset, NaiveDateTime, TimeDelta};
+pub use chrono::{DateTime, FixedOffset, NaiveDate, NaiveDateTime, TimeDelta};
 use chrono::{Datelike, Timelike};
 pub use solar::{Clock, Longitude, clock_time, equation_of_time};
 #[cfg(feature = "iana")]
