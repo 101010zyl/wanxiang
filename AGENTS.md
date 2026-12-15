@@ -1,31 +1,65 @@
 # Working on Wanxiang
 
-Read README.md and docs/calculation.md first. Keep this repository independently buildable. Use stable Rust. Keep conversion and display separate, choose rules per call, and avoid global settings. Include a primary source or derivation for expected values. Preserve a minimal regression when fixing a defect.
+Start with the [examples](README.md) and [architecture](docs/architecture.md).
+Keep the crate independently buildable with stable Rust. Choose rules per
+call and keep calculation separate from display. Preserve the civil API,
+the distinction between instants and clock labels, and the independence
+of date conversion from birth times.
 
-Run from the repository root.
+## Review a change
+
+| Area | Read | Focused test from the repository root |
+| --- | --- | --- |
+| Pillars and zone resolution | [Calculation](docs/calculation.md), [term times](docs/ephemeris.md) | `cargo test --locked --features iana --test pillars` |
+| Mean and apparent clocks | [Solar time](docs/solar-time.md) | `cargo test --locked --all-features --test solar` |
+| Calendar dates | [Lunisolar rules](docs/lunisolar.md) | `cargo test --locked --test lunisolar` |
+| Cycles and relationships | [Stems and branches](docs/ganzhi.md) | `cargo test --locked --test fundamentals` and `cargo run --locked --example fundamentals` |
+
+Cite a primary source or derivation for expected values. Proptest uses
+fixed seeds and shrinks failures. Preserve a minimal named regression
+when fixing a defect. For finite rules, enumerate the domain under each
+convention and distinguish membership, rank and seasonal rules.
+
+## Match CI
+
+Run the [workflow](.github/workflows/ci.yml) checks from the repository
+root. The WebAssembly step checks compilation. The tests run natively.
 
 ```sh
-rustup target add wasm32-unknown-unknown
-cargo fmt --all --check
-cargo clippy --locked --all-features --all-targets -- -D warnings
-cargo test --locked
-cargo test --locked --all-features
-cargo build --locked --lib --target wasm32-unknown-unknown --all-features
-RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps --all-features
+rustup toolchain install stable --profile minimal --component clippy,rustfmt --target wasm32-unknown-unknown
+cargo +stable fmt --all --check
+cargo +stable clippy --locked --all-features --all-targets -- -D warnings
+cargo +stable test --locked
+cargo +stable test --locked --all-features
+cargo +stable build --locked --lib --target wasm32-unknown-unknown --all-features
+RUSTDOCFLAGS="-D warnings" cargo +stable doc --locked --no-deps --all-features
 ```
 
-Do not hand-edit src/terms.rs or src/eot.rs. Follow docs/ephemeris.md and docs/solar-time.md for offline regeneration and record the impact of time-scale updates. Use only public, redistributable test sources. Never commit credentials or personal birth data. Do not publish packages or create releases without explicit approval.
+## Regenerate the tables
 
-M2 adds mean and apparent clocks. Preserve civil compatibility and the instant/label separation. Proptest uses a fixed seed and shrinks failures. Retain the minimal case as a named regression. Evaluate DUT1 and update sensitivity before claiming subsecond physical accuracy. Avoid adding a workspace or bindings until a second consumer needs them.
+Never hand-edit the three generated Rust files. To check reproducibility,
+start with a clean checkout and Python 3.12. After dependency installation
+the generators run offline. Generate terms first because the calendar
+generator checks their stored dates.
 
-M2c covers pure Gregorian and Chinese calendar dates on a fixed +08 clock.
-Read docs/lunisolar.md before changing event generation or date bounds.
-Regenerate src/lunisolar/data.rs offline. Run the Python generator checks,
-compare full date mappings and inspect same-day terms and both padding
-months. Keep time-of-birth interpretation separate.
+```sh
+python3.12 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r tools/requirements.txt
+export OPENBLAS_NUM_THREADS=1
+python tools/generate_terms.py
+python tools/generate_eot.py
+python tools/generate_lunisolar.py --audit target/calendar
+python -m unittest discover -s tools
+git diff --exit-code -- src/terms.rs src/eot.rs src/lunisolar/data.rs
+```
 
-M3a adds finite-domain rules. Read docs/ganzhi.md and run
-`cargo test --locked --test fundamentals` and `cargo run --example fundamentals`.
-Keep cycle validity, directed relationships and display labels separate.
-Distinguish membership, rank and seasonal rules. Cite the source of any
-new convention and enumerate the full domain under each convention.
+For intentional updates, preserve the previous audit before regenerating.
+Review changed crossings, same-day terms, both padding months and the full
+date mapping. Record the impact of time-scale changes and evaluate DUT1
+sensitivity before making subsecond accuracy claims. Run the Rust checks
+above after regeneration.
+
+Use only public, redistributable test sources. Keep credentials, personal
+birth data and ephemeris binaries out of Git. Do not publish a package or
+create a release without explicit approval.

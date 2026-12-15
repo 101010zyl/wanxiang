@@ -6,7 +6,16 @@ All indices are zero-based with Jia-Zi at zero. Reduce modulo 60 using Euclidean
 
 We follow the solar year and month described by Yuan Shushan in [Ming Li Tan Yuan, 推年法 and 推月法](https://libokang.com/zh-hans/classics/bazi/tracing-the-sources-of-destiny-theory/). Use the [instant of crossing](ephemeris.md), inclusive. Lunar New Year and the intervening 12 *zhongqi* do not move either pillar.
 
-Count the *jie* since January 1 by halving the number of elapsed solar terms and rounding up. The first two are Xiaohan (285°, Chou) and Lichun (315°, Yin). No event is close enough to January 1 to cross that year boundary under any supported offset. For local year Y and count n, the solar year S is Y − 1 when n < 2 and Y otherwise. Its index is S − 4, giving Jia-Zi in 1984. The Yin month in a Jia year starts at Bing-Yin, index 2. Each year advances that starting pair by twelve places.
+Count the *jie* since January 1 by halving the number of elapsed solar
+terms and rounding up. The first two *jie* are Xiaohan (285°, Chou) and
+Lichun (315°, Yin). The intervening term, Major Cold (300°), leaves the
+count unchanged. No event is close enough to January 1 to cross that
+year boundary under any supported offset.
+
+For local **civil** year Y and count n, the solar year S is Y − 1 when
+n < 2 and Y otherwise. Its index is S − 4, giving Jia-Zi in 1984.
+The Yin month in a Jia year starts at Bing-Yin, index 2. Each year
+advances that starting pair by twelve places.
 
 ```text
 month = 12 × (S − 4) + 2 + ((n + 10) mod 12)
@@ -28,4 +37,9 @@ For example, at 2019-01-27 23:30 UTC+08 the day/hour results in that order are �
 
 ## Implementation choices
 
-One crate keeps the civil path a table search and integer arithmetic. Chrono supplies Gregorian validation, ordinal dates and offsets with the system clock feature disabled. The optional tzdb dependency embeds IANA rules (2026f in this lockfile). The tz-rs resolver uses a stack buffer and reports gaps and folds. This separates zone data updates from date arithmetic. Inspect `IANA_TZDB_VERSION` before relying on recent zone changes. No dependency defines the BaZi rules. The only Chinese labels in runtime code are in display formatting. Bindings can consume cycle indices independently.
+The civil path uses a table search and integer arithmetic. The optional
+`iana` feature embeds the zone rules (2026f in this lockfile). Inspect
+`IANA_TZDB_VERSION` before relying on recent zone changes. Downstream
+applications can resolve different dependency versions. No dependency
+defines the BaZi rules. See the [architecture](architecture.md) for the
+division between zone resolution, clock selection and cycle arithmetic.

@@ -1,0 +1,86 @@
+# Architecture
+
+Wanxiang aims to provide deterministic calculations across platforms
+and chart traditions. A caller should be able to trace a result to a
+specific event, date rule or cycle convention and change one choice
+without changing unrelated results.
+
+The current Rust crate covers Four Pillars, modern Chinese calendar
+conversion and stem–branch relations. It leaves interpretation and
+presentation to applications. Longer-term goals include reusing the time
+and astronomy calculations for Western and Indian astrology and making
+the library accessible to WebAssembly and Python callers. Today CI checks
+that the Rust library compiles for WebAssembly. No bindings are shipped.
+
+## Where a result comes from
+
+The [crate root](../src/lib.rs) exports the chart, clock and cycle APIs.
+Calendar dates have their own namespace, `wanxiang::lunisolar`. Chrono
+supplies Gregorian dates, times and offsets with its system clock disabled.
+
+| Question | Code | Inputs and dependencies |
+| --- | --- | --- |
+| Which instant does a local time identify? | [zone.rs](../src/zone.rs), optional `iana` | `resolve_local` uses tz-rs and the embedded tzdb. A known fixed offset skips this step. |
+| Which solar year and month have started? | [lib.rs](../src/lib.rs) | Compare the original timestamp with the stored [solar terms](ephemeris.md). |
+| Which day and double hour apply? | [solar.rs](../src/solar.rs) and [lib.rs](../src/lib.rs) | Read the [selected clock](solar-time.md), then apply [DayBoundary](calculation.md). Only apparent time needs the equation of time. |
+| What can be derived from a pair? | [ganzhi.rs](../src/ganzhi.rs), [relations.rs](../src/relations.rs), [nayin.rs](../src/nayin.rs) | Checked cycles and xun, polarity, elements, ten gods, hidden stems, growth stages and Na Yin use [finite rules](ganzhi.md). They also work without a chart. |
+| Which lunar date corresponds to a Gregorian date? | [lunisolar/mod.rs](../src/lunisolar/mod.rs) | Search the month starts or use the year index for reverse conversion. Both directions share [one calendar table](lunisolar.md). |
+
+## Keep three time decisions separate
+
+1. **Instant.** Use `DateTime<FixedOffset>` with the original civil offset.
+   A named zone can yield a gap or a fold. Guessing an occurrence could
+   place the birth on the wrong side of a crossing. Year begins at Lichun,
+   month at each *jie*, inclusive at the stored second.
+2. **Wall label.** `four_pillars` delegates to `four_pillars_with_clock`
+   with `Clock::Civil`. Local mean time removes the full civil offset and
+   adds four minutes per degree east. Apparent time adds the equation of
+   time. The resulting date and time control only day and hour. Feeding
+   this label back as a timestamp would move the instant. Zi spans
+   23:00–01:00. The [three policies](../README.md#what-the-clock-means)
+   distinguish the day from the hour stem basis during its first hour.
+3. **Calendar date.** `LunarDate` takes a date on the fixed +08 calendar.
+   Months start on conjunction dates. The month containing the winter
+   solstice is month 11. In a 13-month span between these anchors, the
+   first month without a principal term repeats its predecessor's number.
+   Event order within a day cannot decide ownership. See the [2033 example](lunisolar.md#two-solstice-intervals-around-2033).
+   A lunar label alone cannot resolve a birth time or zone.
+
+## Design choices
+
+- Pass disputed conventions per call, so different conventions can coexist
+  in one process. For example, `EarthGrowth` affects two stems' growth
+  stages and leaves the pillars unchanged. A global school setting would
+  hide this dependency.
+- Use checked constructors for external labels. Reserve `cyclic` and
+  `offset` for intentional wrapping. Preserve `MonthKind` for repeated
+  months and the direction in `reference.ten_god(target)`. Display names
+  and spelling variants are unsuitable as keys.
+- Keep one crate while the modules share types and a release cycle.
+  Defer a workspace or bindings until another consumer needs them.
+  Precomputed tables keep native and WebAssembly builds independent of
+  Python, network access and a runtime ephemeris solver.
+
+## Generated data and limits
+
+[Python tools](../tools) use Skyfield's bundled time scales and JPL DE421
+from `skyfield-data`. The outputs are checked in. Only table maintenance
+needs Python. Use the [full rebuild procedure](../AGENTS.md#regenerate-the-tables).
+
+| Generator | Rust output | Purpose |
+| --- | --- | --- |
+| [generate_terms.py](../tools/generate_terms.py) | [terms.rs](../src/terms.rs) | 24 apparent solar longitude crossings per year |
+| [generate_eot.py](../tools/generate_eot.py) | [eot.rs](../src/eot.rs) | Eight-day samples for six-point interpolation |
+| [generate_lunisolar.py](../tools/generate_lunisolar.py) | [lunisolar/data.rs](../src/lunisolar/data.rs) | Conjunctions and principal terms assigned by unrounded +08 dates, cross-checked against stored term dates |
+
+The full Gregorian years inside the kernel are **1900–2052**. Chart bounds
+apply to the input civil year, even when a solar label crosses the limit.
+Only lunar years **1900–2051** are complete. The modern projection can
+differ from historical almanacs. Leap-second inputs are unsupported.
+
+The Greenwich clock uses reconstructed UT1 before 1972 and UTC thereafter.
+The solar clocks omit DUT1 (UT1 minus UTC). Historical offsets, Earth
+rotation and future time-scale decisions limit accuracy near boundaries.
+A finer numerical grid can prevent clock reversals without improving
+physical accuracy. See [time scales](ephemeris.md#time-scales-and-accuracy)
+and [adjacent ticks](solar-time.md#adjacent-ticks).

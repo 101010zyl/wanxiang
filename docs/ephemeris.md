@@ -46,6 +46,8 @@ ephemeris, a different historical time model, or a new UTC announcement.
 ## Reproduce
 
 Use Python 3.12 in a clean virtual environment, from the repository root.
+See [the complete rebuild](../AGENTS.md#regenerate-the-tables) to check
+the equation of time and calendar dates against the same inputs.
 
 ```sh
 python -m pip install -r tools/requirements.txt
@@ -55,7 +57,9 @@ git diff --exit-code -- src/terms.rs
 
 After installation the generator runs offline. It reads only `de421.bsp`
 from `skyfield-data`. Skyfield 1.55 supplies the built-in time scale and
-nutation data. The separate `finals2000A.all` file is unused.
+nutation data. The separate `finals2000A.all` file is unused. All three
+generators enforce the kernel hash. The remaining hashes below are
+reference values for checking a local installation or regenerated file.
 
 | Input or output | SHA-256 |
 | --- | --- |

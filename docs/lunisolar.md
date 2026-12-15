@@ -126,8 +126,10 @@ principal term. The leap slot was already used.
 
 After installing [the pinned generator requirements](../tools/requirements.txt),
 run the following from the repository root. The optional audit directory
-contains one JSON line per conjunction and one per month with its assigned
-principal terms. Both TT and Greenwich clock seconds use the nominal
+contains `moons.jsonl` (1,895 conjunctions) and `months.jsonl` (1,894
+months with their assigned principal terms). The first audit month ends
+on the first supported date and is omitted from the Rust table.
+Both TT and Greenwich clock seconds use the nominal
 1970-01-01 epoch in their respective scales. The conjunction ID is stable
 across changes of clock projection.
 
@@ -139,6 +141,9 @@ python -m unittest discover -s tools
 git diff --exit-code -- src/terms.rs src/lunisolar/data.rs
 cargo test --locked --test lunisolar
 ```
+
+The generated `src/lunisolar/data.rs` (LF) has SHA-256
+`383d8b76bcd754b4be1858fc94ea7fbd4c7ffde54f85910c16bebb508dbd74a4`.
 
 When revising input data, preserve the old audit. Compare by k, principal
 term year and longitude, and every mapped date. Review any changes to

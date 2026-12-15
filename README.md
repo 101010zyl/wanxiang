@@ -1,13 +1,30 @@
 # Wanxiang 万象
 
-Compute the Four Pillars (BaZi) of a Gregorian birth and convert between Gregorian and modern Chinese lunisolar dates in Rust. The caller supplies a civil clock and a late-Zi rule. The library returns four typed stem-branch pairs. It reads no system clock, local time zone, files or network.
+Wanxiang is a Rust library for the Four Pillars (BaZi), [stem and branch
+relationships](#stems-and-branches) and [modern Chinese calendar
+conversion](#calendar-conversion). Calculations use the inputs you supply
+and embedded tables. They read no system clock, local time zone, files
+or network.
+
+## Quick start
+
+From a checkout with stable Rust, give the example a Gregorian birth
+time with a known offset and a rule for 23:00–23:59. It prints the year,
+month, day and hour pillars in that order.
 
 ```sh
-cargo run --example pillars -- 2019-01-27T23:30:00+08:00 split
+cargo run --locked --example pillars -- 2019-01-27T23:30:00+08:00 split
 # 戊戌 乙丑 甲子 丙子
 ```
 
-Use a path or Git dependency while the API is experimental. No package publication is required.
+The API is experimental. For an application next to this checkout, add
+the following entry under `[dependencies]` in its `Cargo.toml`.
+
+```toml
+wanxiang = { path = "../wanxiang" }
+```
+
+Each pillar is a typed `GanZhi` value.
 
 ```rust
 use wanxiang::{DateTime, DayBoundary, Stem, four_pillars};
@@ -30,19 +47,39 @@ use the corrected date and time. For example, this birth is after Lichun
 even though its apparent solar clock reads 16:01:47.
 
 ```sh
-cargo run --example pillars -- 2024-02-04T16:30:00+08:00 split apparent 116.4
+cargo run --locked --example pillars -- 2024-02-04T16:30:00+08:00 split apparent 116.4
 # 甲辰 丙寅 戊戌 庚申
 ```
 
-Use local civil time with its known offset. `Z` chooses a UTC clock. Converting to UTC before calculation can change the day and hour. The CLI rejects unknown offsets (`-00:00`) and leap seconds. Enable feature `iana` for historical rules, for example `resolve_local("1990-07-01T12:00:00".parse()?, "Asia/Shanghai".parse()?)?`. The resolver rejects gaps and folds. Supply a resolved offset if you know which occurrence was intended.
+Use the original civil offset. `Z` chooses a UTC clock, so converting
+to UTC first can change the civil day and hour. The example rejects
+unknown offsets (`-00:00`). Check for this spelling before parsing in
+your own application. Leap-second inputs are unsupported.
 
-| CLI rule | Day at 23:00 | Hour stem basis at 23:00 |
-| --- | --- | --- |
-| `zi` | Next day | Next day |
-| `split` | Selected date | Next day |
-| `midnight` | Selected date | Selected date |
+For a named zone, enable `features = ["iana"]` on the dependency.
+The resolver rejects skipped and repeated times. If you know which
+occurrence was intended, pass its explicit offset to the chart function.
 
-There is no implicit profile. Year changes at Lichun and months at the twelve *jie*. All 24 solar terms are available via `solar_terms(year)`. The [rules and derivation](docs/calculation.md) include source references.
+```rust
+use wanxiang::resolve_local;
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let birth = resolve_local("1990-07-01T12:00:00".parse()?, "Asia/Shanghai".parse()?)?;
+    assert_eq!(birth.offset().local_minus_utc(), 9 * 3600);
+    Ok(())
+}
+```
+
+| CLI rule | `DayBoundary` | Day at 23:00 | Hour stem basis at 23:00 |
+| --- | --- | --- | --- |
+| `zi` | `ZiStart` | Next day | Next day |
+| `split` | `SplitZi` | Selected date | Next day |
+| `midnight` | `Midnight` | Selected date | Selected date |
+
+The three rules agree outside 23:00–23:59 on the selected clock. Year
+changes at Lichun and months at the twelve *jie*. All 24 solar terms
+are available via `solar_terms(year)`. The [rules and derivation](docs/calculation.md)
+include source references.
 
 ## Stems and branches
 
@@ -54,17 +91,19 @@ The caller chooses how the Earth stems traverse the growth stages.
 ```rust
 use wanxiang::{Branch, EarthGrowth, GanZhi, GrowthStage, Stem, TenGod};
 
-let p = GanZhi::new(Stem::Jia, Branch::Zi).unwrap();
-assert_eq!(p.offset(-1).index(), 59);
-assert_eq!(p.xun().void_branches(), [Branch::Xu, Branch::Hai]);
-assert_eq!(Stem::Jia.ten_god(Stem::Geng), TenGod::QiSha);
-let h = Branch::Yin.hidden_stems();
-assert_eq!(h.main(), Stem::Jia);
-let stage = Stem::Wu.growth_stage(Branch::Yin, EarthGrowth::FollowsFire);
-assert_eq!(stage, GrowthStage::ChangSheng);
+fn main() {
+    let p = GanZhi::new(Stem::Jia, Branch::Zi).unwrap();
+    assert_eq!(p.offset(-1).index(), 59);
+    assert_eq!(p.xun().void_branches(), [Branch::Xu, Branch::Hai]);
+    assert_eq!(Stem::Jia.ten_god(Stem::Geng), TenGod::QiSha);
+    let h = Branch::Yin.hidden_stems();
+    assert_eq!(h.main(), Stem::Jia);
+    let stage = Stem::Wu.growth_stage(Branch::Yin, EarthGrowth::FollowsFire);
+    assert_eq!(stage, GrowthStage::ChangSheng);
+}
 ```
 
-Run `cargo run --example fundamentals` to see the four pillars, hidden
+Run `cargo run --locked --example fundamentals` to see the four pillars, hidden
 stems, ten gods, NaYin, xun and both ways to choose a reference stem
 for the growth stages. A renderer can choose how to label the day stem.
 
@@ -75,11 +114,14 @@ Date conversion uses fixed +08 calendar days and the [modern month rules](docs/l
 ```rust
 use wanxiang::lunisolar::{LunarDate, MonthKind, days_in_month, leap_month};
 
-let lunar = LunarDate::from_gregorian("2033-12-22".parse()?)?;
-assert_eq!(lunar, LunarDate::new(2033, 11, MonthKind::Leap, 1)?);
-assert_eq!(lunar.to_gregorian().to_string(), "2033-12-22");
-assert_eq!(days_in_month(2033, 11, MonthKind::Leap)?, 29);
-assert_eq!(leap_month(2033)?, Some(11));
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let lunar = LunarDate::from_gregorian("2033-12-22".parse()?)?;
+    assert_eq!(lunar, LunarDate::new(2033, 11, MonthKind::Leap, 1)?);
+    assert_eq!(lunar.to_gregorian().to_string(), "2033-12-22");
+    assert_eq!(days_in_month(2033, 11, MonthKind::Leap)?, 29);
+    assert_eq!(leap_month(2033)?, Some(11));
+    Ok(())
+}
 ```
 
 Both directions cover Gregorian 1900-01-01 through 2052-12-31. Annual
@@ -88,8 +130,23 @@ can use a different reference meridian.
 
 ## Scope and limits
 
-Wanxiang supports **1900–2052** by local Gregorian year. The [ephemeris](docs/ephemeris.md) uses JPL DE421, estimated UT1 before 1972 and UTC thereafter. The projection retains TAI−UTC at 37 seconds under the planned move to continuous UTC. Whole-second storage does not imply whole-second accuracy. Treat results close to a crossing with care. The optional zone database is **2026f** in this lockfile. Supply an independently verified fixed offset where newer rules apply. Historical offsets can also be uncertain.
+Wanxiang supports **1900–2052** by local Gregorian year. The [ephemeris](docs/ephemeris.md)
+uses JPL DE421, estimated UT1 before 1972 and UTC thereafter. The projection
+retains TAI−UTC at 37 seconds under the planned move to continuous UTC.
+Whole-second storage does not imply whole-second accuracy. Treat results
+close to a crossing with care. The optional zone database is **2026f** in
+this lockfile. Supply an independently verified fixed offset where newer
+rules apply. Historical offsets can also be uncertain.
 
-Solar clocks use UTC as a proxy for UT1 after 1971 and omit DUT1. Direct chart construction from lunar labels, luck periods and interpretation are outside this version. No predictive claims are made. See [development notes](AGENTS.md) for tests, API docs and next steps.
+Solar clocks use UTC as a proxy for UT1 after 1971 and omit DUT1. Direct
+chart construction from lunar labels, luck periods and interpretation
+are outside this version. No predictive claims are made.
+
+## Contributing
+
+Read the [architecture](docs/architecture.md) for module responsibilities
+and design choices. The [contributor guide](AGENTS.md) covers focused
+tests, CI and offline table regeneration. To browse the full API, run
+`cargo doc --locked --no-deps --all-features --open` from the checkout.
 
 Licensed under [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your option.
