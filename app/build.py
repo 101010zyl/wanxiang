@@ -24,6 +24,12 @@ def notices():
     for package in json.loads(metadata)["packages"]:
         name = package["name"]
         directory = Path(package["manifest_path"]).parent
+        if name == "sofars":
+            notice = (HERE.parent / "bindings/NOTICE-SOFARS.txt").read_text(encoding="utf-8")
+            if not notice.endswith((directory / "LICENSE").read_text(encoding="utf-8")):
+                raise ValueError("Astronomy notice does not match the locked license")
+            texts.setdefault(notice, []).append(f"{name} {package['version']}")
+            continue
         if name == "wanxiang-bindings":
             directory = HERE.parent
         for patterns in (("LICENSE-MIT", "LICENSE.MIT", "LICENSE.txt", "LICENSE.md"),

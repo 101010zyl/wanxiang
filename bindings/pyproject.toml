@@ -6,3 +6,4 @@ build-backend = "maturin"
 name = "wanxiang-bindings"
 requires-python = ">=3.10"
 dynamic = ["version"]
+license-files = ["NOTICE-SOFARS.txt"]

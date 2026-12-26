@@ -4,7 +4,9 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use wanxiang::{
     Branch, Clock, DateTime, DayBoundary, Element, Error, FixedOffset, Longitude, NaiveDate,
-    NaiveDateTime, clock_time, four_pillars_with_clock,
+    NaiveDateTime,
+    astro::{Axes, Epoch},
+    clock_time, four_pillars_with_clock,
     luck::{Cycle, Direction, Sex},
     lunisolar::{CalendarError, LunarDate, MonthKind},
     resolve_local,
@@ -15,6 +17,7 @@ use wanxiang::{
 #[serde(rename_all = "snake_case")]
 enum Request {
     Chart(#[serde(deserialize_with = "object")] Chart),
+    Axes(#[serde(deserialize_with = "object")] AxisInput),
     #[serde(rename = "ziwei")]
     ZiWei(#[serde(deserialize_with = "object")] ZiWei),
     ToLunar(String),
@@ -88,6 +91,17 @@ fn some_string<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<String>,
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct AxisInput {
+    local: String,
+    zone: Zone,
+    longitude: f64,
+    latitude: f64,
+    ut1_minus_clock_seconds: f64,
+    delta_t_seconds: f64,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Chart {
     local: String,
     zone: Zone,
@@ -137,6 +151,9 @@ fn error(e: Error) -> Code {
     match e {
         Error::OutOfRange => "out_of_range",
         Error::InvalidLongitude => "invalid_longitude",
+        Error::InvalidLatitude => "invalid_latitude",
+        Error::InvalidTimeCorrection => "invalid_time_correction",
+        Error::UndefinedAxes => "undefined_axes",
         Error::LeapSecond => "leap_second",
         Error::UnknownZone => "unknown_zone",
         Error::NonexistentTime => "nonexistent_time",
@@ -218,6 +235,26 @@ fn some_object<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>>(
     d: D,
 ) -> Result<Option<T>, D::Error> {
     object(d).map(Some)
+}
+
+fn axes(input: AxisInput) -> Result<Value, Code> {
+    let birth = resolve(local_time(&input.local)?, input.zone)?;
+    let epoch =
+        Epoch::new(birth, input.ut1_minus_clock_seconds, input.delta_t_seconds).map_err(error)?;
+    let angles = |v: Axes| {
+        json!({
+            "ascendant":v.ascendant, "midheaven":v.midheaven,
+            "descendant":v.descendant, "imum_coeli":v.imum_coeli
+        })
+    };
+    Ok(json!({
+        "unix_seconds":birth.timestamp(), "nanosecond":birth.timestamp_subsec_nanos(),
+        "offset_seconds":birth.offset().local_minus_utc(),
+        "gast_deg":epoch.gast_deg(), "obliquity_deg":epoch.obliquity_deg(),
+        "tdb_seconds":epoch.tdb_seconds(), "lahiri_deg":epoch.lahiri_deg(),
+        "tropical":angles(epoch.axes(input.longitude, input.latitude).map_err(error)?),
+        "lahiri":angles(epoch.lahiri_axes(input.longitude, input.latitude).map_err(error)?)
+    }))
 }
 
 fn chart(input: Chart) -> Result<Value, Code> {
@@ -378,6 +415,7 @@ fn natal(input: ZiWei) -> Result<Value, Code> {
 fn run(request: Request) -> Result<Value, Code> {
     match request {
         Request::Chart(input) => chart(input),
+        Request::Axes(input) => axes(input),
         Request::ZiWei(input) => natal(input),
         Request::ToLunar(s) => {
             let date: NaiveDate = s.parse().map_err(|_| "invalid_date")?;

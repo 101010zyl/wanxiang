@@ -1,0 +1,202 @@
+//! Earth rotation and local angles on the ecliptic of date.
+//!
+//! Wanxiang uses routines and computations derived from IAU SOFA under
+//! license via unmodified sofars 0.6.3. Wanxiang is neither provided nor
+//! endorsed by SOFA. We use its sidereal angle, obliquity, nutation and
+//! geocentric TDB correction with our own time input and horizon geometry.
+//! See bindings/NOTICE-SOFARS.txt for the applicable terms.
+//!
+//! ```
+//! use wanxiang::{astro::Epoch, DateTime};
+//! let birth = DateTime::parse_from_rfc3339("2000-01-01T12:00:00+00:00")?;
+//! // Illustrative UT1 − UTC and TT − UT1 in seconds.
+//! let epoch = Epoch::new(birth, 0.355, 63.829)?;
+//! let axes = epoch.axes(0.0, 51.5)?;
+//! assert!((0.0..360.0).contains(&axes.ascendant));
+//! # Ok::<(), Box<dyn std::error::Error>>(())
+//! ```
+use crate::{DateTime, Error, FixedOffset, solar};
+use sofars::{
+    consts::{DAYSEC, DJ00},
+    erst::gst06,
+    pnp::{nut80, pn06a},
+    ts::dtdb,
+};
+
+/// One resolved instant with explicit Earth rotation and dynamical time.
+#[derive(Clone, Copy, Debug)]
+pub struct Epoch {
+    midnight: f64,
+    tt: f64,
+    gast: f64,
+    tilt: f64,
+    dpsi: f64,
+}
+
+/// Ecliptic longitudes in degrees from zero up to but excluding 360.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Axes {
+    /// Eastern intersection with the geometric horizon.
+    pub ascendant: f64,
+    /// Western intersection with the geometric horizon.
+    pub descendant: f64,
+    /// Upper meridian transit, even when below the horizon.
+    pub midheaven: f64,
+    /// Lower meridian transit.
+    pub imum_coeli: f64,
+}
+
+// A tiny negative angle can round to a full turn after rem_euclid.
+fn wrap(degrees: f64) -> f64 {
+    let angle = degrees.rem_euclid(360.0);
+    if angle == 360.0 { 0.0 } else { angle }
+}
+
+impl Epoch {
+    /// Resolve two corrections in seconds at this instant. The first is
+    /// UT1 minus the Greenwich clock label, normally DUT1 from 1972 or
+    /// zero under the earlier UT1 convention. The second is TT minus UT1
+    /// (ΔT). Each must be finite and strictly less than a day in magnitude.
+    /// The local year must be 1900–2052. Leap-second labels are rejected.
+    pub fn new(
+        instant: DateTime<FixedOffset>,
+        ut1_minus_clock_seconds: f64,
+        delta_t_seconds: f64,
+    ) -> Result<Self, Error> {
+        solar::civil_time(instant)?;
+        if !(ut1_minus_clock_seconds.abs() < DAYSEC && delta_t_seconds.abs() < DAYSEC) {
+            return Err(Error::InvalidTimeCorrection);
+        }
+        let seconds = instant.timestamp();
+        let midnight = 2440587.5 + seconds.div_euclid(86400) as f64;
+        let elapsed =
+            seconds.rem_euclid(86400) as f64 + f64::from(instant.timestamp_subsec_nanos()) * 1e-9;
+        let ut1 = (elapsed + ut1_minus_clock_seconds) / DAYSEC;
+        let tt = ut1 + delta_t_seconds / DAYSEC;
+        let (dpsi, deps, eps, _, _, _, _, rotation) = pn06a(midnight, tt);
+        Ok(Self {
+            midnight,
+            tt,
+            gast: gst06(midnight, ut1, midnight, tt, &rotation),
+            tilt: eps + deps,
+            dpsi,
+        })
+    }
+
+    /// Greenwich apparent sidereal angle in degrees, IAU 2006/2000A.
+    pub fn gast_deg(self) -> f64 {
+        wrap(self.gast.to_degrees())
+    }
+
+    /// True obliquity of date in degrees.
+    pub fn obliquity_deg(self) -> f64 {
+        self.tilt.to_degrees()
+    }
+
+    /// Lahiri offset in degrees on the true ecliptic of date. Subtract
+    /// it once from a tropical longitude on that same plane. Uses the
+    /// revised 1956 origin and scalar IAE precession, with IAU 2000A
+    /// nutation adjusted for IAU 2006 at the instant of the chart.
+    pub fn lahiri_deg(self) -> f64 {
+        // Recover the mean origin from the 1956 true value, then pair
+        // the mean offset with the chart's own nutation in longitude.
+        const BASE: f64 = 2435553.5;
+        const T0: f64 = (BASE - DJ00) / 36525.0;
+        let t = ((self.midnight - BASE) + self.tt) / 36525.0;
+        let linear = 5029.0966 + 2.22226 * T0 - 0.000042 * T0 * T0;
+        let quadratic = 1.11161 - 0.000127 * T0;
+        let precession = t * (linear + t * (quadratic - 0.000113 * t));
+        (83700.658 + precession) / 3600.0 + (self.dpsi - nut80(BASE, 0.0).0).to_degrees()
+    }
+
+    /// Geocentric TDB seconds from J2000.0 for a planetary ephemeris.
+    pub fn tdb_seconds(self) -> f64 {
+        let correction = dtdb(self.midnight, self.tt, 0.0, 0.0, 0.0, 0.0);
+        (self.midnight - DJ00) * DAYSEC + (self.tt * DAYSEC + correction)
+    }
+
+    /// Tropical longitudes of the four chart angles.
+    /// East-positive longitude (±180°) and geodetic latitude (±90°).
+    /// Ignore polar motion, refraction and deflection of the vertical.
+    /// At a pole, coincident planes or a grazing intersection return
+    /// [Error::UndefinedAxes].
+    pub fn axes(self, longitude: f64, latitude_deg: f64) -> Result<Axes, Error> {
+        if !(-180.0..=180.0).contains(&longitude) {
+            return Err(Error::InvalidLongitude);
+        }
+        if !(-90.0..=90.0).contains(&latitude_deg) {
+            return Err(Error::InvalidLatitude);
+        }
+        if latitude_deg.abs() == 90.0 {
+            return Err(Error::UndefinedAxes);
+        }
+        // Keep the supplied precision. Rounding can swap roots near grazing.
+        let local = self.gast + longitude.to_radians();
+        intersections(local, latitude_deg.to_radians(), self.tilt)
+    }
+
+    /// Longitudes of the same four directions with the [Lahiri
+    /// offset](Self::lahiri_deg) subtracted on the same plane.
+    pub fn lahiri_axes(self, longitude: f64, latitude_deg: f64) -> Result<Axes, Error> {
+        let tropical = self.axes(longitude, latitude_deg)?;
+        let zero = self.lahiri_deg();
+        Ok(Axes {
+            ascendant: wrap(tropical.ascendant - zero),
+            descendant: wrap(tropical.descendant - zero),
+            midheaven: wrap(tropical.midheaven - zero),
+            imum_coeli: wrap(tropical.imum_coeli - zero),
+        })
+    }
+}
+
+fn intersections(local: f64, latitude: f64, tilt: f64) -> Result<Axes, Error> {
+    let (s, c) = local.sin_cos();
+    let (sp, cp) = latitude.sin_cos();
+    let (se, ce) = tilt.sin_cos();
+    // Zero altitude requires a cos(λ) + b sin(λ) = 0. Choose the
+    // intersection with positive east projection, which can flip near a pole.
+    let a = cp * c;
+    let b = cp * s * ce + sp * se;
+    let norm = a.hypot(b);
+    let east = b * s + a * c * ce;
+    if norm < 1e-12 || east.abs() < 1e-12 * norm {
+        return Err(Error::UndefinedAxes);
+    }
+    let asc = a.atan2(-b).to_degrees() + if east < 0.0 { 180.0 } else { 0.0 };
+    let mc = s.atan2(c * ce).to_degrees();
+    Ok(Axes {
+        ascendant: wrap(asc),
+        descendant: wrap(asc + 180.0),
+        midheaven: wrap(mc),
+        imum_coeli: wrap(mc + 180.0),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn zero_longitude_and_singular_horizons() {
+        let tilt = 23.44_f64.to_radians();
+        let quarter = std::f64::consts::FRAC_PI_2;
+        let near_zero = intersections(-quarter, 0.0, tilt).unwrap();
+        assert!(near_zero.ascendant < 1e-12);
+        assert_eq!(near_zero.midheaven, 270.0);
+        assert_eq!(wrap(-f64::EPSILON), 0.0);
+
+        // If the zenith is the ecliptic pole, there is no unique intersection.
+        assert_eq!(
+            intersections(-quarter, quarter - tilt, tilt),
+            Err(Error::UndefinedAxes)
+        );
+        // Zero east component when sin(local) = −cot(latitude) cot(tilt).
+        let lat = 70.0_f64.to_radians();
+        let tangent = (-1.0 / (lat.tan() * tilt.tan())).asin();
+        assert_eq!(intersections(tangent, lat, tilt), Err(Error::UndefinedAxes));
+        let before = intersections(tangent - 1e-6, lat, tilt).unwrap();
+        let after = intersections(tangent + 1e-6, lat, tilt).unwrap();
+        assert!((after.ascendant - before.ascendant).abs() > 179.99);
+        assert!((after.midheaven - before.midheaven).abs() < 0.001);
+    }
+}

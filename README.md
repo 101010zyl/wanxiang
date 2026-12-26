@@ -231,6 +231,28 @@ assert_eq!(cast.changed().name(), "咸");
 assert_eq!(cast.mutual(MutualRule::InnerLines).name(), "姤");
 ```
 
+## Chart angles
+
+Enable `astro` for the [four chart angles](docs/astronomy.md) in
+the tropical and Lahiri zodiacs. The [bindings](bindings/README.md#chart-angles)
+include this feature. Both take explicit time corrections. For example,
+at longitude 0°, latitude 51.5° N use these illustrative corrections.
+
+```rust
+use wanxiang::{DateTime, astro::Epoch};
+let birth = DateTime::parse_from_rfc3339("2000-01-01T12:00:00Z").unwrap();
+let epoch = Epoch::new(birth, 0.355, 63.829).unwrap();
+let east = 0.0;
+let tropical = epoch.axes(east, 51.5).unwrap();
+let sidereal = epoch.lahiri_axes(east, 51.5).unwrap();
+assert!((tropical.ascendant - 24.29054815).abs() < 1e-8);
+assert!((sidereal.ascendant - 0.43732579).abs() < 1e-8);
+```
+
+Wanxiang uses routines derived from licensed IAU SOFA software via
+sofars. SOFA does not provide or endorse Wanxiang. See the
+[astronomy notices](bindings/NOTICE-SOFARS.txt).
+
 ## Scope and limits
 
 Wanxiang supports **1900–2052** by local Gregorian year. The [ephemeris](docs/ephemeris.md)

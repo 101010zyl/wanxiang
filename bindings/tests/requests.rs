@@ -328,3 +328,51 @@ fn categories_select_opposite_bazi_periods_on_yang_and_yin_years() {
         assert_ne!(calc("male")["ok"]["luck"], calc("female")["ok"]["luck"]);
     }
 }
+
+#[test]
+fn axes_use_one_resolved_instant_and_explicit_corrections() {
+    let mut q = json!({"axes":{"local":"2000-01-01T20:00:00","zone":{"iana":"Asia/Shanghai"},
+        "latitude":51.5,"longitude":0,"ut1_minus_clock_seconds":0.355,"delta_t_seconds":63.829}});
+    let result = get(q.clone());
+    let a = &result["ok"];
+    assert_eq!(a["offset_seconds"], 28800);
+    assert_eq!(a["unix_seconds"], 946728000);
+    // Independent angular example in docs/astronomy.md.
+    assert!((a["tropical"]["ascendant"].as_f64().unwrap() - 24.29054815).abs() < 1e-8);
+    assert!((a["lahiri"]["ascendant"].as_f64().unwrap() - 0.43732579).abs() < 1e-8);
+
+    for (field, value, code) in [
+        ("latitude", json!(-91), "invalid_latitude"),
+        ("latitude", json!(90), "undefined_axes"),
+        ("longitude", json!(-181), "invalid_longitude"),
+        ("delta_t_seconds", json!(86400), "invalid_time_correction"),
+        ("ut1_minus_clock_seconds", json!(null), "invalid_request"),
+        ("clock", json!("apparent"), "invalid_request"),
+    ] {
+        let mut invalid = q.clone();
+        invalid["axes"][field] = value;
+        assert_eq!(get(invalid), json!({"error":code}));
+    }
+    q["axes"]["local"] = json!("2024-11-03T01:30:00");
+    q["axes"]["zone"] = json!({"iana":"America/Chicago"});
+    assert_eq!(get(q.clone()), json!({"error":"ambiguous_time"}));
+    q["axes"]["local"] = json!("2024-03-10T02:30:00");
+    assert_eq!(get(q), json!({"error":"nonexistent_time"}));
+}
+
+#[test]
+fn preserve_longitude_across_a_grazing_horizon() {
+    // At 70° N, solve sin(local) = −cot(latitude) cot(tilt).
+    // The change of branch lies between the first two longitudes.
+    let at = |lon: f64| {
+        get(
+            json!({"axes":{"local":"2000-01-01T00:00:00","zone":{"offset_seconds":0},
+            "longitude":lon, "latitude":70,"ut1_minus_clock_seconds":0.355499,
+            "delta_t_seconds":63.828501}}),
+        )
+    };
+    let asc = |lon| at(lon)["ok"]["tropical"]["ascendant"].as_f64().unwrap();
+    assert!((asc(137.1290407) - 239.30359452).abs() < 1e-7);
+    assert!((asc(137.129041) - 59.30359452).abs() < 1e-7);
+    assert_eq!(at(137.12904075980651), json!({"error":"undefined_axes"}));
+}

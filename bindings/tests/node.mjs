@@ -60,3 +60,10 @@ for (const [limits, second] of [["male", "parents"], ["female", "siblings"]]) {
   }}).ok;
   assert.equal(result.limits.ages[second].decade_start, 16);
 }
+
+const site = { local:"2000-01-01T12:00:00", zone:{offset_seconds:0}, longitude:0,
+  latitude:51.5, ut1_minus_clock_seconds:0.355, delta_t_seconds:63.829 };
+const angles = ask({ axes:site }).ok;
+assert.ok(Math.abs(angles.tropical.ascendant - 24.29054815) < 1e-8);
+assert.ok(Math.abs(angles.lahiri.ascendant - 0.43732579) < 1e-8);
+assert.deepEqual(ask({ axes:{...site, latitude:90} }), {error:"undefined_axes"});

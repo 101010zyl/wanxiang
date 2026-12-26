@@ -11,6 +11,7 @@ of date conversion from birth times.
 | Area | Read | Focused test from the repository root |
 | --- | --- | --- |
 | Pillars and zone resolution | [Calculation](docs/calculation.md), [term times](docs/ephemeris.md) | `cargo test --locked --features iana --test pillars` |
+| Earth rotation, four angles and zodiac origins | [Astronomy](docs/astronomy.md) | `cargo test --locked --features astro --lib --test astro` |
 | Mean and apparent clocks | [Solar time](docs/solar-time.md) | `cargo test --locked --all-features --test solar` |
 | Calendar dates | [Lunisolar rules](docs/lunisolar.md) | `cargo test --locked --test lunisolar` |
 | Start ages, decades and solar periods | [Luck calculation](docs/luck.md) | `cargo test --locked --test luck` |

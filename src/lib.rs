@@ -13,6 +13,8 @@
 //! For a named zone, enable `iana` and use `resolve_local`. No host clock
 //! or default time zone is consulted. See the repository for time scales.
 
+#[cfg(feature = "astro")]
+pub mod astro;
 mod eot;
 mod ganzhi;
 mod interactions;
@@ -76,6 +78,12 @@ pub enum Error {
     OutOfRange,
     /// Longitude must be finite and within ±180 degrees.
     InvalidLongitude,
+    /// Geographic latitude must be finite and within ±90 degrees.
+    InvalidLatitude,
+    /// A time correction was nonfinite or at least a day in magnitude.
+    InvalidTimeCorrection,
+    /// The site or geometry admits no unique eastern intersection.
+    UndefinedAxes,
     /// Input denotes a leap second.
     LeapSecond,
     /// No such IANA identifier in this database.
@@ -91,6 +99,9 @@ impl std::fmt::Display for Error {
         f.write_str(match self {
             Self::OutOfRange => "supported civil years are 1900 through 2052",
             Self::InvalidLongitude => "expected a finite longitude from -180 to 180 degrees",
+            Self::InvalidLatitude => "expected a finite latitude from -90 to 90 degrees",
+            Self::InvalidTimeCorrection => "expected finite time corrections smaller than one day",
+            Self::UndefinedAxes => "no unique local axes at this site and time",
             Self::LeapSecond => "leap-second input is unsupported",
             Self::NonexistentTime => "time is in a local clock gap",
             Self::UnknownZone => "unknown IANA time zone",

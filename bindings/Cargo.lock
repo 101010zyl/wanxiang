@@ -199,6 +199,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "sofars"
+version = "0.6.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d22c969bc4a6b2f5049b8dec2ead6e608b7edd62f0d8e709a1846680a294ae7a"
+
+[[package]]
 name = "syn"
 version = "3.0.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -251,6 +257,7 @@ name = "wanxiang"
 version = "0.1.0"
 dependencies = [
  "chrono",
+ "sofars",
  "tz-rs",
  "tzdb",
 ]

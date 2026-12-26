@@ -10,7 +10,7 @@ name = "wanxiang_bindings"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-wanxiang = { path = "..", features = ["iana"] }
+wanxiang = { path = "..", features = ["iana", "astro"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 

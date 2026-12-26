@@ -24,7 +24,7 @@ class Viewer(unittest.TestCase):
         self.page.on("pageerror", lambda err: self.failures.append(str(err)))
         self.page.on("request", lambda req: self.failures.append(req.url)
                      if req.url.startswith(("http:", "https:")) else None)
-        self.page.goto(FILE.as_uri())
+        self.page.goto(FILE.as_uri(), timeout=15000)
         self.page.locator("#report").wait_for()
 
     def tearDown(self):
@@ -35,6 +35,10 @@ class Viewer(unittest.TestCase):
 
     def submit(self):
         self.page.locator("form:visible .submit").click()
+
+    def test_astronomy_notice(self):
+        notice = (FILE.parents[1] / "NOTICE-SOFARS.txt").read_text(encoding="utf-8")
+        self.assertIn(notice, self.page.locator("footer pre").text_content())
 
     def test_chart(self):
         self.assertEqual(self.page.locator(".large strong").all_text_contents(), list("丙庚戊丙申子辰辰"))

@@ -6,6 +6,11 @@ targets. The adapter has its own lockfile. A Rust consumer of the core
 does not need Python, Serde or wasm-bindgen. These source builds are
 experimental. No registry package is required for Wanxiang.
 
+The adapter uses computations derived from licensed IAU SOFA software
+via sofars. SOFA does not provide or endorse Wanxiang. The Python
+wheel and the offline viewer include the [notice](NOTICE-SOFARS.txt).
+Keep it alongside standalone web builds.
+
 ## Python
 
 From an activated Python 3.10+ virtual environment with stable Rust, run
@@ -43,6 +48,7 @@ rustup target add wasm32-unknown-unknown
 cargo install wasm-bindgen-cli --version 0.2.131 --locked
 cargo build --locked --release --target wasm32-unknown-unknown
 wasm-bindgen --target web --out-dir target/web target/wasm32-unknown-unknown/release/wanxiang_bindings.wasm
+cp NOTICE-SOFARS.txt target/web/
 ```
 
 In a browser module served from the parent of the generated files,
@@ -58,7 +64,7 @@ console.log(result.ok); // {day: 1, leap: true, month: 11, year: 2033}
 ```
 
 For Node, use an ES module and pass the bytes to the same initializer.
-The [Node check](tests/node.mjs) exercises all five operations.
+The [Node check](tests/node.mjs) exercises all six operations.
 
 ```sh
 printf '{"type":"module"}\n' > target/web/package.json
@@ -74,6 +80,7 @@ Do not send positional arrays, duplicate keys or host date objects.
 | Operation | Input value | Result |
 | --- | --- | --- |
 | `chart` | Birth object as above | Resolved instant, selected clock label and year, month, day and hour in order. Optional start age and first eight periods. |
+| `axes` | Resolved civil input, site and time corrections | Tropical and Lahiri angles, Earth rotation and dynamical time |
 | `to_lunar` | Gregorian `YYYY-MM-DD` | Integer `year`, `month`, `day` and boolean `leap` |
 | `to_gregorian` | The four fields returned by `to_lunar` | Gregorian `YYYY-MM-DD` |
 | `terms` | Gregorian year as an integer | 24 entries ordered from Xiaohan, each with integer `longitude` in degrees and `unix_seconds` |
@@ -130,6 +137,28 @@ Here the day row has `growth.day` of `guan_dai` with Fire and `mu` with Water.
 for triples. For this input two Water triples share Year and Month,
 then a self-punishment pairs Day with Hour. In directed punishments the
 source always comes first. See the [request tests](tests/requests.rs).
+
+### Chart angles
+
+```json
+{"axes":{"local":"2000-01-01T12:00:00","zone":{"offset_seconds":0},"longitude":0,"latitude":51.5,"ut1_minus_clock_seconds":0.355,"delta_t_seconds":63.829}}
+```
+
+Use the `chart` syntax for `local` and `zone`. Supply geographic longitude
+(east positive, preserving binary64 precision) and geodetic latitude in degrees.
+The two required corrections are UT1 minus the Greenwich label and TT
+minus UT1. The [worked example](../docs/astronomy.md#worked-check)
+uses illustrative values. Do not apply a solar clock correction.
+
+The reply gives `unix_seconds`, `nanosecond`, `offset_seconds`,
+`gast_deg`, `obliquity_deg`, `tdb_seconds` from J2000.0 and `lahiri_deg`.
+Both `tropical` and `lahiri` contain `ascendant`, `midheaven`,
+`descendant` and `imum_coeli` in degrees in [0, 360). The Ascendants
+here are about 24.29054815° and 0.43732579° respectively.
+
+A latitude outside ±90° gives `invalid_latitude`, a correction with
+magnitude at least a day gives `invalid_time_correction`, and a pole
+or degenerate horizon gives `undefined_axes`.
 
 ### Zi Wei Dou Shu
 

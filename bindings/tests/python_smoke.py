@@ -50,3 +50,10 @@ for sex, minor in (("male", 5), ("female", 9)):
     result = ask(ziwei=dict(date=dict(year=1984, month=1, leap=False, day=1),
                             hour=0, leap_month="repeat", limits=sex))["ok"]
     assert result["limits"]["ages"]["life"] == dict(decade_start=6, decade_end=15, minor_start=minor)
+
+site = dict(local="2000-01-01T12:00:00", zone={"offset_seconds": 0}, longitude=0,
+            latitude=51.5, ut1_minus_clock_seconds=0.355, delta_t_seconds=63.829)
+angles = ask(axes=site)["ok"]
+assert abs(angles["tropical"]["ascendant"] - 24.29054815) < 1e-8
+assert abs(angles["lahiri"]["ascendant"] - 0.43732579) < 1e-8
+assert ask(axes=dict(site, latitude=90)) == {"error": "undefined_axes"}
