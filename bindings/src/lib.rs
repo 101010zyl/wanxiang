@@ -1,4 +1,5 @@
 //! Optional, offline adapter shared by Python and JavaScript.
+mod details;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use wanxiang::{
@@ -7,7 +8,7 @@ use wanxiang::{
     luck::{Cycle, Direction, Sex},
     lunisolar::{CalendarError, LunarDate, MonthKind},
     resolve_local,
-    ziwei::{self, LeapMonth, Palace, Star},
+    ziwei::{self, LeapMonth, Palace, Star, TransformationTable},
 };
 
 #[derive(Deserialize)]
@@ -66,6 +67,13 @@ struct ZiWei {
     date: Lunar,
     hour: i32,
     leap_month: String,
+    #[serde(default, deserialize_with = "some_string")]
+    transformations: Option<String>,
+}
+
+// Omission is allowed. An explicit null does not name a source.
+fn some_string<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<String>, D::Error> {
+    String::deserialize(d).map(Some)
 }
 
 #[derive(Deserialize)]
@@ -76,6 +84,8 @@ struct Chart {
     clock: Reading,
     boundary: Boundary,
     luck: Option<Luck>,
+    #[serde(default, deserialize_with = "some_object")]
+    details: Option<details::Options>,
 }
 
 #[derive(Deserialize)]
@@ -187,6 +197,12 @@ fn periods(birth: Birth, direction: Direction) -> Result<Value, Code> {
     }))
 }
 
+fn some_object<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>>(
+    d: D,
+) -> Result<Option<T>, D::Error> {
+    object(d).map(Some)
+}
+
 fn chart(input: Chart) -> Result<Value, Code> {
     let birth = resolve(local_time(&input.local)?, input.zone)?;
     let clock = match input.clock {
@@ -208,6 +224,9 @@ fn chart(input: Chart) -> Result<Value, Code> {
         "clock":label(clock_time(birth, clock).map_err(error)?),
         "pillars":([p.year, p.month, p.day, p.hour].map(|x| x.to_string()))
     });
+    if let Some(options) = input.details {
+        result["details"] = details::describe(p, options)?;
+    }
     if let Some(choice) = input.luck {
         let direction = match choice {
             Luck::Male => Direction::from_year(p.year.stem(), Sex::Male),
@@ -220,7 +239,48 @@ fn chart(input: Chart) -> Result<Value, Code> {
     Ok(result)
 }
 
+fn element(value: Element) -> &'static str {
+    match value {
+        Element::Wood => "wood",
+        Element::Fire => "fire",
+        Element::Earth => "earth",
+        Element::Metal => "metal",
+        Element::Water => "water",
+    }
+}
+
+fn star_key(star: Star) -> Result<&'static str, Code> {
+    Ok(match star {
+        Star::ZiWei => "zi_wei",
+        Star::TianJi => "tian_ji",
+        Star::TaiYang => "tai_yang",
+        Star::WuQu => "wu_qu",
+        Star::TianTong => "tian_tong",
+        Star::LianZhen => "lian_zhen",
+        Star::TianFu => "tian_fu",
+        Star::TaiYin => "tai_yin",
+        Star::TanLang => "tan_lang",
+        Star::JuMen => "ju_men",
+        Star::TianXiang => "tian_xiang",
+        Star::TianLiang => "tian_liang",
+        Star::QiSha => "qi_sha",
+        Star::PoJun => "po_jun",
+        Star::WenChang => "wen_chang",
+        Star::WenQu => "wen_qu",
+        Star::ZuoFu => "zuo_fu",
+        Star::YouBi => "you_bi",
+        _ => return Err("unsupported_star"),
+    })
+}
+
 fn natal(input: ZiWei) -> Result<Value, Code> {
+    let source = match input.transformations.as_deref() {
+        None => None,
+        Some("quan_shu") => Some(TransformationTable::QuanShu),
+        Some("dou_shu_juan") => Some(TransformationTable::DouShuJuan),
+        Some("yun_zhong_qing") => Some(TransformationTable::YunZhongQing),
+        _ => return Err("invalid_request"),
+    };
     let rule = match input.leap_month.as_str() {
         "following" => LeapMonth::Following,
         "repeat" => LeapMonth::Repeat,
@@ -248,39 +308,21 @@ fn natal(input: ZiWei) -> Result<Value, Code> {
     }
     let mut stars = json!({});
     for star in Star::ALL {
-        let key = match star {
-            Star::ZiWei => "zi_wei",
-            Star::TianJi => "tian_ji",
-            Star::TaiYang => "tai_yang",
-            Star::WuQu => "wu_qu",
-            Star::TianTong => "tian_tong",
-            Star::LianZhen => "lian_zhen",
-            Star::TianFu => "tian_fu",
-            Star::TaiYin => "tai_yin",
-            Star::TanLang => "tan_lang",
-            Star::JuMen => "ju_men",
-            Star::TianXiang => "tian_xiang",
-            Star::TianLiang => "tian_liang",
-            Star::QiSha => "qi_sha",
-            Star::PoJun => "po_jun",
-            Star::WenChang => "wen_chang",
-            Star::WenQu => "wen_qu",
-            Star::ZuoFu => "zuo_fu",
-            Star::YouBi => "you_bi",
-            _ => return Err("unsupported_star"),
-        };
+        let key = star_key(star)?;
         stars[key] = json!(c.position(star).index());
     }
     let bureau = c.bureau();
-    let element = match bureau.element() {
-        Element::Wood => "wood",
-        Element::Fire => "fire",
-        Element::Earth => "earth",
-        Element::Metal => "metal",
-        Element::Water => "water",
-    };
-    Ok(json!({"palaces":palaces, "body":c.body().to_string(),
-              "bureau":{"element":element, "number":bureau.number()}, "stars":stars}))
+    let mut result = json!({"palaces":palaces, "body":c.body().to_string(),
+              "bureau":{"element":element(bureau.element()), "number":bureau.number()}, "stars":stars});
+    if let Some(table) = source {
+        let roles = c.transformations(table);
+        result["transformations"] = json!({
+            "table":input.transformations, "lunar_year":c.lunar_year().to_string(),
+            "lu":star_key(roles.lu)?, "quan":star_key(roles.quan)?,
+            "ke":star_key(roles.ke)?, "ji":star_key(roles.ji)?,
+        });
+    }
+    Ok(result)
 }
 
 fn run(request: Request) -> Result<Value, Code> {

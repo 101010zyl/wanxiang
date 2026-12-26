@@ -25,3 +25,15 @@ assert next_month["stars"]["zuo_fu"] == 3
 assert len(same["stars"]) == 18
 chart.update(local="2024-11-03T01:30:00", zone={"iana": "America/Chicago"})
 assert ask(chart=chart) == {"error": "ambiguous_time"}
+
+chart = dict(local="2016-12-12T08:00:00", zone={"offset_seconds": 28800},
+             clock="civil", boundary="midnight",
+             details=dict(earth_growth="fire", punishment="open_chains"))
+details = ask(chart=chart)["ok"]["details"]
+assert details["pillars"][2]["growth"]["seated"] == "guan_dai"
+assert details["interactions"][-1] == dict(kind="self_punishment", positions=["day", "hour"])
+
+ren = ask(ziwei=dict(date=dict(year=2012, month=4, leap=True, day=1),
+                     hour=0, leap_month="following", transformations="quan_shu"))["ok"]
+assert ren["transformations"]["ke"] == "tian_fu"
+assert ren["stars"][ren["transformations"]["ke"]] == 3

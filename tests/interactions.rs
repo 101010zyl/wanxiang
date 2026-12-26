@@ -137,3 +137,59 @@ fn all_ordered_triples_including_repetitions() {
         }
     }
 }
+
+#[test]
+fn repeated_chen_has_two_harmonies_and_one_self_pair() {
+    use wanxiang::{DateTime, DayBoundary, Interaction::*, PillarPosition::*, four_pillars};
+    let birth = DateTime::parse_from_rfc3339("2016-12-12T08:00:00+08:00").unwrap();
+    let p = four_pillars(birth, DayBoundary::Midnight).unwrap();
+    assert_eq!(p.ordered().map(|(_, g)| g.branch()), [Shen, Zi, Chen, Chen]);
+    for rule in [ClosedCycles, OpenChains] {
+        assert_eq!(
+            p.interactions(rule),
+            [
+                ThreeHarmony([Year, Month, Day], Water),
+                ThreeHarmony([Year, Month, Hour], Water),
+                SelfPunishment([Day, Hour]),
+            ]
+        );
+    }
+}
+
+#[test]
+fn distinct_slots_and_directed_edges_survive_chart_assembly() {
+    use wanxiang::{FourPillars, GanZhi, Interaction::*, PillarPosition::*};
+    let [year, month, day, hour] = [8, 2, 0, 3].map(GanZhi::cyclic);
+    let chart = FourPillars {
+        year,
+        month,
+        day,
+        hour,
+    }; // 申寅子卯
+    let closed = chart.interactions(ClosedCycles);
+    let open = chart.interactions(OpenChains);
+    assert!(closed.contains(&Clash([Year, Month])));
+    assert!(closed.contains(&Punishment([Year, Month])));
+    assert!(!open.contains(&Punishment([Year, Month])));
+    assert!(open.contains(&Punishment([Day, Hour])));
+    assert!(open.contains(&Punishment([Hour, Day])));
+    assert_eq!(closed.len(), open.len() + 1);
+    let same = GanZhi::cyclic(4);
+    let all = FourPillars {
+        year: same,
+        month: same,
+        day: same,
+        hour: same,
+    };
+    assert_eq!(
+        all.interactions(OpenChains),
+        [
+            SelfPunishment([Year, Month]),
+            SelfPunishment([Year, Day]),
+            SelfPunishment([Year, Hour]),
+            SelfPunishment([Month, Day]),
+            SelfPunishment([Month, Hour]),
+            SelfPunishment([Day, Hour]),
+        ]
+    );
+}

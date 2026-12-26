@@ -34,7 +34,7 @@ supplies Gregorian dates, times and offsets with its system clock disabled.
 | When does a ten-year period start? | [luck.rs](../src/luck.rs) | The [selected direction](luck.md) chooses the adjacent jie. Project the scaled duration using the original civil offset. |
 | Which patterns occur across pillars? | [interactions.rs](../src/interactions.rs) | [Pairs and triples](interactions.md) test structural membership, with explicit direction and choice of 刑 convention. |
 | Which lunar date corresponds to a Gregorian date? | [lunisolar/mod.rs](../src/lunisolar/mod.rs) | Search the month starts or use the year index for reverse conversion. Both directions share [one calendar table](lunisolar.md). |
-| Where do Zi Wei palaces and stars fall? | [ziwei.rs](../src/ziwei.rs) | A [lunar date, hour branch and explicit leap policy](ziwei.md) determine the chart. It shares Na Yin and the branch cycle, using the lunar year independently of Four Pillars. |
+| Where do Zi Wei palaces and stars fall? | [ziwei.rs](../src/ziwei.rs) | A [lunar date, hour branch and explicit leap policy](ziwei.md) determine the chart. It shares Na Yin and the branch cycle, using the lunar year independently of Four Pillars. One caller-selected source assigns the four transformations by lunar year stem. |
 
 ## Keep three time decisions separate
 

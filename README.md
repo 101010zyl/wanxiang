@@ -8,7 +8,8 @@ no system clock, local time zone, files or network.
 
 For [Python, browser and Node callers](bindings/README.md), build the
 optional adapter from source. It exposes four pillars and ten-year
-periods, solar terms, calendar conversion and Zi Wei positions through JSON.
+periods, annotated charts, solar terms, calendar conversion and Zi Wei
+positions with optional birth-year transformations through JSON.
 
 ## Quick start
 
@@ -125,8 +126,10 @@ stems, ten gods, NaYin, xun and both ways to choose a reference stem
 for the growth stages. A renderer can choose how to label the day stem.
 
 [Structural matches](docs/interactions.md) include 五合, 六合, 冲, 害, 破,
-directed 刑, 三合 and 三会. The [example](examples/interactions.rs) checks
-distinct positions, retaining overlaps and repeated branches.
+directed 刑, 三合 and 三会. Use `chart.ordered()` to keep pillar positions
+and `chart.interactions(PunishmentRule::ClosedCycles)` to enumerate all
+matches. The [example](examples/interactions.rs) retains two Water triples
+that share their first two branches.
 
 ```sh
 cargo run --locked --example interactions
@@ -198,6 +201,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 Run `cargo run --locked --example ziwei` to see both leap-month choices
 for December 22, 2033. The [rules](docs/ziwei.md) cover the twelve
 palaces, Body, the bureau, fourteen major stars and four auxiliary stars.
+Choose a `ziwei::TransformationTable` explicitly for the birth-year 四化.
+Use `chart.position(chart.transformations(table).ke)` for the branch of
+the star assigned to 化科.
 
 ## Scope and limits
 

@@ -99,3 +99,103 @@ impl Branch {
             .then_some(element)
     }
 }
+
+/// Which input pillar participated in a structural match.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
+pub enum PillarPosition {
+    /// Solar year.
+    Year,
+    /// Solar month.
+    Month,
+    /// Day on the selected clock.
+    Day,
+    /// Double hour.
+    Hour,
+}
+
+/// One match between distinct positions. Positions are chronological
+/// except for directed punishment, which lists the source first.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
+pub enum Interaction {
+    /// 天干五合
+    StemCombination([PillarPosition; 2]),
+    /// 地支六合
+    BranchCombination([PillarPosition; 2]),
+    /// 六冲
+    Clash([PillarPosition; 2]),
+    /// 六害
+    Harm([PillarPosition; 2]),
+    /// 六破
+    Break([PillarPosition; 2]),
+    /// 刑 between different branches, in source–target order.
+    Punishment([PillarPosition; 2]),
+    /// 自刑 between equal branches in two positions.
+    SelfPunishment([PillarPosition; 2]),
+    /// 三合 and the element of the group.
+    ThreeHarmony([PillarPosition; 3], Element),
+    /// 三会 and the element of the group.
+    SeasonalMeeting([PillarPosition; 3], Element),
+}
+
+impl crate::FourPillars {
+    /// Year, month, day and hour, retaining positions when labels repeat.
+    pub const fn ordered(self) -> [(PillarPosition, crate::GanZhi); 4] {
+        use PillarPosition::*;
+        [
+            (Year, self.year),
+            (Month, self.month),
+            (Day, self.day),
+            (Hour, self.hour),
+        ]
+    }
+
+    /// All structural matches. Visit pairs in chronological order, then
+    /// triples beginning with each pair. Keep overlaps and both directions
+    /// of a mutual punishment. Each self pair is reported just once.
+    pub fn interactions(self, rule: PunishmentRule) -> Vec<Interaction> {
+        use Interaction::*;
+        let pillars = self.ordered();
+        let mut matches = Vec::new();
+        for (i, &(x, left)) in pillars.iter().enumerate() {
+            let a = left.branch();
+            for (j, &(y, right)) in pillars.iter().enumerate().skip(i + 1) {
+                let b = right.branch();
+                let pair = [x, y];
+                for (matched, result) in [
+                    (
+                        left.stem().combines_with(right.stem()),
+                        StemCombination(pair),
+                    ),
+                    (a.combines_with(b), BranchCombination(pair)),
+                    (a.clashes_with(b), Clash(pair)),
+                    (a.harms(b), Harm(pair)),
+                    (a.breaks(b), Break(pair)),
+                ] {
+                    if matched {
+                        matches.push(result);
+                    }
+                }
+                if a.punishes(b, rule) {
+                    matches.push(if a == b {
+                        SelfPunishment(pair)
+                    } else {
+                        Punishment(pair)
+                    });
+                }
+                if a != b && b.punishes(a, rule) {
+                    matches.push(Punishment([y, x]));
+                }
+                for &(z, third) in &pillars[j + 1..] {
+                    let c = third.branch();
+                    if let Some(element) = a.three_harmony(b, c) {
+                        matches.push(ThreeHarmony([x, y, z], element));
+                    }
+                    if let Some(element) = a.seasonal_meeting(b, c) {
+                        matches.push(SeasonalMeeting([x, y, z], element));
+                    }
+                }
+            }
+        }
+        matches
+    }
+}

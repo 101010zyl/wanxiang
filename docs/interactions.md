@@ -78,13 +78,16 @@ branch occasionally transcribed as 已.
 
 ## Repeated pillars
 
-Run `cargo run --locked --example interactions`. Visit distinct positions
-in year, month, day, hour order, even when two labels coincide. Check
-each unordered pair once for symmetric properties and both directions
-for 刑. For equal branches, one matching pair of positions gives one
+Run `cargo run --locked --example interactions`. `FourPillars::ordered`
+pairs each label with its `PillarPosition` in year, month, day, hour order.
+`FourPillars::interactions(rule)` visits each pair of distinct positions
+in that order, even when labels coincide. It reports stem and branch
+combinations, clash, harm and break in that sequence. It then checks 刑
+forward and backward, with the source first in each `Punishment` result. For equal branches, one matching pair of positions gives one
 self case. Three copies of 辰 therefore give three self pairs.
 
-Visit each choice of three positions once. In 申 子 辰 辰, both
+Before advancing to the next pair, extend the current pair by each
+later position and test 三合 then 三会. This visits each triple once. In 申 子 辰 辰, both
 year–month–day and year–month–hour give Water. The two 辰 also form
 a self pair. A triple containing both copies of 辰 cannot qualify.
 

@@ -143,3 +143,90 @@ fn reject_lost_precision_and_invalid_inputs() {
         assert_eq!(calculate(input), r#"{"error":"invalid_request"}"#);
     }
 }
+
+#[test]
+fn annotations_keep_positions_and_do_not_move_the_clock() {
+    let mut q = chart("2016-12-12T08:00:00");
+    let plain = get(q.clone());
+    assert!(plain["ok"].get("details").is_none());
+    q["chart"]["details"] = json!({"earth_growth":"fire","punishment":"closed_cycles"});
+    let fire = get(q.clone());
+    let data = &fire["ok"]["details"];
+    assert_eq!(
+        data["interactions"],
+        json!([
+            {"kind":"three_harmony","positions":["year","month","day"],"element":"water"},
+            {"kind":"three_harmony","positions":["year","month","hour"],"element":"water"},
+            {"kind":"self_punishment","positions":["day","hour"]}
+        ])
+    );
+    let p = &data["pillars"];
+    // Wu is a Yang Earth day. Bing generates it, Gui is controlled by it.
+    assert_eq!(p[0]["stem"]["ten_god"], "pian_yin");
+    assert_eq!(p[1]["hidden_stems"][0]["ten_god"], "zheng_cai");
+    assert_eq!(p[2]["stem"]["ten_god"], "bi_jian");
+    assert_eq!(p[2]["xun"], json!({"first":0,"void_branches":[10,11]}));
+    assert_eq!(p[2]["growth"]["day"], "guan_dai");
+    assert_eq!(p[3]["na_yin"], json!({"name":"沙中土","element":"earth"}));
+    q["chart"]["details"]["earth_growth"] = json!("water");
+    let mut water = get(q);
+    let details = water["ok"]
+        .as_object_mut()
+        .unwrap()
+        .remove("details")
+        .unwrap();
+    assert_eq!(details["pillars"][2]["growth"]["day"], "mu");
+    assert_eq!(details["interactions"], data["interactions"]);
+    assert_eq!(water, plain);
+}
+
+#[test]
+fn detailed_chart_needs_both_rules() {
+    let mut q = chart("2016-12-12T08:00:00");
+    for invalid in [
+        json!(null),
+        json!(["fire", "closed_cycles"]),
+        json!({"earth_growth":"fire"}),
+        json!({"earth_growth":"wood","punishment":"open_chains"}),
+        json!({"earth_growth":"fire","punishment":"open"}),
+    ] {
+        q["chart"]["details"] = invalid;
+        assert_eq!(get(q.clone()), json!({"error":"invalid_request"}));
+    }
+}
+
+#[test]
+fn optional_transformations_keep_star_identity() {
+    let mut q = json!({"ziwei":{"date":{"year":2012,"month":4,"leap":true,"day":1},"hour":0,"leap_month":"repeat"}});
+    let plain = get(q.clone());
+    assert!(plain["ok"].get("transformations").is_none());
+    for (source, ke) in [
+        ("quan_shu", "tian_fu"),
+        ("dou_shu_juan", "tian_fu"),
+        ("yun_zhong_qing", "zuo_fu"),
+    ] {
+        q["ziwei"]["transformations"] = json!(source);
+        let mut a = get(q.clone());
+        assert_eq!(a["ok"]["stars"][ke], 7);
+        let annotation = a["ok"]
+            .as_object_mut()
+            .unwrap()
+            .remove("transformations")
+            .unwrap();
+        assert_eq!(
+            annotation,
+            json!({"table":source,"lunar_year":"壬辰","lu":"tian_liang","quan":"zi_wei","ke":ke,"ji":"wu_qu"})
+        );
+        assert_eq!(a, plain);
+    }
+    for invalid in [
+        json!(null),
+        json!(""),
+        json!("default"),
+        json!({"quan_shu":null}),
+        json!(["quan_shu"]),
+    ] {
+        q["ziwei"]["transformations"] = invalid;
+        assert_eq!(get(q.clone()), json!({"error":"invalid_request"}));
+    }
+}

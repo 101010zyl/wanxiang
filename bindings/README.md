@@ -106,6 +106,31 @@ Unix second 1707035228. Calendar conversions use the fixed +08
   `clock` is a wall label for day and hour and carries no offset.
   Avoid converting it back into an instant.
 
+### Annotated pillars
+
+For details, provide both the [Earth growth rule](../docs/ganzhi.md)
+(`fire` or `water`) and the [punishment rule](../docs/interactions.md)
+(`closed_cycles` or `open_chains`). Omit `details` to keep the basic result.
+
+```json
+{"chart":{"local":"2016-12-12T08:00:00","zone":{"offset_seconds":28800},"clock":"civil","boundary":"midnight","details":{"earth_growth":"fire","punishment":"closed_cycles"}}}
+```
+
+The original `ok.pillars` contains 丙申, 庚子, 戊辰 and 丙辰.
+`ok.details.pillars` follows the same order. Each row contains the
+position and zero-based pair index, stem, branch, hidden stems, Na Yin
+(name and element), xun (first pair index and two void branch indices)
+and growth. The `day` stage uses the day stem and the `seated` stage
+uses the row's own stem, both against this row's branch. Stem and
+branch objects have a zero-based index, element and polarity. All stems,
+including hidden ones, carry `ten_god` relative to the day stem.
+Here the day row has `growth.day` of `guan_dai` with Fire and `mu` with Water.
+
+`ok.details.interactions` contains `kind` and `positions`, plus `element`
+for triples. For this input two Water triples share Year and Month,
+then a self-punishment pairs Day with Hour. In directed punishments the
+source always comes first. See the [request tests](tests/requests.rs).
+
 ### Zi Wei Dou Shu
 
 Choose the [birth date and hour branch](../docs/ziwei.md) before calling
@@ -127,6 +152,19 @@ Always supply `leap_month`. For a leap date, `"repeat"` counts the same
 month again and `"following"` advances the count by one. Both retain the
 original lunar day and year. The [Python](tests/python_smoke.py) and
 [Node](tests/node.mjs) checks show both choices for 2033-12-22.
+
+Optionally add `"transformations":"quan_shu"` inside `ziwei`. Choose
+one of `quan_shu`, `dou_shu_juan` and `yun_zhong_qing` according to the
+[source table](../docs/ziwei.md#four-birth-year-transformations).
+For the 1984 example, `ok.transformations` then contains
+
+```json
+{"table":"quan_shu","lunar_year":"甲子","lu":"lian_zhen","quan":"po_jun","ke":"wu_qu","ji":"tai_yang"}
+```
+
+Each role names a key in `ok.stars`. Retain the key even when stars
+share a branch. Omitting the field skips the lookup. Explicit null
+is invalid for both `transformations` and `details`.
 
 ### Errors
 

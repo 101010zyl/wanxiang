@@ -29,3 +29,18 @@ assert.equal(Object.keys(same.stars).length, 18);
 chart.local = "2024-11-03T01:30:00";
 chart.zone = { iana: "America/Chicago" };
 assert.deepEqual(ask({ chart }), { error: "ambiguous_time" });
+
+const annotated = ask({chart: {
+  local: "2016-12-12T08:00:00", zone: {offset_seconds: 28800},
+  clock: "civil", boundary: "midnight",
+  details: {earth_growth: "fire", punishment: "open_chains"},
+}}).ok.details;
+assert.equal(annotated.pillars[2].growth.seated, "guan_dai");
+assert.deepEqual(annotated.interactions.at(-1), {kind: "self_punishment", positions: ["day", "hour"]});
+
+const ren = ask({ziwei: {
+  date: {year: 2012, month: 4, leap: true, day: 1},
+  hour: 0, leap_month: "following", transformations: "yun_zhong_qing",
+}}).ok;
+assert.equal(ren.transformations.ke, "zuo_fu");
+assert.equal(ren.stars[ren.transformations.ke], 8);

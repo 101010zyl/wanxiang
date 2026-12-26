@@ -125,3 +125,68 @@ fn leap_month_policy_is_local_to_month_counting() {
         next.position(Star::YouBi)
     );
 }
+
+#[test]
+fn four_transformations_for_every_stem_and_source() {
+    use Star::*;
+    use wanxiang::{Stem, ziwei::TransformationTable::*};
+    // Read vertically by role, following the three sources in docs/ziwei.md.
+    let lu = [
+        LianZhen, TianJi, TianTong, TaiYin, TanLang, WuQu, TaiYang, JuMen, TianLiang, PoJun,
+    ];
+    let quan = [
+        PoJun, TianLiang, TianJi, TianTong, TaiYin, TanLang, WuQu, TaiYang, ZiWei, JuMen,
+    ];
+    let ji = [
+        TaiYang, TaiYin, LianZhen, JuMen, TianJi, WenQu, TianTong, WenChang, WuQu, TanLang,
+    ];
+    for (table, wu, geng, ren) in [
+        (QuanShu, YouBi, TaiYin, TianFu),
+        (DouShuJuan, TaiYang, TianFu, TianFu),
+        (YunZhongQing, YouBi, TaiYin, ZuoFu),
+    ] {
+        let ke = [
+            WuQu, ZiWei, WenChang, TianJi, wu, TianLiang, geng, WenQu, ren, TaiYin,
+        ];
+        let rows = Stem::ALL.map(|s| table.for_stem(s));
+        assert_eq!(rows.map(|r| r.lu), lu);
+        assert_eq!(rows.map(|r| r.quan), quan);
+        assert_eq!(rows.map(|r| r.ke), ke);
+        assert_eq!(rows.map(|r| r.ji), ji);
+        for year in 1984..2044 {
+            let c = Chart::new(regular(year, 1, 1), Zi, LeapMonth::Repeat);
+            assert_eq!(c.lunar_year().index(), (year - 1984) as u8);
+            assert_eq!(c.transformations(table), rows[(year - 1984) as usize % 10]);
+        }
+    }
+}
+
+#[test]
+fn same_palace_does_not_imply_same_transformation() {
+    use wanxiang::ziwei::TransformationTable::*;
+    let date = LunarDate::new(2012, 4, MonthKind::Leap, 1).unwrap();
+    for (policy, fu, zuo) in [
+        (LeapMonth::Repeat, Wei, Wei),
+        (LeapMonth::Following, Mao, Shen),
+    ] {
+        let c = Chart::new(date, Zi, policy);
+        assert_eq!(c.lunar_year().to_string(), "壬辰");
+        let a = c.transformations(QuanShu).ke;
+        let b = c.transformations(YunZhongQing).ke;
+        assert_eq!((a, b), (Star::TianFu, Star::ZuoFu));
+        assert_eq!((c.position(a), c.position(b)), (fu, zuo));
+    }
+}
+
+#[test]
+fn lunar_new_year_even_before_lichun() {
+    use wanxiang::ziwei::TransformationTable::QuanShu;
+    let date = LunarDate::from_gregorian("1984-02-02".parse().unwrap()).unwrap();
+    let c = Chart::new(date, Zi, LeapMonth::Repeat);
+    let other = Chart::new(regular(1989, 1, 1), Zi, LeapMonth::Repeat);
+    assert_eq!(c.palace(Palace::Life), other.palace(Palace::Life));
+    assert_ne!(c, other);
+    assert_eq!(c.lunar_year().to_string(), "甲子");
+    assert_eq!(c.transformations(QuanShu).lu, Star::LianZhen);
+    assert_eq!(other.transformations(QuanShu).lu, Star::WuQu);
+}

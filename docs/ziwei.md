@@ -71,6 +71,37 @@ Wen Chang goes backward from Xu by the hour index. Wen Qu goes forward
 from Chen by that index. Zuo Fu goes forward from Chen and You Bi goes
 backward from Xu by the counted month minus one.
 
+## Four birth-year transformations
+
+Choose one `TransformationTable` for the whole reading. Call
+`chart.transformations(table)` to obtain named stars for Lu (禄),
+Quan (权), Ke (科) and Ji (忌). Use `chart.position(star)` to locate
+any of them. The lookup uses `chart.lunar_year().stem()`; the same
+row can be read directly with `table.for_stem(stem)`. The chart stores
+the full lunar cycle pair. Charts five years apart can have identical
+palace labels but differ in that pair and their transformations.
+
+The three texts agree on 37 of 40 cells. The following three Ke
+entries distinguish the readings. The names refer to particular
+sources and do not imply agreement across editions or traditions.
+
+| Table | 戊 Wu | 庚 Geng | 壬 Ren | Source |
+| --- | --- | --- | --- | --- |
+| `QuanShu` | 右弼 | 太阴 | 天府 | [紫微斗數全書, volume 2][book], 安祿權科忌四星變化訣 |
+| `DouShuJuan` | 太阳 | 天府 | 天府 | 葉漢良, [斗數卷五 星象本紀][ye], part 9, ten stem headings |
+| `YunZhongQing` | 右弼 | 太阴 | 左辅 | 云中清, [斗数中的四化][yun], 2023-12-14 |
+
+Read 日 and 月 in the verse as Tai Yang and Tai Yin. The [tests](../tests/ziwei.rs)
+list all four columns in stem order. For example, Jia selects Lian Zhen,
+Po Jun, Wu Qu and Tai Yang in all three readings. On day 1 of leap month
+4 of 2012 (Ren-Chen), Zi hour, repeating the month puts Tian Fu and
+Zuo Fu together at Wei. Counting the following month puts them at Mao
+and Shen respectively. The selected Ke star remains the same under the
+two leap policies for a given reading.
+
+[ye]: https://www.wanlibk.com/readers/preread/9789621466778.pdf#page=3
+[yun]: https://www.ziweicn.com/yiyuxinshu/baijiazatan/4060.html
+
 ## Worked checks and sources
 
 - First month, day 1, Zi hour in a Jia year gives Life and Body at
