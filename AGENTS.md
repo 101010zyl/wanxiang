@@ -79,3 +79,14 @@ above after regeneration.
 Use only public, redistributable test sources. Keep credentials, personal
 birth data and ephemeris binaries out of Git. Do not publish a package or
 create a release without explicit approval.
+
+## Coding and review
+
+Follow [Ponytail (full)](https://github.com/DietrichGebert/ponytail/blob/c01848810e995f356b91dfcf5d1d24fa8c5dda67/skills/ponytail/SKILL.md)
+for implementation and [Ponytail Review](https://github.com/DietrichGebert/ponytail/blob/c01848810e995f356b91dfcf5d1d24fa8c5dda67/skills/ponytail-review/SKILL.md)
+for independent review. Pass these instructions to delegated agents.
+Trace affected callers, reuse existing code and make the smallest complete
+change. Preserve validation, error handling, security and accessibility.
+Test new logic. Reviewers should read the connected code, verify concrete
+cases under the expected workload and report the impact, minimal fix
+and any gaps in verification. Leave edits to the implementer.
