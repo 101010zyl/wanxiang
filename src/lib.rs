@@ -84,6 +84,10 @@ pub enum Error {
     InvalidTimeCorrection,
     /// The site or geometry admits no unique eastern intersection.
     UndefinedAxes,
+    /// Placidus cusps cannot be resolved at this latitude and instant.
+    UndefinedHouses,
+    /// A longitude, relative speed or aspect tolerance is outside its domain.
+    InvalidAspect,
     /// Supplied bytes are not the supported JPL DE440s kernel.
     InvalidEphemeris,
     /// A position at reception or emission is unavailable for this model.
@@ -106,6 +110,8 @@ impl std::fmt::Display for Error {
             Self::InvalidLatitude => "expected a finite latitude from -90 to 90 degrees",
             Self::InvalidTimeCorrection => "expected finite time corrections smaller than one day",
             Self::UndefinedAxes => "no unique local axes at this site and time",
+            Self::UndefinedHouses => "Placidus houses are undefined at this site and time",
+            Self::InvalidAspect => "invalid aspect longitude, speed or orb",
             Self::InvalidEphemeris => "expected the original JPL DE440s kernel",
             Self::OutsideEphemeris => "time outside the selected ephemeris",
             Self::LeapSecond => "leap-second input is unsupported",

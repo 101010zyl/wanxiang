@@ -278,10 +278,21 @@ Supply the choice explicitly. No house system or node model is assumed.
 {"western_natal":{"birth":{"local":"2000-01-01T12:00:00","zone":{"offset_seconds":0}},"longitude":0,"latitude":51.5,"house_system":"equal"}}
 ```
 
-Choose [`whole_sign` or `equal`](../docs/houses.md). The result adds
+Choose [`whole_sign`, `equal` or `placidus`](../docs/houses.md).
+A defined horizon with unavailable Placidus cusps gives
+`undefined_houses`. No other system is substituted. The result adds
 `tropical` angles, `house_system` and the twelve `cusps_deg` to the
 `planets` response. Each body adds `sign` and `house` from its tropical
 longitude. The Moon's `nakshatra` retains its Lahiri meaning.
+
+To include [major aspects](../docs/aspects.md), add `"aspect_orb_deg":6`
+alongside `house_system`. Supply a number in [0, 10] degrees.
+Zero requests exact hits only. Out-of-range numbers give `invalid_aspect`.
+The output echoes the limit and adds `aspects`. Among the 45 unordered
+pairs of ten bodies, each hit appears once in body array order, with
+`a_naif`, `b_naif`, `angle_deg`, actual `orb_deg` and `phase` (`exact`,
+`applying`, `separating` or `unresolved`). Omit the option to skip both
+fields.
 
 ```json
 {"indian_natal":{"birth":{"local":"2000-01-01T12:00:00","zone":{"offset_seconds":0}},"longitude":0,"latitude":51.5,"node_model":"mean"}}
@@ -296,6 +307,13 @@ plus the shared rates and motions. Every body, both nodes and
 and `d9_house` from [Lahiri longitudes](../docs/nakshatra.md#d1-and-d9-placements).
 Each division counts its own rising sign as house 1. In both requests
 signs run from Aries (1) to Pisces (12) and houses from 1 to 12.
+
+Add `"graha_drishti":true` alongside `node_model` to include the
+[full D1 targets](../docs/aspects.md#indian-full-graha-drishti) of each
+of the seven bodies. The `graha_drishti` array in each body contains
+`count`, `sign` and `house` for each target. Match occupants by `d1_sign`.
+Omission or `false` skips the arrays. These options belong to their
+respective requests and reject explicit nulls.
 
 ### Zi Wei Dou Shu
 

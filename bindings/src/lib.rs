@@ -190,6 +190,8 @@ fn error(e: Error) -> Code {
         Error::InvalidLatitude => "invalid_latitude",
         Error::InvalidTimeCorrection => "invalid_time_correction",
         Error::UndefinedAxes => "undefined_axes",
+        Error::UndefinedHouses => "undefined_houses",
+        Error::InvalidAspect => "invalid_aspect",
         Error::InvalidEphemeris => "invalid_ephemeris",
         Error::OutsideEphemeris => "outside_ephemeris",
         Error::LeapSecond => "leap_second",

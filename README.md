@@ -266,9 +266,11 @@ For a [lunar mansion and quarter](docs/nakshatra.md), pass the Moon's
 `lahiri_deg` to `astro::Nakshatra::from_sidereal`.
 
 For [tropical houses](docs/houses.md) call `epoch.houses(east, 51.5, system)`
-with `astro::HouseSystem::WholeSign` or `astro::HouseSystem::Equal`.
+with `astro::HouseSystem::WholeSign`, `Equal` or `Placidus`.
+[Major aspects](docs/aspects.md) use signed rates and an explicit orb.
 For [D1 and D9](docs/nakshatra.md#d1-and-d9-placements) classify the
-Lahiri Ascendant and each sidereal position with `Nakshatra`.
+Lahiri Ascendant and each sidereal position with `Nakshatra`. Use
+`Body::graha_drishti` for [full D1 aspects](docs/aspects.md#indian-full-graha-drishti).
 The [natal requests](bindings/README.md#natal-placements) combine
 these calculations with the local kernel in Python and WebAssembly.
 

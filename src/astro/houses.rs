@@ -1,4 +1,5 @@
-use super::{Epoch, Error, advance};
+use super::{Axes, Epoch, Error, advance, wrap};
+use std::f64::consts::PI;
 
 /// Aries (1) through Pisces (12) for a longitude in `[0, 360)` degrees.
 /// The caller chooses the zodiac origin.
@@ -16,6 +17,8 @@ pub enum HouseSystem {
     WholeSign,
     /// House 1 starts at the ascendant.
     Equal,
+    /// Trisect diurnal and nocturnal semi-arcs. Undefined at the polar circles and beyond.
+    Placidus,
 }
 
 /// Twelve consecutive house starts, numbered from the first house.
@@ -70,11 +73,65 @@ impl Epoch {
         latitude: f64,
         system: HouseSystem,
     ) -> Result<Houses, Error> {
-        let ascendant = self.axes(longitude, latitude)?.ascendant;
+        let axes = self.axes(longitude, latitude)?;
         match system {
-            HouseSystem::WholeSign => Houses::whole_sign(ascendant),
-            HouseSystem::Equal => Houses::equal(ascendant),
+            HouseSystem::WholeSign => Houses::whole_sign(axes.ascendant),
+            HouseSystem::Equal => Houses::equal(axes.ascendant),
+            HouseSystem::Placidus => {
+                let local = self.gast + longitude.to_radians();
+                placidus(axes, local, self.tilt, latitude)
+            }
         }
-        .ok_or(Error::UndefinedAxes)
+        .ok_or(Error::UndefinedHouses)
     }
+}
+
+fn placidus(axes: Axes, local: f64, tilt: f64, latitude_deg: f64) -> Option<Houses> {
+    let margin = 90.0 - tilt.to_degrees() - latitude_deg.abs();
+    if margin <= 0.0 {
+        return None;
+    }
+    // tan φ tan ε, keeping the distance inside the polar circle before rounding.
+    let y = latitude_deg.to_radians().sin() * tilt.sin();
+    let k = y / (y.abs() + margin.to_radians().sin());
+    // At right ascension local + t the diurnal semi-arc D satisfies
+    // cos D = −k sin(local + t). Solve 3t = mD + nπ on the eastern half.
+    let cusp = |m: f64, n: f64| {
+        let (mut lo, mut hi) = (0.0, PI);
+        for _ in 0..60 {
+            let t = (lo + hi) / 2.0;
+            let d = (-k * (local + t).sin()).acos();
+            if 3.0 * t < m * d + n * PI {
+                lo = t;
+            } else {
+                hi = t;
+            }
+        }
+        let (s, c) = (local + (lo + hi) / 2.0).sin_cos();
+        wrap(s.atan2(c * tilt.cos()).to_degrees())
+    };
+    let mut starts = [0.0; 12];
+    starts[0] = axes.ascendant;
+    starts[3] = axes.imum_coeli;
+    starts[6] = axes.descendant;
+    starts[9] = axes.midheaven;
+    for (i, value) in [
+        (10, cusp(1., 0.)),
+        (11, cusp(2., 0.)),
+        (1, cusp(2., 1.)),
+        (2, cusp(1., 2.)),
+    ] {
+        starts[i] = value;
+        starts[(i + 6) % 12] = advance(value, 180.);
+    }
+    // A nearly grazing horizon can collapse distinct cusps at machine precision.
+    let mut wraps = 0;
+    for (i, &start) in starts.iter().enumerate() {
+        let end = starts[(i + 1) % 12];
+        if start == end {
+            return None;
+        }
+        wraps += usize::from(start > end);
+    }
+    (wraps == 1).then_some(Houses(starts))
 }

@@ -105,5 +105,19 @@ if (process.env.DE440S) {
   assert.equal(india.ketu.lahiri_deg, pair.descending.lahiri_deg);
   assert.equal(india.bodies.length, 7);
   assert.equal(india.ascendant.d9_house, 1);
+  assert.equal(west.aspects, undefined);
+  const placidus = {...site, house_system:"placidus", aspect_orb_deg:6};
+  const chartP = run({western_natal:placidus});
+  assert.equal(chartP.cusps_deg[9], chartP.tropical.midheaven);
+  assert.ok(chartP.aspects.length > 0);
+  assert.deepEqual(chartP.aspects, run({western_natal:{...placidus, house_system:"equal"}}).aspects);
+  const fail = edits => JSON.parse(kernel.calculate(JSON.stringify({
+    western_natal:{...placidus, ...edits}
+  }))).error;
+  assert.equal(fail({latitude:75}), "undefined_houses");
+  assert.equal(fail({aspect_orb_deg:11}), "invalid_aspect");
+  const rays = run({indian_natal:{...site, node_model:"true", graha_drishti:true}});
+  assert.deepEqual(rays.bodies[4].graha_drishti.map(r => r.count), [4,7,8]);
+  assert.equal(rays.rahu.graha_drishti, undefined);
   kernel.free();
 }

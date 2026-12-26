@@ -77,17 +77,25 @@ fn longitudes_are_checked_without_normalization() {
 fn epoch_uses_tropical_axes_and_site_checks() {
     let birth = DateTime::parse_from_rfc3339("2000-01-01T12:00:00Z").unwrap();
     let epoch = Epoch::new(birth, 0.355, 63.829).unwrap();
-    for system in [HouseSystem::WholeSign, HouseSystem::Equal] {
+    for system in [
+        HouseSystem::WholeSign,
+        HouseSystem::Equal,
+        HouseSystem::Placidus,
+    ] {
         assert_eq!(epoch.houses(181., 0., system), Err(Error::InvalidLongitude));
         assert_eq!(epoch.houses(0., -91., system), Err(Error::InvalidLatitude));
         assert_eq!(epoch.houses(0., 90., system), Err(Error::UndefinedAxes));
         for lat in [-85., 0., 51.5, 85.] {
             let asc = epoch.axes(0., lat).unwrap().ascendant;
+            if system == HouseSystem::Placidus && lat.abs() == 85.0 {
+                assert_eq!(epoch.houses(0., lat, system), Err(Error::UndefinedHouses));
+                continue;
+            }
             let houses = epoch.houses(0., lat, system).unwrap();
             assert_eq!(houses.house_of(asc), Some(1));
             match system {
                 HouseSystem::WholeSign => assert_eq!(houses.cusps()[0] % 30., 0.),
-                HouseSystem::Equal => assert_eq!(houses.cusps()[0], asc),
+                HouseSystem::Equal | HouseSystem::Placidus => assert_eq!(houses.cusps()[0], asc),
             }
         }
     }
@@ -106,5 +114,74 @@ fn descendant_is_exactly_the_seventh_equal_cusp() {
         let h = Houses::equal(axes.ascendant).unwrap();
         assert_eq!(h.house_of(axes.descendant), Some(7));
         assert_eq!(h.cusps()[6], axes.descendant);
+    }
+}
+
+#[test]
+fn at_equator_placidus_trisects_right_ascension() {
+    // Day and night each span 180° of rotation. Recover RA from each cusp.
+    let birth = DateTime::parse_from_rfc3339("2000-01-01T12:00:00Z").unwrap();
+    let epoch = Epoch::new(birth, 0.355, 63.829).unwrap();
+    let cos_eps = epoch.obliquity_deg().to_radians().cos();
+    for lon in [-180., -90., 0., 45., 173.5] {
+        let h = epoch.houses(lon, 0., HouseSystem::Placidus).unwrap();
+        for (i, &cusp) in h.cusps().iter().enumerate() {
+            let (s, c) = cusp.to_radians().sin_cos();
+            let ra = (s * cos_eps).atan2(c).to_degrees();
+            let expected = epoch.gast_deg() + lon + 90. + i as f64 * 30.;
+            assert!(((ra - expected + 180.).rem_euclid(360.) - 180.).abs() < 1e-10);
+        }
+    }
+}
+
+#[test]
+fn placidus_obeys_the_axes_without_polar_substitution() {
+    let birth = DateTime::parse_from_rfc3339("2000-01-01T12:00:00Z").unwrap();
+    let epoch = Epoch::new(birth, 0.355, 63.829).unwrap();
+    let limit = 90. - epoch.obliquity_deg();
+    for pole in [-1., 1.] {
+        for lat in [limit, limit.next_up(), 80.] {
+            assert_eq!(
+                epoch.houses(15., pole * lat, HouseSystem::Placidus),
+                Err(Error::UndefinedHouses)
+            );
+            assert!(epoch.houses(15., pole * lat, HouseSystem::Equal).is_ok());
+        }
+        for lat in [45., limit - 1e-8] {
+            let a = epoch.axes(15., pole * lat).unwrap();
+            let h = epoch
+                .houses(15., pole * lat, HouseSystem::Placidus)
+                .unwrap();
+            let c = h.cusps();
+            assert_eq!(
+                [c[0], c[3], c[6], c[9]],
+                [a.ascendant, a.imum_coeli, a.descendant, a.midheaven]
+            );
+            for (i, &x) in c.iter().enumerate() {
+                assert_eq!(h.house_of(x), Some(i as u8 + 1));
+                assert_eq!(h.house_of(x.next_down()), Some((i as u8 + 11) % 12 + 1));
+                assert!(((x - c[(i + 6) % 12]).abs() - 180.).abs() < 1e-10);
+            }
+        }
+    }
+}
+
+#[test]
+fn last_latitude_inside_the_circle_is_not_the_circle() {
+    // A product of two rounded tangents previously reached ±1 here.
+    for label in ["1942-02-01T12:00:00Z", "1944-10-01T12:00:00Z"] {
+        let birth = DateTime::parse_from_rfc3339(label).unwrap();
+        let t = wanxiang::astro::estimate_time(birth).unwrap();
+        let epoch = Epoch::new(birth, t.ut1_minus_clock_seconds, t.delta_t_seconds).unwrap();
+        let limit = 90. - epoch.obliquity_deg();
+        for pole in [-1., 1.] {
+            let lat = pole * limit.next_down();
+            let h = epoch.houses(0., lat, HouseSystem::Placidus).unwrap();
+            assert_eq!(h.cusps()[0], epoch.axes(0., lat).unwrap().ascendant);
+            assert_eq!(
+                epoch.houses(0., pole * limit, HouseSystem::Placidus),
+                Err(Error::UndefinedHouses)
+            );
+        }
     }
 }

@@ -25,12 +25,14 @@ use sofars::{
     ts::{dat, dtdb},
 };
 
+mod aspects;
 mod delta_t;
 mod houses;
 mod luminaries;
 mod nakshatra;
 mod nodes;
 mod spk;
+pub use aspects::{Aspect, AspectPhase, Drishti, major_aspect};
 pub use houses::{HouseSystem, Houses, zodiac_sign};
 pub use luminaries::{Body, Luminaries, Motion, Planet, Position};
 pub use nakshatra::Nakshatra;

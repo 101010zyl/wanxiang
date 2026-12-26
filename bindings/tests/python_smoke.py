@@ -98,3 +98,19 @@ if "DE440S" in os.environ:
     assert india["ketu"]["lahiri_deg"] == mean["descending"]["lahiri_deg"]
     assert len(india["bodies"]) == 7
     assert india["ascendant"]["d1_house"] == india["ascendant"]["d9_house"] == 1
+    assert "aspects" not in west
+    assert "graha_drishti" not in india["bodies"][0]
+
+    def natal(**query):
+        return json.loads(kernel.calculate(json.dumps(query)))
+
+    placidus = dict(site, house_system="placidus", aspect_orb_deg=6)
+    chart_p = natal(western_natal=placidus)["ok"]
+    assert chart_p["cusps_deg"][9] == chart_p["tropical"]["midheaven"]
+    assert chart_p["aspects"]
+    assert chart_p["aspects"] == natal(western_natal=dict(placidus, house_system="whole_sign"))["ok"]["aspects"]
+    assert natal(western_natal=dict(placidus, latitude=-75)) == {"error": "undefined_houses"}
+    assert natal(western_natal=dict(placidus, aspect_orb_deg=-1)) == {"error": "invalid_aspect"}
+    rays = natal(indian_natal=dict(site, node_model="mean", graha_drishti=True))["ok"]
+    assert [d["count"] for d in rays["bodies"][6]["graha_drishti"]] == [3, 7, 10]
+    assert "graha_drishti" not in rays["ketu"]

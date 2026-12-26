@@ -503,3 +503,36 @@ fn natal_placements_require_named_site_birth_and_method() {
         assert_eq!(get(json!({op:[birth,0,51.5,choices[0]]})), invalid);
     }
 }
+
+#[test]
+fn aspects_are_typed_opt_ins() {
+    let site = json!({"birth":{"local":"2000-01-01T12:00:00","zone":{"offset_seconds":0}},
+                      "latitude":0,"longitude":0});
+    let mut west = site.clone();
+    west["house_system"] = json!("placidus");
+    let mut india = site;
+    india["node_model"] = json!("true");
+    for (op, mut q, key, valid, wrong) in [
+        (
+            "western_natal",
+            west,
+            "aspect_orb_deg",
+            json!(0),
+            json!(true),
+        ),
+        (
+            "indian_natal",
+            india,
+            "graha_drishti",
+            json!(true),
+            json!(0),
+        ),
+    ] {
+        q[key] = valid;
+        assert_eq!(get(json!({op:q})), json!({"error":"ephemeris_required"}));
+        for bad in [wrong, Value::Null, json!("6"), json!([])] {
+            q[key] = bad;
+            assert_eq!(get(json!({op:q})), json!({"error":"invalid_request"}));
+        }
+    }
+}
