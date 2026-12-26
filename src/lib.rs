@@ -16,6 +16,7 @@
 mod eot;
 mod ganzhi;
 mod interactions;
+pub mod luck;
 pub mod lunisolar;
 mod nayin;
 mod relations;
@@ -167,7 +168,35 @@ pub fn four_pillars_with_clock(
     mode: Clock,
 ) -> Result<FourPillars, Error> {
     let civil = solar::civil_time(birth)?;
-    let year = civil.year();
+    let (year, month, _) = solar_period(birth, civil.year())?;
+    let clock = solar::read_clock(birth, civil, mode);
+    // At local noon, JDN = days from CE + 1,721,425. Jia-Zi is JDN 11 mod 60.
+    let day = clock.num_days_from_ce() + 1_721_425 - 11;
+    let late_zi = clock.hour() == 23;
+    let day_index = day + i32::from(late_zi && boundary == DayBoundary::ZiStart);
+    let hour_day = day + i32::from(late_zi && boundary != DayBoundary::Midnight);
+    let hour_branch = (clock.hour().div_ceil(2) % 12) as i32;
+    Ok(FourPillars {
+        year,
+        month,
+        day: GanZhi::cyclic(day_index),
+        hour: GanZhi::cyclic(12 * hour_day + hour_branch),
+    })
+}
+
+/// Solar year and month pillars at a query instant (流年, 流月).
+///
+/// Lichun opens a year, and each of the twelve jie opens a month.
+/// A birthday, lunar month or change of day clock does not move either
+/// boundary. The civil input limits are the same as for [four_pillars].
+pub fn year_month(instant: DateTime<FixedOffset>) -> Result<(GanZhi, GanZhi), Error> {
+    let civil = solar::civil_time(instant)?;
+    let (year, month, _) = solar_period(instant, civil.year())?;
+    Ok((year, month))
+}
+
+// Also return the number of jie reached since January 1 for luck periods.
+fn solar_period(birth: DateTime<FixedOffset>, year: i32) -> Result<(GanZhi, GanZhi, usize), Error> {
     // Even at extreme offsets the first and last jie fall inside the same
     // local year. The first two jie open Chou and Yin respectively.
     let terms = year_terms(year)?;
@@ -177,17 +206,9 @@ pub fn four_pillars_with_clock(
     let year_index = solar_year - 4;
     let month_from_yin = (jie + 10) % 12;
 
-    let clock = solar::read_clock(birth, civil, mode);
-    // At local noon, JDN = days from CE + 1,721,425. Jia-Zi is JDN 11 mod 60.
-    let day = clock.num_days_from_ce() + 1_721_425 - 11;
-    let late_zi = clock.hour() == 23;
-    let day_index = day + i32::from(late_zi && boundary == DayBoundary::ZiStart);
-    let hour_day = day + i32::from(late_zi && boundary != DayBoundary::Midnight);
-    let hour_branch = (clock.hour().div_ceil(2) % 12) as i32;
-    Ok(FourPillars {
-        year: GanZhi::cyclic(year_index),
-        month: GanZhi::cyclic(12 * year_index + 2 + month_from_yin),
-        day: GanZhi::cyclic(day_index),
-        hour: GanZhi::cyclic(12 * hour_day + hour_branch),
-    })
+    Ok((
+        GanZhi::cyclic(year_index),
+        GanZhi::cyclic(12 * year_index + 2 + month_from_yin),
+        jie as usize,
+    ))
 }

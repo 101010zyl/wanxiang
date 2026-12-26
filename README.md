@@ -57,6 +57,19 @@ unknown offsets (`-00:00`). Check for this spelling before parsing in
 your own application. Leap-second inputs are unsupported.
 
 For a named zone, enable `features = ["iana"]` on the dependency.
+In the example, give a local timestamp **without** an offset after the
+zone name. Longitude controls the day/hour clock independently.
+
+```sh
+cargo run --locked --features iana --example pillars -- --zone Asia/Shanghai 2024-02-04T16:30:00 split apparent 116.4
+# Resolved birth: 2024-02-04 16:30:00 +08:00
+# Day/hour clock: 2024-02-04 16:01:47.143634975
+# 甲辰 丙寅 戊戌 庚申
+```
+
+The displayed fractional seconds are interpolation output. The physical
+timing uncertainty near a crossing is much larger.
+
 The resolver rejects skipped and repeated times. If you know which
 occurrence was intended, pass its explicit offset to the chart function.
 
@@ -115,6 +128,30 @@ distinct positions, retaining overlaps and repeated branches.
 cargo run --locked --example interactions
 ```
 
+## Ten-year periods
+
+For the [start age and ten-year rule](docs/luck.md), use the original
+offset birth. Choose a direction yourself or use the solar year stem.
+Use `year_month` at a query instant to get its 流年 and 流月 pillars.
+
+```rust
+use wanxiang::{DateTime, luck::{Cycle, Direction, Sex}, year_month};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let birth = DateTime::parse_from_rfc3339("2024-01-30T02:27:08Z")?;
+    let (year, _) = year_month(birth)?;
+    let cycle = Cycle::new(birth, Direction::from_year(year.stem(), Sex::Female))?;
+    let first = cycle.period(0);
+    assert_eq!(first.pillar.to_string(), "丙寅");
+    assert_eq!(first.start.to_rfc3339(), "2025-10-30T02:27:08+00:00");
+    Ok(())
+}
+```
+
+To see eight periods for a named-zone birth, append `--luck forward` or
+`--luck reverse` to the pillars example. Period dates retain the birth's
+fixed offset. They do not apply later daylight-saving transitions.
+
 ## Calendar conversion
 
 Date conversion uses fixed +08 calendar days and the [modern month rules](docs/lunisolar.md).
@@ -147,7 +184,7 @@ this lockfile. Supply an independently verified fixed offset where newer
 rules apply. Historical offsets can also be uncertain.
 
 Solar clocks use UTC as a proxy for UT1 after 1971 and omit DUT1. Direct
-chart construction from lunar labels, luck periods and interpretation
+chart construction from lunar labels and interpretation
 are outside this version. No predictive claims are made.
 
 ## Contributing

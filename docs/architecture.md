@@ -6,7 +6,7 @@ specific event, date rule or cycle convention and change one choice
 without changing unrelated results.
 
 The current Rust crate covers Four Pillars, modern Chinese calendar
-conversion and stem–branch relations. It leaves interpretation and
+conversion, stem–branch relations and ten-year periods. It leaves interpretation and
 presentation to applications. Longer-term goals include reusing the time
 and astronomy calculations for Western and Indian astrology and making
 the library accessible to WebAssembly and Python callers. Today CI checks
@@ -24,6 +24,7 @@ supplies Gregorian dates, times and offsets with its system clock disabled.
 | Which solar year and month have started? | [lib.rs](../src/lib.rs) | Compare the original timestamp with the stored [solar terms](ephemeris.md). |
 | Which day and double hour apply? | [solar.rs](../src/solar.rs) and [lib.rs](../src/lib.rs) | Read the [selected clock](solar-time.md), then apply [DayBoundary](calculation.md). Only apparent time needs the equation of time. |
 | What can be derived from a pair? | [ganzhi.rs](../src/ganzhi.rs), [relations.rs](../src/relations.rs), [nayin.rs](../src/nayin.rs) | Checked cycles and xun, polarity, elements, ten gods, hidden stems, growth stages and Na Yin use [finite rules](ganzhi.md). They also work without a chart. |
+| When does a ten-year period start? | [luck.rs](../src/luck.rs) | The [selected direction](luck.md) chooses the adjacent jie. Project the scaled duration using the original civil offset. |
 | Which patterns occur across pillars? | [interactions.rs](../src/interactions.rs) | [Pairs and triples](interactions.md) test structural membership, with explicit direction and choice of 刑 convention. |
 | Which lunar date corresponds to a Gregorian date? | [lunisolar/mod.rs](../src/lunisolar/mod.rs) | Search the month starts or use the year index for reverse conversion. Both directions share [one calendar table](lunisolar.md). |
 

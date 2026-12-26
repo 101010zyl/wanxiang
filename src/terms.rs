@@ -2,6 +2,10 @@
 // Whole seconds since 1970-01-01, beginning with Xiaohan each year.
 pub(crate) const FIRST_YEAR: i32 = 1900;
 
+// Adjacent month boundaries for births at the edges of the table.
+pub(crate) const PREVIOUS_JIE: i64 = -2211123328;
+pub(crate) const NEXT_JIE: i64 = 2619639382;
+
 #[rustfmt::skip]
 pub(crate) static TERMS: [[i64; 24]; 153] = [
     [ // 1900

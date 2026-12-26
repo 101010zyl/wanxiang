@@ -59,5 +59,9 @@ the 24 terms, clock interpolation and bidirectional calendar without
 revalidating every astronomical event, historical zone or calendar date.
 For exhaustive calendar round trips and annual queries, including years
 without a leap month, see the [existing tests](../../tests/lunisolar.rs).
+For the earlier terms file **before** adjacent *jie* were added, use the
+[original hashes](https://github.com/101010zyl/wanxiang/blob/d836798/docs/ephemeris.md#reproduce).
+All 3,672 in-range seconds are unchanged.
+
 The draft leaves parsing, presentation, seasonal weights, interpretation,
 luck periods, other chart traditions and bindings outside its scope.

@@ -12,6 +12,13 @@ span 1900–2052. Storing the 3,672 calculated instants takes 29,376 bytes of
 integer data. Rust and WebAssembly can compare against identical boundaries
 without running an ephemeris solver or reading a system clock.
 
+The [luck-period calculation](luck.md) uses two additional i64 values
+(16 bytes) for the adjacent *jie*. Daxue 1899 is −2,211,123,328 and
+Xiaohan 2053 is 2,619,639,382 on the same timeline. The generator
+solves and brackets these crossings and the intervening 1899 winter
+solstice together with the full years. It stores only the two extra
+*jie*. Annual queries still require a complete year.
+
 ## Time scales and accuracy
 
 [The generator](../tools/generate_terms.py) starts near each expected crossing
@@ -67,7 +74,7 @@ reference values for checking a local installation or regenerated file.
 | skyfield/data/delta_t.npz | `2d12bd3e789543b78a1f53c8b76ed7fecffdf7e5149cfb6a0aed21a8b3db5ff6` |
 | skyfield/data/iers.npz | `c7d7536d898dfa9f8cd43e8044ff51e108cc8289675a13fee9822010a1c4935c` |
 | skyfield/data/nutation.npz | `db231254da3bcbef24faa994eadb80f378d39460aa407026c156e6627c30f11a` |
-| src/terms.rs (LF) | `76d3c1e3bd04035fc58d1b6aa2b6a63f53e14fd4aa5cfe4c23299815911fce16` |
+| src/terms.rs (LF) | `069594a9a153386c8476c6e0f14d1e0dd911b98460259b338de11ec36a79a8d7` |
 
 The generator checks spacing and evaluates the longitude half a second
 before and after every stored instant to verify the rounding. These checks

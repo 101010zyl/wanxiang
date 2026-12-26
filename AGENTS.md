@@ -13,6 +13,7 @@ of date conversion from birth times.
 | Pillars and zone resolution | [Calculation](docs/calculation.md), [term times](docs/ephemeris.md) | `cargo test --locked --features iana --test pillars` |
 | Mean and apparent clocks | [Solar time](docs/solar-time.md) | `cargo test --locked --all-features --test solar` |
 | Calendar dates | [Lunisolar rules](docs/lunisolar.md) | `cargo test --locked --test lunisolar` |
+| Start ages, decades and solar periods | [Luck calculation](docs/luck.md) | `cargo test --locked --test luck` |
 | Structural pairs and triples | [Interactions](docs/interactions.md) | `cargo test --locked --test interactions` and `cargo run --locked --example interactions` |
 | Cycles and relationships | [Stems and branches](docs/ganzhi.md) | `cargo test --locked --test fundamentals` and `cargo run --locked --example fundamentals` |
 
