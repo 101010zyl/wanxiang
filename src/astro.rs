@@ -1,4 +1,4 @@
-//! Earth rotation and local angles on the ecliptic of date.
+//! Earth rotation, local angles and geocentric Sun and Moon positions.
 //!
 //! Wanxiang uses routines and computations derived from IAU SOFA under
 //! license via unmodified sofars 0.6.3. Wanxiang is neither provided nor
@@ -26,6 +26,12 @@ use sofars::{
 };
 
 mod delta_t;
+mod luminaries;
+mod nakshatra;
+mod spk;
+pub use luminaries::{Luminaries, Position};
+pub use nakshatra::Nakshatra;
+pub use spk::De440s;
 
 /// How the automatic clock estimate treats the resolved Greenwich label.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

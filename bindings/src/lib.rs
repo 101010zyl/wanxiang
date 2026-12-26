@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 use wanxiang::{
     Branch, Clock, DateTime, DayBoundary, Element, Error, FixedOffset, Longitude, NaiveDate,
     NaiveDateTime,
-    astro::{Axes, Epoch, TimeModel, estimate_time},
+    astro::{Axes, De440s, Epoch, Nakshatra, Position, TimeEstimate, TimeModel, estimate_time},
     clock_time, four_pillars_with_clock,
     luck::{Cycle, Direction, Sex},
     lunisolar::{CalendarError, LunarDate, MonthKind},
@@ -19,6 +19,7 @@ enum Request {
     Chart(#[serde(deserialize_with = "object")] Chart),
     Axes(#[serde(deserialize_with = "object")] AxisInput),
     EstimatedAxes(#[serde(deserialize_with = "object")] SiteInput),
+    Luminaries(#[serde(deserialize_with = "object")] LuminaryInput),
     #[serde(rename = "ziwei")]
     ZiWei(#[serde(deserialize_with = "object")] ZiWei),
     ToLunar(String),
@@ -101,6 +102,22 @@ struct SiteInput {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct LuminaryInput {
+    local: String,
+    zone: Zone,
+    #[serde(default, deserialize_with = "some_object")]
+    corrections: Option<Corrections>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Corrections {
+    ut1_minus_clock_seconds: f64,
+    delta_t_seconds: f64,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct AxisInput {
     local: String,
     zone: Zone,
@@ -164,6 +181,8 @@ fn error(e: Error) -> Code {
         Error::InvalidLatitude => "invalid_latitude",
         Error::InvalidTimeCorrection => "invalid_time_correction",
         Error::UndefinedAxes => "undefined_axes",
+        Error::InvalidEphemeris => "invalid_ephemeris",
+        Error::OutsideEphemeris => "outside_ephemeris",
         Error::LeapSecond => "leap_second",
         Error::UnknownZone => "unknown_zone",
         Error::NonexistentTime => "nonexistent_time",
@@ -260,6 +279,11 @@ fn estimated_axes(input: SiteInput) -> Result<Value, Code> {
     let epoch =
         Epoch::new(birth, time.ut1_minus_clock_seconds, time.delta_t_seconds).map_err(error)?;
     let mut result = axis_result(birth, epoch, input.longitude, input.latitude)?;
+    add_estimate(&mut result, time);
+    Ok(result)
+}
+
+fn add_estimate(result: &mut Value, time: TimeEstimate) {
     result["time_model"] = json!(match time.model {
         TimeModel::Historical => "historical",
         TimeModel::Estimated => "estimated",
@@ -267,6 +291,41 @@ fn estimated_axes(input: SiteInput) -> Result<Value, Code> {
     });
     result["ut1_minus_clock_seconds"] = json!(time.ut1_minus_clock_seconds);
     result["delta_t_seconds"] = json!(time.delta_t_seconds);
+}
+
+fn luminaries(input: LuminaryInput, kernel: Option<&De440s<'_>>) -> Result<Value, Code> {
+    let birth = resolve(local_time(&input.local)?, input.zone)?;
+    let mut result = json!({
+        "unix_seconds":birth.timestamp(), "nanosecond":birth.timestamp_subsec_nanos(),
+        "offset_seconds":birth.offset().local_minus_utc(),
+    });
+    let epoch = if let Some(c) = input.corrections {
+        result["time_model"] = json!("explicit");
+        result["ut1_minus_clock_seconds"] = json!(c.ut1_minus_clock_seconds);
+        result["delta_t_seconds"] = json!(c.delta_t_seconds);
+        Epoch::new(birth, c.ut1_minus_clock_seconds, c.delta_t_seconds)
+    } else {
+        let time = estimate_time(birth).map_err(error)?;
+        add_estimate(&mut result, time);
+        Epoch::new(birth, time.ut1_minus_clock_seconds, time.delta_t_seconds)
+    }
+    .map_err(error)?;
+    let pair = epoch.luminaries(kernel).map_err(error)?;
+    let moon = Nakshatra::from_sidereal(pair.moon.lahiri_deg).ok_or("calculation_error")?;
+    let position = |p: Position| {
+        json!({
+            "tropical_deg":p.tropical_deg, "lahiri_deg":p.lahiri_deg, "latitude_deg":p.latitude_deg
+        })
+    };
+    result["ephemeris"] = json!(if kernel.is_some() {
+        "de440s"
+    } else {
+        "builtin"
+    });
+    result["lahiri_deg"] = json!(epoch.lahiri_deg());
+    result["sun"] = position(pair.sun);
+    result["moon"] = position(pair.moon);
+    result["nakshatra"] = json!({"number":moon.number(),"pada":moon.pada(),"name":moon.name()});
     Ok(result)
 }
 
@@ -452,6 +511,7 @@ fn run(request: Request) -> Result<Value, Code> {
         Request::Chart(input) => chart(input),
         Request::Axes(input) => axes(input),
         Request::EstimatedAxes(input) => estimated_axes(input),
+        Request::Luminaries(input) => luminaries(input, None),
         Request::ZiWei(input) => natal(input),
         Request::ToLunar(s) => {
             let date: NaiveDate = s.parse().map_err(|_| "invalid_date")?;
@@ -476,10 +536,39 @@ fn run(request: Request) -> Result<Value, Code> {
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
 #[cfg_attr(not(target_arch = "wasm32"), pyo3::pyfunction)]
 pub fn calculate(input: &str) -> String {
-    match serde_json::from_str(input)
-        .map_err(|_| "invalid_request")
-        .and_then(run)
-    {
+    reply(
+        serde_json::from_str(input)
+            .map_err(|_| "invalid_request")
+            .and_then(run),
+    )
+}
+
+/// A reusable, verified copy of the caller's DE440s kernel.
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+#[cfg_attr(not(target_arch = "wasm32"), pyo3::pyclass(frozen))]
+pub struct Ephemeris(De440s<'static>);
+
+/// Verify once. A wrong file returns None in Python or undefined in JS.
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+#[cfg_attr(not(target_arch = "wasm32"), pyo3::pyfunction)]
+pub fn load_de440s(bytes: &[u8]) -> Option<Ephemeris> {
+    Some(Ephemeris(De440s::new(bytes).ok()?.into_owned()))
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+#[cfg_attr(not(target_arch = "wasm32"), pyo3::pymethods)]
+impl Ephemeris {
+    /// Compute a luminaries request with this kernel. Reject unrelated requests.
+    pub fn calculate(&self, input: &str) -> String {
+        reply(match serde_json::from_str(input) {
+            Ok(Request::Luminaries(input)) => luminaries(input, Some(&self.0)),
+            _ => Err("invalid_request"),
+        })
+    }
+}
+
+fn reply(result: Result<Value, Code>) -> String {
+    match result {
         Ok(value) => json!({"ok":value}),
         Err(code) => json!({"error":code}),
     }
@@ -490,5 +579,5 @@ pub fn calculate(input: &str) -> String {
 #[pyo3::pymodule]
 mod wanxiang_bindings {
     #[pymodule_export]
-    use super::calculate;
+    use super::{Ephemeris, calculate, load_de440s};
 }

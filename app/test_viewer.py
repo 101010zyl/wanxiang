@@ -173,10 +173,10 @@ class Viewer(unittest.TestCase):
         self.assertIn("UTC+08:00", self.text("#subtitle"))
         # docs/astronomy.md intersections at θ ≈ 280.45856° + 121.5°, φ = 31.2°.
         # Subtract 23.85322° for Lahiri, then divide each circle into 30° signs.
-        self.assertEqual(p.locator("tbody strong").all_text_contents(),
+        self.assertEqual(p.locator(".axes strong").all_text_contents(),
                          ["狮子座", "巨蟹座", "水瓶座", "摩羯座", "金牛座", "白羊座", "天蝎座", "天秤座"])
-        self.assertIn("18.962°", self.text("tbody tr:first-child td:first-of-type"))
-        self.assertIn("黄经 115.109°", self.text("tbody tr:first-child td:last-child"))
+        self.assertIn("18.962°", self.text(".axes tr:first-child td:first-of-type"))
+        self.assertIn("黄经 115.109°", self.text(".axes tr:first-child td:last-child"))
         self.assertIn("23.853°", self.text(".origins"))
         self.assertIn("UT1 − UTC", self.text("#rules"))
         self.assertIn("ΔT", self.text("#rules"))
@@ -187,6 +187,84 @@ class Viewer(unittest.TestCase):
             mc = self.text("tbody tr:has-text('MC') td:first-of-type")
             self.assertIn(sign, mc)
             self.assertIn(degrees, mc)
+
+    def test_luminaries(self):
+        p = self.page
+        p.click("nav [value=axes]")
+        # EPV00 / Moon98 at J2000 noon UTC. By docs/nakshatra.md the last
+        # quarter of Swati runs from 196°40′ up to 200° sidereal.
+        self.assertEqual(p.locator(".luminaries td small").all_text_contents(),
+                         ["黄经 280.368°", "黄经 256.515°", "黄经 223.323°", "黄经 199.470°"])
+        self.assertEqual(p.locator(".luminaries strong").all_text_contents(),
+                         ["摩羯座", "射手座", "天蝎座", "天秤座"])
+        self.assertIn("第 15 宿 Swati · 第 4 足", self.text(".nakshatra"))
+        self.assertIn("EPV00 / Moon98", self.text(".ephemeris"))
+        bodies = p.locator(".luminaries td").all_text_contents()
+        p.fill("#axes [name=longitude]", "")
+        self.submit()
+        self.assertIn("同时填写", self.text("#status"))
+        p.fill("#axes [name=latitude]", "")
+        p.fill("#axes [name=zone]", "+00:00")
+        p.fill("#axes [name=time]", "12:00")
+        self.submit()
+        self.assertEqual(p.locator(".luminaries td").all_text_contents(), bodies)
+        self.assertEqual(p.locator(".axes").count(), 0)
+        self.assertNotIn("上升", self.text("#report"))
+        self.assertNotIn("东经", self.text("#subtitle"))
+        p.fill("#axes [name=time]", "14:00")
+        self.submit()
+        self.assertIn("第 16 宿 Vishakha · 第 1 足", self.text(".nakshatra"))
+        p.fill("#axes [name=date]", "1900-01-01")
+        p.fill("#axes [name=time]", "00:00")
+        p.fill("#axes [name=zone]", "+14:00")
+        self.submit()
+        self.assertIn("覆盖范围", self.text("#status"))
+
+    def test_moon_near_nakshatra_boundary(self):
+        p = self.page
+        p.click("nav [value=axes]")
+        self.assertEqual(p.locator(".notice").count(), 0)
+        p.fill("#axes [name=date]", "2024-01-12")
+        p.fill("#axes [name=time]", "09:48:26")
+        p.fill("#axes [name=zone]", "+00:00")
+        self.submit()
+        # Shravana starts at 21 × 13°20′. Moon98 puts the Moon at
+        # 279.9995467°, about 1.63″ before it. DE440s puts it just after.
+        self.assertIn("Uttara Ashadha · 第 4 足", self.text(".nakshatra"))
+        self.assertIn("1.63″", self.text(".notice"))
+        self.assertIn("20″", self.text(".notice"))
+
+    def test_ephemeris_selection(self):
+        p = self.page
+        p.click("nav [value=axes]")
+        model = "#axes [name=ephemeris]"
+        file = "#axes input[type=file]"
+        p.select_option(model, "de440s")
+        self.submit()
+        self.assertIn("请先选择", self.text("#status"))
+        p.set_input_files(file, {"name": "de440s.bsp", "mimeType": "application/octet-stream", "buffer": b"bad"})
+        self.submit()
+        self.assertIn("校验失败", self.text("#status"))
+        self.assertFalse(p.is_visible("#report"))
+        p.select_option(model, "builtin")
+        self.submit()
+        self.assertIn("Moon98", self.text(".ephemeris"))
+        p.select_option(model, "de440s")
+        self.assertEqual(p.input_value(file), "")
+        # A delayed read cannot replace a newer report, even with an error.
+        p.locator(file).evaluate("""field => {
+            const files = new DataTransfer();
+            files.items.add(new File([new ArrayBuffer(32726016)], 'sample.bsp'));
+            field.files = files.files;
+            File.prototype.arrayBuffer = () => new Promise(resolve => window.finish = resolve);
+        }""")
+        self.submit()
+        self.assertIn("读取", self.text("#status"))
+        p.click("#example")
+        p.evaluate("window.finish(null)")
+        self.assertEqual(p.input_value(file), "")
+        self.assertIn("Moon98", self.text(".ephemeris"))
+        self.assertTrue(p.is_visible("#report"))
 
     def test_axes_warnings_and_recovery(self):
         p = self.page

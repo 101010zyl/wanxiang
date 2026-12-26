@@ -9,7 +9,8 @@ experimental. No registry package is required for Wanxiang.
 The adapter uses computations derived from licensed IAU SOFA software
 via sofars. SOFA does not provide or endorse Wanxiang. The Python
 wheel and the offline viewer include the [notice](NOTICE-SOFARS.txt).
-Keep it alongside standalone web builds.
+Keep it and the [digest library notices](NOTICE-SHA2.txt) alongside
+standalone web builds.
 
 ## Python
 
@@ -48,7 +49,7 @@ rustup target add wasm32-unknown-unknown
 cargo install wasm-bindgen-cli --version 0.2.131 --locked
 cargo build --locked --release --target wasm32-unknown-unknown
 wasm-bindgen --target web --out-dir target/web target/wasm32-unknown-unknown/release/wanxiang_bindings.wasm
-cp NOTICE-SOFARS.txt target/web/
+cp NOTICE-*.txt target/web/
 ```
 
 In a browser module served from the parent of the generated files,
@@ -82,6 +83,7 @@ Do not send positional arrays, duplicate keys or host date objects.
 | `chart` | Birth object as above | Resolved instant, selected clock label and year, month, day and hour in order. Optional start age and first eight periods. |
 | `estimated_axes` | Civil input and site | The same angles as `axes`, plus estimated corrections and model |
 | `axes` | Resolved civil input, site and time corrections | Tropical and Lahiri angles, Earth rotation and dynamical time |
+| `luminaries` | Civil input, optional time corrections | Sun, Moon, lunar mansion and quarter on the same time model |
 | `to_lunar` | Gregorian `YYYY-MM-DD` | Integer `year`, `month`, `day` and boolean `leap` |
 | `to_gregorian` | The four fields returned by `to_lunar` | Gregorian `YYYY-MM-DD` |
 | `terms` | Gregorian year as an integer | 24 entries ordered from Xiaohan, each with integer `longitude` in degrees and `unix_seconds` |
@@ -175,6 +177,52 @@ here are about 24.29054815° and 0.43732579° respectively.
 A latitude outside ±90° gives `invalid_latitude`, a correction with
 magnitude at least a day gives `invalid_time_correction`, and a pole
 or degenerate horizon gives `undefined_axes`.
+
+### Sun and Moon
+
+```json
+{"luminaries":{"local":"2000-01-01T20:00:00","zone":{"iana":"Asia/Shanghai"}}}
+```
+
+Use the same time input as `estimated_axes`, without geographic coordinates.
+To override both corrections add a `corrections` object containing
+`ut1_minus_clock_seconds` and `delta_t_seconds`. The result identifies
+the resolved instant, offset, corrections, `time_model` (including
+`explicit` for supplied values), `ephemeris` and `lahiri_deg` (offset).
+Each of `sun` and `moon` contains `tropical_deg`, `lahiri_deg` (longitude)
+and `latitude_deg`. The example gives lunar `nakshatra`
+`{"number":15,"name":"Swati","pada":4}`.
+
+The module's `calculate` always uses `builtin` for this request. For
+`de440s`, load the [original kernel](../docs/luminaries.md) once and
+reuse the handle. It owns a verified copy. Invalid bytes return
+`None` or `undefined`. A handle rejects other operations. No automatic
+model substitution occurs. An unavailable time returns `outside_ephemeris`.
+
+```python
+from pathlib import Path
+from wanxiang_bindings import load_de440s
+kernel = load_de440s(Path("de440s.bsp").read_bytes())
+if kernel is None:
+    raise ValueError("Unexpected kernel")
+print(kernel.calculate('{"luminaries":{"local":"2000-01-01T12:00:00","zone":{"offset_seconds":0}}}'))
+```
+
+In a browser, after initialization, pass a locally selected File.
+
+```js
+import { load_de440s } from "./web/wanxiang_bindings.js";
+async function readLights(file, input) {
+  if (file.size !== 32726016) throw new Error("Unexpected size");
+  const kernel = load_de440s(new Uint8Array(await file.arrayBuffer()));
+  if (!kernel) throw new Error("Unexpected kernel");
+  try {
+    return JSON.parse(kernel.calculate(JSON.stringify({luminaries:input})));
+  } finally {
+    kernel.free();
+  }
+}
+```
 
 ### Zi Wei Dou Shu
 

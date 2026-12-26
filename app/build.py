@@ -32,13 +32,16 @@ def notices():
             continue
         if name == "wanxiang-bindings":
             directory = HERE.parent
-        for patterns in (("LICENSE-MIT", "LICENSE.MIT", "LICENSE.txt", "LICENSE.md"),
+        primary = ("LICENSE-MIT", "LICENSE.MIT", "LICENSE.txt", "LICENSE.md")
+        if name == "generic-array":
+            primary = ("LICENSE",)
+        for patterns in (primary,
                          ("LICENSE-UNICODE",), ("NOTICE", "NOTICE.txt")):
             notice = next((directory / f for f in patterns if (directory / f).is_file()), None)
             if notice:
                 text = notice.read_text(encoding="utf-8").strip()
                 texts.setdefault(text, []).append(f"{name} {package['version']}")
-            elif len(patterns) == 4:
+            elif patterns == primary:
                 raise ValueError(f"Review the license of {name}")
     return escape("\n\n".join(", ".join(sorted(names)) + "\n\n" + text
                               for text, names in sorted(texts.items())))

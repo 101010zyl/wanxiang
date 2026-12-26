@@ -1,7 +1,7 @@
 """Run after building and installing the extension in a virtual environment."""
 import json
 
-from wanxiang_bindings import calculate
+from wanxiang_bindings import calculate, load_de440s
 
 
 def ask(**request):
@@ -61,3 +61,7 @@ del site["ut1_minus_clock_seconds"], site["delta_t_seconds"]
 auto = ask(estimated_axes=site)["ok"]
 assert auto["time_model"] == "estimated"
 assert abs(auto["delta_t_seconds"] + auto["ut1_minus_clock_seconds"] - 64.184) < 1e-10
+lights = ask(luminaries=dict(local=site["local"], zone=site["zone"]))["ok"]
+assert lights["ephemeris"] == "builtin"
+assert lights["nakshatra"] == dict(name="Swati", number=15, pada=4)
+assert load_de440s(b"") is None

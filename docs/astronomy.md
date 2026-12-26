@@ -1,6 +1,7 @@
 # Earth rotation and chart angles
 
-Enable the optional `astro` feature. Choose explicit time corrections
+Enable the optional `astro` feature. Both axes and [Sun and Moon
+positions](luminaries.md) use the same epoch. Choose explicit time corrections
 or [estimate both offline](#estimate-both-offline). The
 calendar and Four Pillars keep their [existing time model](ephemeris.md).
 

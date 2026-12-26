@@ -84,6 +84,10 @@ pub enum Error {
     InvalidTimeCorrection,
     /// The site or geometry admits no unique eastern intersection.
     UndefinedAxes,
+    /// Supplied bytes are not the supported JPL DE440s kernel.
+    InvalidEphemeris,
+    /// A position at reception or emission is unavailable for this model.
+    OutsideEphemeris,
     /// Input denotes a leap second.
     LeapSecond,
     /// No such IANA identifier in this database.
@@ -102,6 +106,8 @@ impl std::fmt::Display for Error {
             Self::InvalidLatitude => "expected a finite latitude from -90 to 90 degrees",
             Self::InvalidTimeCorrection => "expected finite time corrections smaller than one day",
             Self::UndefinedAxes => "no unique local axes at this site and time",
+            Self::InvalidEphemeris => "expected the original JPL DE440s kernel",
+            Self::OutsideEphemeris => "time outside the selected ephemeris",
             Self::LeapSecond => "leap-second input is unsupported",
             Self::NonexistentTime => "time is in a local clock gap",
             Self::UnknownZone => "unknown IANA time zone",

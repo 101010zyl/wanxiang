@@ -1,9 +1,10 @@
 Wanxiang uses routines and computations derived from software provided
 by the International Astronomical Union SOFA Board under license via
 unmodified sofars 0.6.3. Wanxiang is neither provided nor endorsed by
-SOFA. It combines sidereal angle, nutation, obliquity and geocentric
-TDB correction routines with its own time inputs, zodiac origin and
-local horizon geometry. Original dependency license follows.
+SOFA. It combines Earth rotation, nutation, obliquity, time conversion,
+EPV00, Moon98, aberration, light deflection and coordinate routines with
+its own time estimates, light-time solver, ephemeris reader, zodiac
+origin and local horizon geometry. Original dependency license follows.
 
 Copyright 2025 Astro XAO
 

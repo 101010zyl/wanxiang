@@ -3,7 +3,8 @@
 Wanxiang is a Rust library for the Four Pillars (BaZi), [stem and branch
 relationships](#stems-and-branches), [modern Chinese calendar
 conversion](#calendar-conversion), [Zi Wei Dou Shu](#zi-wei-dou-shu),
-[six-line figures](#six-line-figures) and [chart angles](#chart-angles).
+[six-line figures](#six-line-figures), [chart angles](#chart-angles) and
+[Sun and Moon positions](docs/luminaries.md).
 Calculations use the inputs you supply and embedded tables. They read
 no system clock, local time zone, files or network.
 
@@ -17,7 +18,8 @@ For an offline Chinese interface, [build the chart viewer](app/README.md).
 Open the generated HTML file directly in a browser. The viewer accepts
 civil birth details for Four Pillars and a separate +08 calendar date
 and hour branch for Zi Wei Dou Shu. Use the third tab to compare chart
-angles for one civil time and location.
+angles for one civil time and location. Omit both coordinates for the
+geocentric Sun, Moon and lunar mansion alone.
 
 ## Quick start
 
@@ -252,13 +254,21 @@ assert!((tropical.ascendant - 24.29054815).abs() < 1e-8);
 assert!((sidereal.ascendant - 0.43732579).abs() < 1e-8);
 ```
 
+Use that same epoch for the [Sun and Moon](docs/luminaries.md).
+`epoch.luminaries(None)` selects the built-in approximation. Supply a
+verified local DE440s kernel for a higher precision calculation.
+For a [lunar mansion and quarter](docs/nakshatra.md), pass the Moon's
+`lahiri_deg` to `astro::Nakshatra::from_sidereal`.
+
 Wanxiang uses routines derived from licensed IAU SOFA software via
 sofars. SOFA does not provide or endorse Wanxiang. See the
 [astronomy notices](bindings/NOTICE-SOFARS.txt).
 
 ## Scope and limits
 
-Wanxiang supports **1900–2052** by local Gregorian year. The [ephemeris](docs/ephemeris.md)
+Wanxiang supports **1900–2052** by local Gregorian year. The built-in
+Sun/Moon model can run out of coverage at the very start of 1900.
+The [calendar ephemeris](docs/ephemeris.md)
 uses JPL DE421, estimated UT1 before 1972 and UTC thereafter. The projection
 retains TAI−UTC at 37 seconds under the planned move to continuous UTC.
 Whole-second storage does not imply whole-second accuracy. Treat results

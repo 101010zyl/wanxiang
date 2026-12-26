@@ -1,4 +1,4 @@
-import { initSync, calculate } from "@wanxiang";
+import { initSync, calculate, load_de440s } from "@wanxiang";
 
 const el = id => document.getElementById(id);
 const branches = "子丑寅卯辰巳午未申酉戌亥";
@@ -17,6 +17,8 @@ const errors = {
   unknown_zone:"未找到时区。可输入 Asia/Shanghai 或 +08:00。", invalid_longitude:"经度须在 −180° 到 180° 之间。",
   invalid_latitude:"纬度须在 −90° 到 90° 之间。",
   undefined_axes:"此时此地无法确定上升点。请核对时间与经纬度，地理两极无法排出四轴。",
+  invalid_ephemeris:"星历文件校验失败。请选择完整的 JPL 原版 de440s.bsp，或切换到内置星历。",
+  outside_ephemeris:"此时刻超出日月星历的覆盖范围。请改用 JPL DE440s 或核对日期与时区。",
   nonexistent_time:"该时区因调钟跳过了这个时间，请核对当地时间。",
   ambiguous_time:"该时区在这一天有两次这个时间。请将时区换成当时的 UTC 偏移，例如 −05:00 或 −06:00。"
 };
@@ -34,8 +36,9 @@ const hour = el("ziwei").elements.hour;
 [...branches].forEach((b, index) => hour.add(new Option(b + "时", index)));
 let active = "chart";
 
-function ask(request) {
-  const result = JSON.parse(calculate(JSON.stringify(request)));
+function ask(request, kernel) {
+  const text = JSON.stringify(request);
+  const result = JSON.parse(kernel ? kernel.calculate(text) : calculate(text));
   if (result.error) throw new Error(errors[result.error] || "计算失败，请检查输入。");
   return result.ok;
 }
@@ -174,51 +177,81 @@ function position(angle) {
   return `<td><strong>${sign}座</strong> ${within}°<small>黄经 ${(thousandths/1000).toFixed(3)}°</small></td>`;
 }
 
-function ascendantScale(asc, shift) {
+function signScale(angle, shift, label) {
   // One sign spans 120 units. Keep the same point fixed on both scales.
-  const i = Math.floor(asc/30);
-  const x = 86 + 4*(asc%30);
-  const scale = (start, y, label, a, b) => `<g transform="translate(${start},${y})">
+  const i = Math.floor(angle/30);
+  const x = 86 + 4*(angle%30);
+  const scale = (start, y, dy, a, b) => `<g transform="translate(${start},${y})">
     <path d="M0 -5V5M0 0H240M120 -5V5M240 -5V5" stroke="currentColor"/>
-    <text x="60" y="${label}">${a}座</text><text x="180" y="${label}">${b}座</text></g>`;
+    <text x="60" y="${dy}">${a}座</text><text x="180" y="${dy}">${b}座</text></g>`;
   return `<svg viewBox="0 0 340 112" aria-hidden="true" text-anchor="middle">
     <text x="21" y="36">回归</text>${scale(86,31,-12,signs[i],signs[(i+1)%12])}
     <text x="21" y="86">恒星</text>${scale(86+4*shift-120,81,25,signs[(i+11)%12],signs[i])}
     <g transform="translate(${x},0)" fill="var(--red)">
-      <path d="M0 31l-5 10h10zM0 81l-5 -10h10z"/><text y="61">上升点</text>
+      <path d="M0 31l-5 10h10zM0 81l-5 -10h10z"/><text y="61">${label}</text>
     </g></svg>`;
 }
 
-function axes(data) {
-  const site = { ...civilInput(data), longitude:Number(data.longitude), latitude:Number(data.latitude) };
-  const a = ask({estimated_axes:site});
-  const row = (key, name, code) => `<tr><th scope="row">${name}<small>${code}</small></th>
-    ${position(a.tropical[key])}${position(a.lahiri[key])}</tr>`;
+function boundaryNotice({sun, moon}) {
+  const near = [];
+  const check = (name, degrees, step, margin) => {
+    const distance = Math.abs(degrees - Math.round(degrees/step)*step)*3600;
+    if (distance <= margin) near.push(`${name}相距约 ${distance.toFixed(2)}″（提醒范围 ${margin}″）`);
+  };
+  check("太阳与回归黄道的星座分界（每 30°）", sun.tropical_deg, 30, 1);
+  check("太阳与恒星黄道的星座分界（每 30°）", sun.lahiri_deg, 30, 1);
+  check("月亮与回归黄道的星座分界（每 30°）", moon.tropical_deg, 30, 20);
+  check("月亮与月宿的足分界（每 3°20′）", moon.lahiri_deg, 10/3, 20);
+  return near.length ? `<p class="notice">${near.join("。")}。请核对时刻和星历，提醒范围不代表精度。</p>` : "";
+}
+
+function axes(data, kernel) {
+  if (Boolean(data.longitude) !== Boolean(data.latitude)) {
+    throw new Error("请同时填写经度和纬度，或同时留空以只看日月和月宿。");
+  }
+  const civil = civilInput(data);
+  const site = data.longitude ? { ...civil, longitude:Number(data.longitude), latitude:Number(data.latitude) } : null;
+  const angles = site && ask({estimated_axes:site});
+  const a = ask({luminaries:civil}, kernel);
+  const n = a.nakshatra;
+  const row = (name, code, tropical, lahiri) => `<tr><th scope="row">${name}<small>${code}</small></th>
+    ${position(tropical)}${position(lahiri)}</tr>`;
+  const axis = (key, name, code) => row(name, code, angles.tropical[key], angles.lahiri[key]);
+  const point = angles ? "上升点" : "月亮";
+  const model = a.ephemeris === "de440s" ? "JPL DE440s（本地校验通过）" : "内置近似模型 EPV00 / Moon98";
   const history = a.time_model === "historical";
   const shift = offset(a.offset_seconds, history ? "UT1" : "UTC");
   const place = (n, plus, minus) => (n < 0 ? minus : plus) + Math.abs(n) + "°";
-  const lon = place(site.longitude,"东经","西经");
-  const lat = place(site.latitude,"北纬","南纬");
-  el("title").textContent = "四轴黄经对照";
-  el("subtitle").textContent = [pretty(site.local), site.zone.iana, shift, lon, lat].filter(Boolean).join("  ·  ");
+  const lon = site && place(site.longitude,"东经","西经");
+  const lat = site && place(site.latitude,"北纬","南纬");
+  el("title").textContent = angles ? "日月与四轴对照" : "日月黄经对照";
+  el("subtitle").textContent = [pretty(civil.local), civil.zone.iana, shift, lon, lat].filter(Boolean).join("  ·  ");
   const time = history ? "历史换算 · 扣除时区偏移后按 UT1 计（修正 0 秒）"
     : `UT1 − UTC ≈ ${a.ut1_minus_clock_seconds.toFixed(3)} 秒`;
   el("rules").textContent = `${time}  ·  ΔT（TT − UT1）≈ ${a.delta_t_seconds.toFixed(3)} 秒  ·  按 Skyfield 采样表估算`;
-  const polar = Math.abs(site.latitude) >= 66
+  const polar = site && Math.abs(site.latitude) >= 66
     ? '<p class="notice">在高纬度地区，时间或位置的微小误差可能使上升点和下降点互换。</p>' : "";
   const forecast = a.time_model === "projected"
     ? '<p class="notice">此日期使用推算的地球自转数据，假设不再增加闰秒。实际时差可能改变结果。</p>' : "";
-  el("result").innerHTML = polar + forecast + `<section class="paper angles">
-    <table aria-label="四轴黄经对照"><thead><tr><th scope="col">四轴</th>
+  el("result").innerHTML = polar + forecast + boundaryNotice(a) + `
+    <p class="ephemeris"><b>地心日月 · ${model}</b> 靠近分界时，时刻或模型误差可能改变星座、月宿或足。</p>
+    <section class="paper angles">
+    <table aria-label="双黄道黄经对照"><thead><tr><th scope="col">位置</th>
       <th scope="col">回归黄道<small>西洋 · Tropical</small></th><th scope="col">恒星黄道<small>印度 · Lahiri</small></th>
-    </tr></thead><tbody>
-      ${row("ascendant","上升","ASC")}${row("descendant","下降","DSC")}
-      ${row("midheaven","天顶","MC")}${row("imum_coeli","天底","IC")}
-    </tbody></table>
+    </tr></thead><tbody class="luminaries">
+      ${row("太阳","Sun",a.sun.tropical_deg,a.sun.lahiri_deg)}
+      ${row("月亮","Moon",a.moon.tropical_deg,a.moon.lahiri_deg)}
+    </tbody>
+    ${angles ? `<tbody class="axes">
+      ${axis("ascendant","上升","ASC")}${axis("descendant","下降","DSC")}
+      ${axis("midheaven","天顶","MC")}${axis("imum_coeli","天底","IC")}
+    </tbody>` : ""}</table>
+    <div class="nakshatra"><h3>月宿 · 第 ${n.number} 宿 ${n.name} · 第 ${n.pada} 足</h3>
+      <p>按月亮的 Lahiri 恒星黄经定位。黄道等分为 27 宿，每宿 13°20′，再分为 4 足，每足 3°20′。</p></div>
     <div class="origins"><div><h3>黄道起点相差 ${a.lahiri_deg.toFixed(3)}°</h3>
       <p>回归黄道以春分点为起点。用回归黄经减去此时的 Lahiri 岁差值，若为负数再加 360°，就得到恒星黄经。</p>
-      <p>每个星座占 30°。两支箭头指向同一个上升点，星座分界随起点移动。</p></div>
-      ${ascendantScale(a.tropical.ascendant, a.lahiri_deg)}</div></section>`;
+      <p>每个星座占 30°。图中${point}的位置不变，星座分界随起点移动。</p></div>
+      ${signScale(angles ? angles.tropical.ascendant : a.moon.tropical_deg, a.lahiri_deg, point)}</div></section>`;
 }
 
 function message(text) {
@@ -229,16 +262,39 @@ function message(text) {
   el("status").textContent = text;
   el("status").hidden = false;
 }
-function draw() {
+// A later edit, tab change or reset supersedes a pending file read.
+let revision = 0;
+let loaded;
+function discardKernel() {
+  loaded?.handle.free();
+  loaded = undefined;
+}
+async function draw() {
+  const current = ++revision;
   const form = el(active);
   if (!form.checkValidity()) return message("请先填好排盘设置。");
   try {
     const data = Object.fromEntries(new FormData(form));
     if (active === "chart") four(data);
     else if (active === "ziwei") natal(data);
-    else axes(data);
+    else if (data.ephemeris === "de440s") {
+      const file = form.elements.kernel.files[0];
+      if (!file) throw new Error("请先选择本地 de440s.bsp 文件，或切换到内置星历。");
+      if (!loaded) {
+        if (file.size !== 32726016) throw new Error(errors.invalid_ephemeris);
+        message("正在读取并校验本地星历…");
+        const bytes = await file.arrayBuffer().catch(() => null);
+        if (current !== revision) return;
+        if (!bytes) throw new Error("无法读取星历文件，请重新选择。");
+        const handle = load_de440s(new Uint8Array(bytes));
+        if (!handle) throw new Error(errors.invalid_ephemeris);
+        loaded = {file, handle};
+      }
+      axes(data, loaded.handle);
+    } else axes(data);
     el("status").hidden = true;
     el("report").hidden = false;
+    return true;
   } catch (error) {
     message(error.message);
   }
@@ -252,17 +308,22 @@ function adjust() {
   const civil = fields.clock.value === "civil";
   el("longitude").hidden = civil;
   el("chart").elements.lon.disabled = civil;
+  const {ephemeris, kernel} = el("axes").elements;
+  el("kernel").hidden = kernel.disabled = ephemeris.value === "builtin";
+  if (kernel.disabled) kernel.value = "";
+  if (loaded && loaded.file !== kernel.files[0]) discardKernel();
 }
 
 try {
   initSync({module:Uint8Array.from(atob("@module"), c => c.charCodeAt(0))});
+  window.addEventListener("pagehide", () => { ++revision; discardKernel(); });
   for (const form of document.forms) {
-    form.addEventListener("submit", event => {
+    form.addEventListener("submit", async event => {
       event.preventDefault();
-      draw();
-      if (!el("report").hidden && matchMedia("(max-width:760px)").matches) el("view").scrollIntoView();
+      if (await draw() && matchMedia("(max-width:760px)").matches) el("view").scrollIntoView();
     });
     form.addEventListener("input", () => {
+      ++revision;
       adjust();
       message("设置已更改，请重新排盘。");
     });

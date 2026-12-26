@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import init, { calculate } from "../target/web/wanxiang_bindings.js";
+import init, { calculate, load_de440s } from "../target/web/wanxiang_bindings.js";
 
 const path = new URL("../target/web/wanxiang_bindings_bg.wasm", import.meta.url);
 await init({ module_or_path: await readFile(path) });
@@ -71,3 +71,7 @@ const {ut1_minus_clock_seconds, delta_t_seconds, ...autoSite} = site;
 const auto = ask({estimated_axes:autoSite}).ok;
 assert.equal(auto.time_model, "estimated");
 assert.ok(Math.abs(auto.delta_t_seconds + auto.ut1_minus_clock_seconds - 64.184) < 1e-10);
+const lights = ask({luminaries:{local:site.local, zone:site.zone}}).ok;
+assert.equal(lights.ephemeris, "builtin");
+assert.deepEqual(lights.nakshatra, {name:"Swati", number:15, pada:4});
+assert.equal(load_de440s(new Uint8Array()), undefined);

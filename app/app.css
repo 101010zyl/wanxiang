@@ -101,16 +101,24 @@ em,i {font:600 12px/1.5 sans-serif;color:white;border-radius:4px;padding:1px 4px
 .center strong {font:700 32px var(--serif);letter-spacing:3px}
 .center ul {margin-top:8px;justify-content:center}
 .center em {background:#f1dfbd;color:#66412a;margin:0}
+#axes .hint {margin-top:7px}
+.model,#kernel {grid-column:1/-1;min-width:0}
+#kernel input {font-size:13px;padding:7px}
+#kernel a {color:var(--pine);text-underline-offset:3px}
 .angles thead th {letter-spacing:1px}
 .angles thead th:first-child {width:18%}
 .angles small {display:block;font-size:12px;letter-spacing:0;font-weight:400}
 .angles tbody small {color:var(--muted);margin-top:3px}
-.angles td {padding:13px 0;font-size:17px}
+.angles td {padding:9px 0;font-size:17px}
 .angles strong {font:700 21px var(--serif);color:var(--pine);margin-right:6px}
 .angles td:last-child strong {color:var(--red)}
-.origins {display:flex;align-items:center;gap:24px;padding:22px}
-.origins h3 {font-size:17px}
-.origins p {margin-top:6px;font-size:14px}
+.luminaries th {font-weight:700;color:var(--pine);background:#f2f4ed}
+.nakshatra {background:#f9f3e8;padding:14px 20px}
+.ephemeris {color:var(--muted);font-size:13px;margin-bottom:14px}
+.ephemeris b {color:var(--pine)}
+.origins {display:flex;align-items:center;gap:24px;padding:20px}
+.angles h3 {font-size:17px}
+.angles p {margin-top:6px;font-size:14px}
 .origins svg {flex:none;width:43%;max-width:360px;fill:currentColor;font-size:16px}
 @media(max-width:1080px) {
   main.wrap {gap:20px;grid-template-columns:236px minmax(0,1fr)}
@@ -121,10 +129,12 @@ em,i {font:600 12px/1.5 sans-serif;color:white;border-radius:4px;padding:1px 4px
   .center ul {display:grid;grid-template-columns:1fr 1fr}
   .origins {flex-direction:column;gap:16px;padding:16px}
   .origins svg {width:100%}
+  .nakshatra {padding:14px 16px}
   .angles strong {display:block;margin:0 0 4px;font-size:18px}
-  .angles td {padding:9px 0;font-size:15px}
+  .angles td {padding:7px 0;font-size:15px}
 }
 @media(max-width:760px) {
+  .ephemeris b {display:block}
   header .wrap {height:60px}
   nav {gap:8px}
   h1 {font-size:21px;gap:6px}
@@ -178,6 +188,10 @@ footer pre {white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}
   .center,thead,thead th:nth-child(4),i,em,.center em {color:var(--ink);background:white}
   em,i {border:1px solid currentColor}
   .paper {break-inside:avoid}
+  .angles td {padding:5px 0}
+  .angles strong {display:inline;margin-right:5px}
+  .origins {flex-direction:row;padding:12px}
+  .origins svg {width:40%}
   .board {gap:0}
   .palace {border:1px solid var(--edge)}
 }

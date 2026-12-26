@@ -397,3 +397,36 @@ fn an_estimated_chart_replays_with_its_returned_corrections() {
     }
     assert_eq!(get(json!({"axes":site})), result);
 }
+
+#[test]
+fn luminaries_are_geocentric_and_replayable() {
+    let mut input = json!({"local":"2000-01-01T20:00:00","zone":{"iana":"Asia/Shanghai"}});
+    let ask = |q: &Value| get(json!({"luminaries":q}));
+    let result = ask(&input);
+    let ok = &result["ok"];
+    assert_eq!(ok["ephemeris"], "builtin");
+    assert_eq!(ok["time_model"], "estimated");
+    assert_eq!(
+        ok["nakshatra"],
+        json!({"number":15,"name":"Swati","pada":4})
+    );
+    input["corrections"] = json!({"ut1_minus_clock_seconds":ok["ut1_minus_clock_seconds"],
+                                "delta_t_seconds":ok["delta_t_seconds"]});
+    let replay = ask(&input);
+    assert_eq!(replay["ok"]["time_model"], "explicit");
+    assert_eq!(ok["sun"], replay["ok"]["sun"]);
+    assert_eq!(ok["moon"], replay["ok"]["moon"]);
+    for bad in [Value::Null, json!([0, 0]), json!({"delta_t_seconds":1})] {
+        input["corrections"] = bad;
+        assert_eq!(ask(&input), json!({"error":"invalid_request"}));
+    }
+    input.as_object_mut().unwrap().remove("corrections");
+    input["local"] = json!("2024-11-03T01:30:00");
+    input["zone"] = json!({"iana":"America/Chicago"});
+    assert_eq!(ask(&input), json!({"error":"ambiguous_time"}));
+    input["zone"] = json!({"offset_seconds":50400});
+    input["local"] = json!("1900-01-01T00:00:00");
+    assert_eq!(ask(&input), json!({"error":"outside_ephemeris"}));
+    input["latitude"] = json!(0);
+    assert_eq!(ask(&input), json!({"error":"invalid_request"}));
+}

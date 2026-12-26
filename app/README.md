@@ -14,8 +14,8 @@ the local build. Keep the Cargo cache available until the build finishes.
 Rebuild the bindings first whenever the Rust code changes. The HTML
 under `app/` is a template.
 
-The viewer runs in Chinese. It keeps inputs in the page, uses no remote
-services or persistent application storage, and can print the result.
+The viewer runs in Chinese. Calculation uses no network or persistent
+application storage. An optional link opens JPL's download in a new tab.
 A saved printout contains the chart, its date and any displayed coordinates.
 The tabs have independent inputs. Editing a field clears the last result.
 Use the green button to calculate again or 载入示例 to restore the example.
@@ -52,18 +52,24 @@ Use the green button to calculate again or 载入示例 to restore the example.
   Each interval uses nominal ages. 小限 shows the first age in each
   palace and repeats every twelve years. The page assigns no switch
   dates.
-- **双黄道** compares the [four angles](../docs/astronomy.md) in the
-  tropical and Lahiri zodiacs. Use a local date and time, zone or fixed
-  offset as for Four Pillars, and coordinates in degrees east and north
-  (negative west and south). The example shows 20:00 in Shanghai on
-  2000-01-01 at 121.5° E, 31.2° N. The arrows mark one Ascendant on
-  both scales. Each column gives its own sign, degrees into the sign
-  and full longitude. Sign selection uses the unrounded angle. The table
-  truncates readings to 0.001° to keep boundary labels consistent.
-  This display precision does not measure physical accuracy.
+- **双黄道** compares the geocentric Sun and Moon in the tropical and
+  Lahiri zodiacs. Use a local date and time, zone or fixed offset as
+  for Four Pillars. Leave both coordinates blank for the Sun, Moon and
+  [lunar nakshatra](../docs/nakshatra.md). To include the [four angles](../docs/astronomy.md),
+  supply degrees east and north (negative west and south). The arrows mark
+  one Ascendant on both scales, or the Moon when no site was given.
 
-  The viewer calls [`estimated_axes`](../bindings/README.md#chart-angles)
-  and prints the estimated time corrections. Before 1972 the Greenwich
+  At 20:00 in Shanghai on 2000-01-01 (121.5° E, 31.2° N), the Moon's
+  Lahiri longitude places it in Swati, nakshatra 15, pada 4. The page
+  uses full angles for sign, nakshatra and quarter selection and truncates
+  displayed longitudes to 0.001°. Time and model errors near a boundary
+  can change a label. A notice gives the angular distance when the Sun
+  is within 1″ of a sign boundary on either scale, or the Moon within
+  20″ of a tropical sign or a Lahiri quarter boundary. Nine quarters
+  make one sign. These margins are display choices. They do not bound
+  the error.
+
+  The viewer prints the estimated time corrections. Before 1972 the Greenwich
   clock label serves as UT1. Projected dates assume no additional leap
   seconds. The viewer flags latitudes from 66° north or south because
   small input changes can swap the horizon intersections near grazing.
@@ -71,6 +77,20 @@ Use the green button to calculate again or 载入示例 to restore the example.
 
 The viewer uses the existing Rust operations through the web adapter.
 It displays structural results without interpretations.
+
+## Sun and Moon models
+
+The built-in EPV00 / Moon98 approximation runs without a data file.
+Some local times at the start of 1900 fall outside its range. For JPL
+positions, download the original [de440s.bsp](https://ssd.jpl.nasa.gov/ftp/eph/planets/bsp/de440s.bsp)
+once, select 本地文件 · JPL DE440s under 日月星历 and choose that file.
+The viewer checks the size (32,726,016 bytes) and the module verifies
+the contents locally. An invalid file stops the calculation. The selected
+model affects only the Sun, Moon and lunar nakshatra.
+
+The viewer reuses a verified file in memory for subsequent calculations.
+Selecting a different file, switching to 内置 or restoring the example
+discards it. After reloading the page, select the file again.
 
 ## Browser tests
 
@@ -85,4 +105,5 @@ Omit `CHROMIUM` to use a previously installed Playwright Chromium.
 The [tests](test_viewer.py) load the file in an offline browser context,
 watch for network attempts, exercise all three tabs, check recovery from
 clock errors, compare two instants one second apart at Lichun and test
-sign boundaries, mobile widths and print styles.
+sign boundaries, mobile widths, print styles and file selection. The
+tests need no JPL data.

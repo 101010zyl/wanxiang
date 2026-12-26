@@ -8,13 +8,14 @@ license = "MIT OR Apache-2.0"
 publish = false
 
 [dependencies]
+sha2 = { version = "0.10.9", default-features = false, optional = true }
 sofars = { version = "=0.6.3", optional = true }
 chrono = { version = "0.4.42", default-features = false, features = ["std"] }
 tz-rs = { version = "0.7.3", optional = true, default-features = false }
 tzdb = { version = "0.7.4", optional = true, default-features = false }
 
 [features]
-astro = ["dep:sofars"]
+astro = ["dep:sofars", "dep:sha2"]
 iana = ["dep:tz-rs", "dep:tzdb"]
 
 [lints.rust]
