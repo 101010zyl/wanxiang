@@ -1,10 +1,10 @@
-//! Earth rotation, local angles and geocentric apparent positions.
+//! Earth rotation, local angles, apparent positions and lunar nodes.
 //!
 //! Wanxiang uses routines and computations derived from IAU SOFA under
 //! license via unmodified sofars 0.6.3. Wanxiang is neither provided nor
-//! endorsed by SOFA. We use its sidereal angle, obliquity, nutation and
-//! geocentric TDB correction and atomic time offsets with our own
-//! interpolation of ΔT and horizon geometry.
+//! endorsed by SOFA. We use its sidereal angle, obliquity, nutation,
+//! lunar node argument, geocentric TDB correction and atomic time offsets
+//! with our own interpolation of ΔT and horizon geometry.
 //! See bindings/NOTICE-SOFARS.txt for the applicable terms.
 //!
 //! ```
@@ -28,9 +28,11 @@ use sofars::{
 mod delta_t;
 mod luminaries;
 mod nakshatra;
+mod nodes;
 mod spk;
 pub use luminaries::{Body, Luminaries, Motion, Planet, Position};
 pub use nakshatra::Nakshatra;
+pub use nodes::LunarNodes;
 pub use spk::De440s;
 
 /// How the automatic clock estimate treats the resolved Greenwich label.
@@ -153,6 +155,14 @@ impl Epoch {
             tilt: eps + deps,
             dpsi,
         }
+    }
+
+    // Sample continuous TT even when the interval crosses a UTC leap.
+    fn motion_epochs(self) -> [Self; 2] {
+        [-60.0, 60.0].map(|seconds| {
+            let dt = seconds / DAYSEC;
+            Self::from_days(self.midnight, self.ut1 + dt, self.tt + dt)
+        })
     }
 
     /// Greenwich apparent sidereal angle in degrees, IAU 2006/2000A.

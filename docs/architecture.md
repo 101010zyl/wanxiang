@@ -33,6 +33,7 @@ supplies Gregorian dates, times and offsets with its system clock disabled.
 | Which instant does a local time identify? | [zone.rs](../src/zone.rs), optional `iana` | `resolve_local` uses tz-rs and the embedded tzdb. A known fixed offset skips this step. |
 | Where do the eastern horizon and upper meridian intersect the ecliptic? | [astro.rs](../src/astro.rs), optional `astro` | Use the original instant, explicit or estimated [time corrections](astronomy.md), geodetic latitude and east longitude. Apply the zodiac offset after finding the directions. |
 | Where are the ten targets? | [luminaries.rs](../src/astro/luminaries.rs) and [spk.rs](../src/astro/spk.rs) | Geocentric [positions and motion](luminaries.md#ten-bodies-and-their-motion) with verified local DE440s bytes. Analytical positions are available for the Sun and Moon. No site input. |
+| Where are the lunar nodes? | [nodes.rs](../src/astro/nodes.rs) | Choose the [mean argument or the osculating lunar plane](nodes.md). Only the latter needs DE440s. |
 | Which lunar mansion and quarter? | [nakshatra.rs](../src/astro/nakshatra.rs) | Classify the unrounded [sidereal longitude](nakshatra.md). |
 | Which solar year and month have started? | [lib.rs](../src/lib.rs) | Compare the original timestamp with the stored [solar terms](ephemeris.md). |
 | Which day and double hour apply? | [solar.rs](../src/solar.rs) and [lib.rs](../src/lib.rs) | Read the [selected clock](solar-time.md), then apply [DayBoundary](calculation.md). Only apparent time needs the equation of time. |

@@ -70,9 +70,20 @@ assert load_de440s(b"") is None
 
 planets = dict(local="2024-04-01T22:14:00", zone={"offset_seconds": 0})
 assert ask(planets=planets) == {"error": "ephemeris_required"}
+epoch = dict(local="2000-01-01T12:00:00", zone={"offset_seconds": 0},
+             corrections=dict(ut1_minus_clock_seconds=0, delta_t_seconds=0))
+mean = ask(mean_nodes=epoch)["ok"]
+assert mean["node_model"] == "mean_iers_2003"
+assert abs(mean["ascending"]["tropical_deg"] - 125.0406850092) < 1e-8
+assert ask(true_nodes=epoch) == {"error": "ephemeris_required"}
 if "DE440S" in os.environ:
     kernel = load_de440s(Path(os.environ["DE440S"]).read_bytes())
     sky = json.loads(kernel.calculate(json.dumps({"planets": planets})))["ok"]
     assert [p["naif"] for p in sky["bodies"]] == [10, 301, 199, 299, 4, 5, 6, 7, 8, 9]
     assert sky["bodies"][2]["tropical_motion"] == "direct"
     assert sky["bodies"][2]["lahiri_motion"] == "retrograde"
+    assert json.loads(kernel.calculate(json.dumps({"mean_nodes": epoch})))["ok"] == mean
+    pair = json.loads(kernel.calculate(json.dumps({"true_nodes": epoch})))["ok"]
+    assert pair["node_model"] == "osculating_de440s"
+    assert abs(pair["ascending"]["tropical_deg"] - 123.9540633243) < 1e-8
+    assert pair["tropical_motion"] == "retrograde"

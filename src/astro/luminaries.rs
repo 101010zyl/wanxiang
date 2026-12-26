@@ -15,7 +15,7 @@ use sofars::{
 
 const AU_KM: f64 = DAU / 1000.0;
 const C: f64 = CMPS / 1000.0;
-const EARTH: i32 = 399;
+pub(super) const EARTH: i32 = 399;
 /// DE440s targets. Discriminants are NAIF identifiers.
 #[repr(i32)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -55,7 +55,7 @@ const BODIES: [Body; 10] = [
     Body::Pluto,
 ];
 
-/// Apparent motion in one zodiac, with a dead band near a station.
+/// Longitude motion in one zodiac, with a dead band near a station.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Motion {
     /// Increasing longitude.
@@ -66,7 +66,7 @@ pub enum Motion {
     Unresolved,
 }
 
-fn motion(rate: f64) -> Motion {
+pub(super) fn motion(rate: f64) -> Motion {
     if rate > 1e-5 {
         Motion::Direct
     } else if rate < -1e-5 {
@@ -103,7 +103,7 @@ impl Planet {
     }
 }
 
-/// Apparent direction from Earth's center on the ecliptic of date.
+/// Geocentric direction on the ecliptic of date.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Position {
     /// True tropical longitude in [0°, 360°).
@@ -136,14 +136,10 @@ impl Epoch {
     /// systems, in that order. Difference complete apparent longitudes at
     /// ±60 TT seconds. Use the original DE440s file for all ten targets.
     pub fn planets(self, kernel: &De440s<'_>) -> Result<[Planet; 10], Error> {
-        let at = |seconds: f64| {
-            let dt = seconds / DAYSEC;
-            Self::from_days(self.midnight, self.ut1 + dt, self.tt + dt)
-                .directions(Some(kernel), BODIES)
-        };
         let positions = self.directions(Some(kernel), BODIES)?;
-        let before = at(-60.0)?;
-        let after = at(60.0)?;
+        let [before, after] = self.motion_epochs();
+        let before = before.directions(Some(kernel), BODIES)?;
+        let after = after.directions(Some(kernel), BODIES)?;
         Ok(std::array::from_fn(|i| {
             let a = before[i];
             let b = after[i];
@@ -216,7 +212,7 @@ impl Epoch {
     }
 }
 
-fn rate(before: f64, after: f64) -> f64 {
+pub(super) fn rate(before: f64, after: f64) -> f64 {
     let delta = after - before;
     (delta - 360.0 * (delta / 360.0).round()) * (DAYSEC / 120.0)
 }

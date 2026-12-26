@@ -23,6 +23,8 @@ enum Request {
     EstimatedAxes(#[serde(deserialize_with = "object")] SiteInput),
     Luminaries(#[serde(deserialize_with = "object")] SkyInput),
     Planets(#[serde(deserialize_with = "object")] SkyInput),
+    MeanNodes(#[serde(deserialize_with = "object")] SkyInput),
+    TrueNodes(#[serde(deserialize_with = "object")] SkyInput),
     #[serde(rename = "ziwei")]
     ZiWei(#[serde(deserialize_with = "object")] ZiWei),
     ToLunar(String),
@@ -322,14 +324,39 @@ fn nakshatra(p: Position) -> Result<Value, Code> {
     Ok(json!({"number":n.number(),"pada":n.pada(),"name":n.name()}))
 }
 
+fn position(p: Position) -> Value {
+    json!({
+        "tropical_deg":p.tropical_deg, "lahiri_deg":p.lahiri_deg, "latitude_deg":p.latitude_deg
+    })
+}
+
+fn motion(m: Motion) -> &'static str {
+    match m {
+        Motion::Direct => "direct",
+        Motion::Retrograde => "retrograde",
+        Motion::Unresolved => "unresolved",
+    }
+}
+
+fn nodes(input: SkyInput, kernel: Option<&De440s<'_>>) -> Result<Value, Code> {
+    let (epoch, mut result) = sky_epoch(input)?;
+    let (model, pair) = match kernel {
+        None => ("mean_iers_2003", epoch.mean_nodes()),
+        Some(k) => ("osculating_de440s", epoch.true_nodes(k).map_err(error)?),
+    };
+    result["node_model"] = json!(model);
+    result["ascending"] = position(pair.ascending);
+    result["descending"] = position(pair.descending);
+    result["tropical_deg_per_day"] = json!(pair.tropical_deg_per_day);
+    result["lahiri_deg_per_day"] = json!(pair.lahiri_deg_per_day);
+    result["tropical_motion"] = json!(motion(pair.tropical_motion()));
+    result["lahiri_motion"] = json!(motion(pair.lahiri_motion()));
+    Ok(result)
+}
+
 fn luminaries(input: SkyInput, kernel: Option<&De440s<'_>>) -> Result<Value, Code> {
     let (epoch, mut result) = sky_epoch(input)?;
     let pair = epoch.luminaries(kernel).map_err(error)?;
-    let position = |p: Position| {
-        json!({
-            "tropical_deg":p.tropical_deg, "lahiri_deg":p.lahiri_deg, "latitude_deg":p.latitude_deg
-        })
-    };
     result["ephemeris"] = json!(if kernel.is_some() {
         "de440s"
     } else {
@@ -344,11 +371,6 @@ fn luminaries(input: SkyInput, kernel: Option<&De440s<'_>>) -> Result<Value, Cod
 fn planets(input: SkyInput, kernel: &De440s<'_>) -> Result<Value, Code> {
     let (epoch, mut result) = sky_epoch(input)?;
     let planets = epoch.planets(kernel).map_err(error)?;
-    let motion = |m| match m {
-        Motion::Direct => "direct",
-        Motion::Retrograde => "retrograde",
-        Motion::Unresolved => "unresolved",
-    };
     result["ephemeris"] = json!("de440s");
     result["nakshatra"] = nakshatra(planets[1].position)?;
     result["bodies"] = Value::Array(planets.into_iter().map(|p| json!({
@@ -544,7 +566,8 @@ fn run(request: Request) -> Result<Value, Code> {
         Request::Axes(input) => axes(input),
         Request::EstimatedAxes(input) => estimated_axes(input),
         Request::Luminaries(input) => luminaries(input, None),
-        Request::Planets(_) => Err("ephemeris_required"),
+        Request::MeanNodes(input) => nodes(input, None),
+        Request::Planets(_) | Request::TrueNodes(_) => Err("ephemeris_required"),
         Request::ZiWei(input) => natal(input),
         Request::ToLunar(s) => {
             let date: NaiveDate = s.parse().map_err(|_| "invalid_date")?;
@@ -591,11 +614,13 @@ pub fn load_de440s(bytes: &[u8]) -> Option<Ephemeris> {
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
 #[cfg_attr(not(target_arch = "wasm32"), pyo3::pymethods)]
 impl Ephemeris {
-    /// Compute a luminaries or planets request. Reject unrelated requests.
+    /// Compute geocentric directions or lunar nodes. Reject unrelated requests.
     pub fn calculate(&self, input: &str) -> String {
         reply(match serde_json::from_str(input) {
             Ok(Request::Luminaries(input)) => luminaries(input, Some(&self.0)),
             Ok(Request::Planets(input)) => planets(input, &self.0),
+            Ok(Request::MeanNodes(input)) => nodes(input, None),
+            Ok(Request::TrueNodes(input)) => nodes(input, Some(&self.0)),
             _ => Err("invalid_request"),
         })
     }

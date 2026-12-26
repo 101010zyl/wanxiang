@@ -78,11 +78,23 @@ assert.equal(load_de440s(new Uint8Array()), undefined);
 
 const planets = { local:"2024-04-01T22:14:00", zone:{offset_seconds:0} };
 assert.equal(ask({planets}).error, "ephemeris_required");
+const epoch = { local:"2000-01-01T12:00:00", zone:{offset_seconds:0},
+                corrections:{ut1_minus_clock_seconds:0, delta_t_seconds:0} };
+const mean = ask({mean_nodes:epoch}).ok;
+assert.equal(mean.node_model, "mean_iers_2003");
+assert.ok(Math.abs(mean.ascending.tropical_deg - 125.0406850092) < 1e-8);
+assert.equal(ask({true_nodes:epoch}).error, "ephemeris_required");
 if (process.env.DE440S) {
   const kernel = load_de440s(await readFile(process.env.DE440S));
-  const {ok:sky} = JSON.parse(kernel.calculate(JSON.stringify({planets})));
-  kernel.free();
+  const run = q => JSON.parse(kernel.calculate(JSON.stringify(q))).ok;
+  const sky = run({planets});
   assert.deepEqual(sky.bodies.map(p => p.naif), [10,301,199,299,4,5,6,7,8,9]);
   assert.equal(sky.bodies[2].tropical_motion, "direct");
   assert.equal(sky.bodies[2].lahiri_motion, "retrograde");
+  assert.deepEqual(run({mean_nodes:epoch}), mean);
+  const pair = run({true_nodes:epoch});
+  assert.equal(pair.node_model, "osculating_de440s");
+  assert.ok(Math.abs(pair.ascending.tropical_deg - 123.9540633243) < 1e-8);
+  assert.equal(pair.tropical_motion, "retrograde");
+  kernel.free();
 }

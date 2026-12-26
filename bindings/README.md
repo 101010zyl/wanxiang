@@ -84,6 +84,8 @@ Do not send positional arrays, duplicate keys or host date objects.
 | `estimated_axes` | Civil input and site | The same angles as `axes`, plus estimated corrections and model |
 | `axes` | Resolved civil input, site and time corrections | Tropical and Lahiri angles, Earth rotation and dynamical time |
 | `luminaries` | Civil input, optional time corrections | Sun, Moon, lunar mansion and quarter on the same time model |
+| `mean_nodes` | Same input as `luminaries` | IERS mean ascending and descending lunar nodes and rates |
+| `true_nodes` | Same input as `luminaries`, verified handle required | Osculating lunar nodes and rates |
 | `planets` | Same input as `luminaries`, verified handle required | Ten directions, rates and motions, lunar mansion and quarter |
 | `to_lunar` | Gregorian `YYYY-MM-DD` | Integer `year`, `month`, `day` and boolean `leap` |
 | `to_gregorian` | The four fields returned by `to_lunar` | Gregorian `YYYY-MM-DD` |
@@ -197,8 +199,8 @@ and `latitude_deg`. The example gives lunar `nakshatra`
 The module's `calculate` always uses `builtin` for this request. For
 `de440s`, load the [original kernel](../docs/luminaries.md) once and
 reuse the handle. It owns a verified copy. Invalid bytes return
-`None` or `undefined`. A handle accepts only `luminaries` and `planets`. No automatic
-model substitution occurs. An unavailable time returns `outside_ephemeris`.
+`None` or `undefined`. A handle accepts `luminaries`, `planets` and the two
+lunar node requests. No automatic model substitution occurs. An unavailable time returns `outside_ephemeris`.
 
 ```python
 from pathlib import Path
@@ -240,6 +242,27 @@ Each entry has the three position fields, `naif`, `tropical_deg_per_day`,
 `near_sun` caution flag. Each motion is `direct`, `retrograde` or
 `unresolved`. In the example Mercury (199) is direct on the first
 scale and retrograde on the second.
+
+### Lunar nodes
+
+```json
+{"mean_nodes":{"local":"2000-01-01T12:00:00","zone":{"offset_seconds":0},"corrections":{"ut1_minus_clock_seconds":0,"delta_t_seconds":0}}}
+```
+
+With both corrections set to zero, the example uses the clock label
+as J2000 TT. Omit `corrections` for automatic time conversion.
+Use `mean_nodes` with either entry point. To get `true_nodes` use
+`kernel.calculate`. A well-formed `true_nodes` request without
+a verified kernel returns `ephemeris_required`.
+
+Both return the [node model](../docs/nodes.md) in `node_model`
+(`mean_iers_2003` or `osculating_de440s`), the resolved time fields,
+`lahiri_deg` for the offset, and two positions. `ascending` is Rahu
+and `descending` is Ketu. Each position has `tropical_deg`,
+`lahiri_deg` and zero `latitude_deg`. Both nodes share the same
+`tropical_deg_per_day`, `lahiri_deg_per_day`, `tropical_motion` and
+`lahiri_motion` at the top level. At J2000 TT, the tropical ascending
+node is about 125.040685° for the mean and 123.954063° for the true model.
 
 ### Zi Wei Dou Shu
 

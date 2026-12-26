@@ -260,6 +260,8 @@ verified local DE440s kernel for a higher precision calculation.
 With that file, `epoch.planets(&kernel)` gives [ten bodies and their
 motion](docs/luminaries.md#ten-bodies-and-their-motion), using system
 barycenters for Mars through Pluto.
+Choose [mean or true lunar nodes](docs/nodes.md) with
+`epoch.mean_nodes()` or `epoch.true_nodes(&kernel)`.
 For a [lunar mansion and quarter](docs/nakshatra.md), pass the Moon's
 `lahiri_deg` to `astro::Nakshatra::from_sidereal`.
 

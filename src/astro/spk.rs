@@ -32,7 +32,17 @@ impl<'a> De440s<'a> {
     }
 
     /// Barycentric J2000 position (km) and velocity (km/s) at TDB seconds past J2000.
-    pub(super) fn state(&self, mut target: i32, et: f64) -> Result<[[f64; 3]; 2], Error> {
+    pub(super) fn state(&self, target: i32, et: f64) -> Result<[[f64; 3]; 2], Error> {
+        self.state_from(target, 0, et)
+    }
+
+    /// Stop at an ancestor of the target in the DE440s segment chain.
+    pub(super) fn state_from(
+        &self,
+        mut target: i32,
+        origin: i32,
+        et: f64,
+    ) -> Result<[[f64; 3]; 2], Error> {
         // Record 62 contains three control words and 14 five-word summaries.
         // Each center precedes its satellites, so a backward pass reaches the SSB.
         let first = 61 * 128 + 3;
@@ -62,7 +72,7 @@ impl<'a> De440s<'a> {
                 state[0][axis] += value;
                 state[1][axis] += derivative / radius;
             }
-            if center == 0 {
+            if center == origin {
                 return Ok(state);
             }
             target = center;

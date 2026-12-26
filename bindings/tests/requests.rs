@@ -443,3 +443,27 @@ fn ten_bodies_require_a_verified_kernel() {
         json!({"error":"invalid_request"})
     );
 }
+
+#[test]
+fn lunar_node_model_is_explicit() {
+    // The clock label represents J2000 TT. See docs/nodes.md.
+    let mut q = json!({"local":"2000-01-01T12:00:00","zone":{"offset_seconds":0},
+        "corrections":{"ut1_minus_clock_seconds":0,"delta_t_seconds":0}});
+    let r = get(json!({"mean_nodes":q}));
+    let pair = &r["ok"];
+    assert_eq!(pair["node_model"], "mean_iers_2003");
+    assert_eq!(pair["tropical_motion"], "retrograde");
+    assert_eq!(pair["lahiri_motion"], "retrograde");
+    assert_eq!(pair["ascending"]["latitude_deg"], 0.);
+    assert!((pair["ascending"]["tropical_deg"].as_f64().unwrap() - 125.0406850092).abs() < 1e-8);
+    assert!((pair["descending"]["lahiri_deg"].as_f64().unwrap() - 281.1874626803).abs() < 1e-8);
+    assert_eq!(
+        get(json!({"true_nodes":q})),
+        json!({"error":"ephemeris_required"})
+    );
+    q["mode"] = json!("true");
+    assert_eq!(
+        get(json!({"mean_nodes":q})),
+        json!({"error":"invalid_request"})
+    );
+}
