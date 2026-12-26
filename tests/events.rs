@@ -84,3 +84,112 @@ fn sampled_exact_solar_contact_belongs_to_the_later_window() {
     assert_eq!((rows[0].tt_seconds, rows[0].kind), (t, Direct));
     assert!(search(t - 1., t).is_empty());
 }
+
+#[test]
+#[ignore = "supply the original DE440s file via DE440S"]
+fn known_birth_conjunction_uses_the_birth_time_even_off_grid() {
+    let bytes = std::fs::read(std::env::var_os("DE440S").unwrap()).unwrap();
+    let kernel = De440s::new(&bytes).unwrap();
+    let at = DateTime::parse_from_rfc3339("2000-01-01T12:00:02Z").unwrap();
+    let birth = Epoch::new(at, 0., 0.).unwrap();
+    for (start, expected) in [(1., 0), (2., 1)] {
+        let solar = birth.solar_returns(&kernel, start, start + 1.).unwrap();
+        let hits = birth
+            .western_transits(&kernel, Body::Sun, start, start + 1.)
+            .unwrap();
+        assert_eq!((solar.len(), hits.len()), (expected, expected));
+        if expected == 1 {
+            assert_eq!(solar[0].tt_seconds, 2.);
+            assert_eq!(hits[0].event, solar[0]);
+        }
+    }
+    // Nearly identical longitudes on both sides of the grid point are one contact.
+    for label in [
+        "2000-01-01T11:59:59.999999999Z",
+        "2000-01-01T12:00:00.000000001Z",
+    ] {
+        let epoch = Epoch::new(DateTime::parse_from_rfc3339(label).unwrap(), 0., 0.).unwrap();
+        let hits = epoch.solar_returns(&kernel, -1., 1.).unwrap();
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].tt_seconds, epoch.tt_seconds());
+    }
+}
+
+#[test]
+#[ignore = "supply the original DE440s file via DE440S"]
+fn j2000_transits_and_returns() {
+    let bytes = std::fs::read(std::env::var_os("DE440S").unwrap()).unwrap();
+    let kernel = De440s::new(&bytes).unwrap();
+    let epoch = Epoch::new(
+        DateTime::parse_from_rfc3339("2000-01-01T12:00:00Z").unwrap(),
+        0.,
+        0.,
+    )
+    .unwrap();
+    // Both ends of the same leap year can contain a return.
+    for t in [757_367_179., 788_923_924.] {
+        let (a, b) = (t - 5., t + 5.);
+        let hits = epoch.solar_returns(&kernel, a, b).unwrap();
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].kind, Direct);
+        let aspects = epoch.western_transits(&kernel, Body::Sun, a, b).unwrap();
+        assert_eq!(aspects.len(), 1);
+        let hit = aspects[0];
+        assert_eq!(
+            (hit.natal, hit.angle_deg, hit.event),
+            (Body::Sun, 0, hits[0])
+        );
+        assert!(
+            epoch
+                .solar_returns(&kernel, a, hit.event.tt_seconds)
+                .unwrap()
+                .is_empty()
+        );
+    }
+    // A moving zero changes the rate, even within this two-minute window.
+    let t = 765_281_700.;
+    let trop = kernel
+        .tropical_events(Body::Mercury, t - 60., t + 60., &[])
+        .unwrap();
+    let sid = kernel
+        .lahiri_events(Body::Mercury, t - 60., t + 60., &[])
+        .unwrap();
+    assert_eq!(
+        (trop[0].kind, sid[0].kind),
+        (StationRetrograde, StationRetrograde)
+    );
+    assert!((47.8..48.0).contains(&(trop[0].tt_seconds - sid[0].tt_seconds)));
+    // Freezing the origin at March 1 creates two spurious April 1 contacts.
+    let march = Epoch::new(
+        DateTime::parse_from_rfc3339("2024-03-01T00:00:00Z").unwrap(),
+        0.,
+        0.,
+    )
+    .unwrap();
+    let (a, b) = (t - 7200., t + 7200.);
+    let frozen = kernel
+        .tropical_events(Body::Mercury, a, b, &[3.025 + march.lahiri_deg()])
+        .unwrap();
+    assert_eq!(
+        frozen.iter().map(|e| e.kind).collect::<Vec<_>>(),
+        [Direct, StationRetrograde, Retrograde]
+    );
+    assert_eq!(
+        kernel.lahiri_events(Body::Mercury, a, b, &[3.025]).unwrap(),
+        sid
+    );
+    // The natal Moon is in Libra. Mercury crosses the Pisces/Aries boundary three times.
+    for (time, kind, sign, count) in [
+        (764_674_107., Direct, 1, 7),
+        (765_951_145., Retrograde, 12, 6),
+        (768_619_419., Direct, 1, 7),
+    ] {
+        let rows = epoch
+            .indian_transits(&kernel, Body::Mercury, time - 2., time + 2.)
+            .unwrap();
+        assert_eq!(rows.len(), 1);
+        let row = rows[0];
+        assert_eq!((row.event.kind, row.event.longitude_deg), (kind, 0.));
+        assert_eq!((row.sign, row.from_moon), (Some(sign), Some(count)));
+    }
+}

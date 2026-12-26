@@ -123,3 +123,14 @@ if "DE440S" in os.environ:
     hits = natal(tropical_events=query)["ok"]["events"]
     assert [e["kind"] for e in hits] == ["direct", "station_retrograde", "retrograde"]
     assert natal(tropical_events=dict(query, targets_deg=[360])) == {"error": "invalid_event_search"}
+    turn = natal(lahiri_events=dict(query, targets_deg=[]))["ok"]["events"]
+    assert len(turn) == 1 and turn[0]["kind"] == "station_retrograde"
+    assert 47 < hits[1]["tt_seconds"] - turn[0]["tt_seconds"] < 48
+    window = dict(birth=epoch, start_tt_seconds=757367170, end_tt_seconds=757367190)
+    returns = natal(solar_returns=window)["ok"]["events"]
+    assert len(returns) == 1
+    assert natal(western_transits=dict(window, naif=10))["ok"]["events"] == [
+        dict(returns[0], natal_naif=10, angle_deg=0)]
+    crossing = dict(birth=epoch, naif=199, start_tt_seconds=765951140, end_tt_seconds=765951150)
+    entry, = natal(indian_transits=crossing)["ok"]["events"]
+    assert (entry["kind"], entry["sign"], entry["from_moon"]) == ("retrograde", 12, 6)

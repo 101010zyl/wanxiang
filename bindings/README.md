@@ -89,7 +89,10 @@ Do not send positional arrays, duplicate keys or host date objects.
 | `planets` | Same input as `luminaries`, verified handle required | Ten directions, rates and motions, lunar mansion and quarter |
 | `western_natal` | Birth, site, house system and verified handle | Tropical angles, cusps, ten signs and houses |
 | `indian_natal` | Birth, site, node model and verified handle | Lahiri angles, D1 and D9 for seven bodies, Rahu, Ketu and Ascendant |
-| `tropical_events` | Body ID, TT interval, target degrees and verified handle | Stations, crossings and possible tangencies |
+| `tropical_events`, `lahiri_events` | Body ID, TT interval, target degrees and verified handle | Stations, crossings and possible tangencies in the selected zodiac |
+| `western_transits` | Birth, moving ID, TT interval and verified handle | Major aspects to ten tropical natal positions |
+| `solar_returns` | Birth, TT interval and verified handle | Tropical Sun contacts with the natal Sun |
+| `indian_transits` | Birth, moving ID, TT interval and verified handle | Lahiri D1 sign entries counted from the natal Moon |
 | `vimshottari` | Birth, year convention and verified handle | Lahiri Moon and a 120-year cycle of major and minor periods |
 | `to_lunar` | Gregorian `YYYY-MM-DD` | Integer `year`, `month`, `day` and boolean `leap` |
 | `to_gregorian` | The four fields returned by `to_lunar` | Gregorian `YYYY-MM-DD` |
@@ -335,6 +338,35 @@ give `invalid_event_search`. The result has `ephemeris`, `naif` and
 time-ordered `events` with `tt_seconds`, `longitude_deg` and `kind`.
 This example gives `direct`, `station_retrograde` and `retrograde`.
 The other kinds are `station_direct` and `grazing`.
+Use `lahiri_events` with the same fields for targets fixed in the
+Lahiri zodiac. The moving origin affects both crossings and stations.
+
+For [transits and returns](../docs/events.md#western-transits-and-solar-returns),
+replace `targets_deg` with the `birth` input used by `vimshottari` below.
+Omit `naif` on `solar_returns`. The following synthetic examples set
+both corrections to zero so the birth label denotes J2000 TT.
+
+```json
+{"western_transits":{"birth":{"local":"2000-01-01T12:00:00","zone":{"offset_seconds":0},"corrections":{"ut1_minus_clock_seconds":0,"delta_t_seconds":0}},"naif":199,"start_tt_seconds":762523200,"end_tt_seconds":770472000}}
+```
+
+Change the operation to `indian_transits` to find Mercury's Lahiri sign
+entries in the same window. This return search includes two passages.
+
+```json
+{"solar_returns":{"birth":{"local":"2000-01-01T12:00:00","zone":{"offset_seconds":0},"corrections":{"ut1_minus_clock_seconds":0,"delta_t_seconds":0}},"start_tt_seconds":757339200,"end_tt_seconds":788961600}}
+```
+
+All three responses add the birth clock fields and birth `lahiri_deg`
+to the event response. The top-level `naif` identifies the moving body
+(10 for returns). Rows contain only contacts. The extra fields depend
+on the operation.
+
+| Operation | Fields on each event |
+| --- | --- |
+| `western_transits` | `natal_naif` and `angle_deg` (0, 60, 90, 120 or 180) |
+| `indian_transits` | `sign` entered and `from_moon`, both one-based or both `null` for `grazing` |
+| `solar_returns` | No extra fields |
 
 ```json
 {"vimshottari":{"birth":{"local":"2000-01-01T20:00:00","zone":{"iana":"Asia/Shanghai"}},"year":"gregorian"}}

@@ -33,6 +33,7 @@ mod luminaries;
 mod nakshatra;
 mod nodes;
 mod spk;
+mod transits;
 mod vimshottari;
 pub use aspects::{Aspect, AspectPhase, Drishti, major_aspect};
 pub use events::{EventKind, LongitudeEvent};
@@ -41,6 +42,7 @@ pub use luminaries::{Body, Luminaries, Motion, Planet, Position};
 pub use nakshatra::Nakshatra;
 pub use nodes::LunarNodes;
 pub use spk::De440s;
+pub use transits::{Ingress, Transit};
 pub use vimshottari::{DashaLord, DashaPeriod, DashaYear, Mahadasha, vimshottari};
 
 /// How the automatic clock estimate treats the resolved Greenwich label.

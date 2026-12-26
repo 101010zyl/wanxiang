@@ -42,7 +42,7 @@ pub enum Body {
     Pluto = 9,
 }
 
-const BODIES: [Body; 10] = [
+pub(super) const BODIES: [Body; 10] = [
     Body::Sun,
     Body::Moon,
     Body::Mercury,

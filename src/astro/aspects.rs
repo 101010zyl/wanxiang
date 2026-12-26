@@ -1,5 +1,7 @@
 use super::{Body, Error, Motion, Nakshatra, luminaries::motion};
 
+pub(super) const MAJOR_OFFSETS: [u16; 8] = [0, 60, 90, 120, 180, 240, 270, 300];
+
 /// Instantaneous change of the absolute distance from an exact aspect.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AspectPhase {
@@ -50,7 +52,7 @@ pub fn major_aspect(
     // disappear when the raw difference rounds to the exact angle.
     let span = hi - lo;
     let tail = (hi - span) - lo;
-    for target in [0_u16, 60, 90, 120, 180, 240, 270, 300, 360] {
+    for target in MAJOR_OFFSETS.into_iter().chain([360]) {
         let delta = (span - f64::from(target)) + tail;
         if delta.abs() <= orb_deg {
             let phase = if delta == 0.0 {

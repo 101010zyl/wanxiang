@@ -34,6 +34,7 @@ supplies Gregorian dates, times and offsets with its system clock disabled.
 | Where are the house boundaries? | [houses.rs](../src/astro/houses.rs) | Use the rising sign, rising degree or [Placidus semi-arcs](houses.md). |
 | What does a body aspect? | [aspects.rs](../src/astro/aspects.rs) | [Major longitude aspects and graha drishti](aspects.md) use separate geometric and counting rules. |
 | When does a planet turn or cross a fixed longitude? | [events.rs](../src/astro/events.rs) | Search [continuous TT](events.md), bracketing turns before crossings. |
+| What does the moving body cross relative to the natal chart? | [transits.rs](../src/astro/transits.rs) | Use tropical [natal targets and solar returns](events.md#western-transits-and-solar-returns) or [D1 entries](events.md#indian-transits) with the Lahiri offset evaluated at each sample. |
 | Which Vimshottari periods contain birth? | [vimshottari.rs](../src/astro/vimshottari.rs) | [Major and minor periods](vimshottari.md) use lunar longitude, a fixed year length and offsets from birth. |
 | Which lunar mansion, quarter and D1/D9 placements? | [nakshatra.rs](../src/astro/nakshatra.rs) | Classify the unrounded [sidereal longitude](nakshatra.md). |
 | Which solar year and month have started? | [lib.rs](../src/lib.rs) | Compare the original timestamp with the stored [solar terms](ephemeris.md). |

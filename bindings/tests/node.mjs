@@ -131,5 +131,19 @@ if (process.env.DE440S) {
   const q = {naif:199,start_tt_seconds:765281139,end_tt_seconds:765282339,targets_deg:[27.2186187]};
   const contacts = run({tropical_events:q}).events;
   assert.deepEqual(contacts.map(e => e.kind), ["direct","station_retrograde","retrograde"]);
+  const turn = run({lahiri_events:{...q, targets_deg:[]}}).events;
+  assert.deepEqual(turn.map(e => e.kind), ["station_retrograde"]);
+  assert.ok(turn[0].tt_seconds < contacts[1].tt_seconds);
+  const window = {birth:epoch, start_tt_seconds:757367170, end_tt_seconds:757367190};
+  const returns = run({solar_returns:window}).events;
+  assert.equal(returns.length, 1);
+  assert.deepEqual(run({western_transits:{...window,naif:10}}).events,
+                   [{...returns[0],natal_naif:10,angle_deg:0}]);
+  const own = {birth:{...epoch, local:"2000-01-01T12:00:02"}, start_tt_seconds:2, end_tt_seconds:3};
+  assert.deepEqual(run({solar_returns:own}).events.map(e => e.tt_seconds), [2]);
+  assert.deepEqual(run({western_transits:{...own,naif:10}}).events.map(e => e.tt_seconds), [2]);
+  const crossing = {birth:epoch, naif:199, start_tt_seconds:765951140, end_tt_seconds:765951150};
+  const entry = run({indian_transits:crossing}).events;
+  assert.deepEqual(entry.map(e => [e.kind,e.sign,e.from_moon]), [["retrograde",12,6]]);
   kernel.free();
 }

@@ -32,6 +32,10 @@ enum Request {
     IndianNatal(#[serde(deserialize_with = "object")] placements::Indian),
     Vimshottari(#[serde(deserialize_with = "object")] timeline::Vimshottari),
     TropicalEvents(#[serde(deserialize_with = "object")] timeline::Events),
+    LahiriEvents(#[serde(deserialize_with = "object")] timeline::Events),
+    WesternTransits(#[serde(deserialize_with = "object")] timeline::Transits),
+    IndianTransits(#[serde(deserialize_with = "object")] timeline::Transits),
+    SolarReturns(#[serde(deserialize_with = "object")] timeline::Returns),
     #[serde(rename = "ziwei")]
     ZiWei(#[serde(deserialize_with = "object")] ZiWei),
     ToLunar(String),
@@ -603,6 +607,10 @@ fn run(request: Request) -> Result<Value, Code> {
         | Request::WesternNatal(_)
         | Request::Vimshottari(_)
         | Request::TropicalEvents(_)
+        | Request::LahiriEvents(_)
+        | Request::WesternTransits(_)
+        | Request::IndianTransits(_)
+        | Request::SolarReturns(_)
         | Request::IndianNatal(_) => Err("ephemeris_required"),
         Request::ZiWei(input) => natal(input),
         Request::ToLunar(s) => {
@@ -658,7 +666,11 @@ impl Ephemeris {
             Ok(Request::WesternNatal(input)) => input.calculate(&self.0),
             Ok(Request::IndianNatal(input)) => input.calculate(&self.0),
             Ok(Request::Vimshottari(input)) => input.calculate(&self.0),
-            Ok(Request::TropicalEvents(input)) => input.calculate(&self.0),
+            Ok(Request::TropicalEvents(input)) => input.calculate(&self.0, false),
+            Ok(Request::LahiriEvents(input)) => input.calculate(&self.0, true),
+            Ok(Request::WesternTransits(input)) => input.western(&self.0),
+            Ok(Request::IndianTransits(input)) => input.indian(&self.0),
+            Ok(Request::SolarReturns(input)) => input.calculate(&self.0),
             Ok(Request::MeanNodes(input)) => nodes(input, None),
             Ok(Request::TrueNodes(input)) => nodes(input, Some(&self.0)),
             _ => Err("invalid_request"),

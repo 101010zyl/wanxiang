@@ -1,6 +1,6 @@
-use super::{Body, DAYSEC, DJ00, De440s, Epoch, Error, luminaries::rate};
+use super::{Body, DAYSEC, DJ00, De440s, Epoch, Error, Position, luminaries::rate};
 
-/// Tropical longitude events of a single geocentric target.
+/// Longitude events of a single geocentric target in the requested zodiac.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EventKind {
     /// Increasing longitude through a requested target.
@@ -15,12 +15,12 @@ pub enum EventKind {
     Grazing,
 }
 
-/// A turn or contact with a fixed tropical longitude.
+/// A turn or contact with a longitude fixed in the requested zodiac.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct LongitudeEvent {
     /// TT seconds since 2000-01-01 12:00 TT.
     pub tt_seconds: f64,
-    /// Tropical longitude at a turn, or the requested target for a contact.
+    /// Longitude in the selected zodiac at a turn, or the requested target for a contact.
     pub longitude_deg: f64,
     /// Direction after a turn, crossing sense or possible tangency.
     pub kind: EventKind,
@@ -69,6 +69,30 @@ impl De440s<'_> {
         end: f64,
         targets: &[f64],
     ) -> Result<Vec<LongitudeEvent>, Error> {
+        self.events(body, start, end, targets, |p| p.tropical_deg, None)
+    }
+
+    /// Like [Self::tropical_events], with fixed Lahiri targets. The zodiac
+    /// origin moves during the search, including in each rate measurement.
+    pub fn lahiri_events(
+        &self,
+        body: Body,
+        start: f64,
+        end: f64,
+        targets: &[f64],
+    ) -> Result<Vec<LongitudeEvent>, Error> {
+        self.events(body, start, end, targets, |p| p.lahiri_deg, None)
+    }
+
+    pub(super) fn events(
+        &self,
+        body: Body,
+        start: f64,
+        end: f64,
+        targets: &[f64],
+        select: fn(Position) -> f64,
+        birth: Option<(f64, f64)>,
+    ) -> Result<Vec<LongitudeEvent>, Error> {
         if !(start >= -3_155_716_800. && end <= 1_672_574_400. && start < end)
             || end - start > 366. * DAYSEC
             || targets.len() > 360
@@ -83,7 +107,7 @@ impl De440s<'_> {
             // Geocentric directions use TT alone. No Earth rotation or site enters.
             let day = (t / DAYSEC).floor();
             let epoch = Epoch::from_days(DJ00 + day, 0., (t - day * DAYSEC) / DAYSEC);
-            Ok(epoch.directions(Some(self), [body])?[0].tropical_deg)
+            Ok(select(epoch.directions(Some(self), [body])?[0]))
         };
         let velocity =
             |t: f64| -> Result<f64, Error> { Ok(rate(longitude(t - 60.)?, longitude(t + 60.)?)) };
@@ -151,13 +175,24 @@ impl De440s<'_> {
                     {
                         continue;
                     }
-                    let t = if u == 0. {
+                    let mut t = if u == 0. {
                         a
                     } else if v != 0. && (u < 0.) != (v < 0.) {
                         bisect(a, b, u < 0., |t| Ok(distance(longitude(t)?, target)))?
                     } else {
                         continue;
                     };
+                    // Correct the one passage on the birth arc before clipping.
+                    // A return on the far side of a turn is a different event.
+                    if let Some((at, lon)) = birth
+                        && target == lon
+                        && (at - t).abs() <= STEP
+                        && !knots
+                            .iter()
+                            .any(|&(k, _, turn)| turn && (at < k) != (t < k))
+                    {
+                        t = at;
+                    }
                     events.push(LongitudeEvent {
                         tt_seconds: t,
                         longitude_deg: target,

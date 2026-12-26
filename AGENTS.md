@@ -15,7 +15,7 @@ of date conversion from birth times.
 | Geocentric positions, motion and lunar mansions | [Positions](docs/luminaries.md), [nakshatra](docs/nakshatra.md) | `cargo test --locked --features astro --test luminaries --test nakshatra` |
 | Houses and divisional placements | [Houses](docs/houses.md), [D1 and D9](docs/nakshatra.md) | `cargo test --locked --features astro --test houses --test nakshatra` |
 | Western major aspects and D1 graha drishti | [Aspects](docs/aspects.md) | `cargo test --locked --features astro --test aspects` |
-| Tropical turns and fixed targets | [Events](docs/events.md) | `cargo test --locked --features astro --test events` |
+| Tropical and Lahiri turns, transits and returns | [Events](docs/events.md) | `cargo test --locked --features astro --lib --test events` |
 | Vimshottari periods | [Vimshottari](docs/vimshottari.md) | `cargo test --locked --features astro --test vimshottari` |
 | Mean and true lunar nodes | [Lunar nodes](docs/nodes.md) | `cargo test --locked --features astro --test nodes` |
 | Mean and apparent clocks | [Solar time](docs/solar-time.md) | `cargo test --locked --all-features --test solar` |

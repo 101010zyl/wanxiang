@@ -555,8 +555,23 @@ fn timeline_options_are_explicit() {
         );
     }
     assert_eq!(get(json!({"vimshottari":{"birth":birth}})), invalid);
-    let mut events = json!({"naif":199,"start_tt_seconds":0,"end_tt_seconds":30,"targets_deg":[]});
-    assert_eq!(get(json!({"tropical_events":events})), missing);
-    events["targets_deg"] = json!([null]);
-    assert_eq!(get(json!({"tropical_events":events})), invalid);
+    for op in ["tropical_events", "lahiri_events"] {
+        let mut events =
+            json!({"naif":199,"start_tt_seconds":0,"end_tt_seconds":30,"targets_deg":[]});
+        assert_eq!(get(json!({op:events})), missing);
+        events["targets_deg"] = json!([null]);
+        assert_eq!(get(json!({op:events})), invalid);
+    }
+    let solar = json!({"birth":birth,"start_tt_seconds":0,"end_tt_seconds":30});
+    let mut moving = solar.clone();
+    moving["naif"] = json!(199);
+    assert_eq!(get(json!({"solar_returns":solar})), missing);
+    assert_eq!(get(json!({"solar_returns":moving})), invalid);
+    for op in ["western_transits", "indian_transits"] {
+        assert_eq!(get(json!({op:moving})), missing);
+        assert_eq!(get(json!({op:solar})), invalid);
+        let mut malformed = moving.clone();
+        malformed["birth"] = json!(["2024-04-01T12:00:00", {"offset_seconds":0}]);
+        assert_eq!(get(json!({op:malformed})), invalid);
+    }
 }
