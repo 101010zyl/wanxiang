@@ -6,10 +6,11 @@ specific event, date rule or cycle convention and change one choice
 without changing unrelated results.
 
 The current Rust crate covers Four Pillars, modern Chinese calendar
-conversion, stem–branch relations and ten-year periods. It leaves interpretation and
-presentation to applications. Longer-term goals include reusing the time
-and astronomy calculations for Western and Indian astrology and making
-more of the Rust API accessible to WebAssembly and Python callers.
+conversion, stem–branch relations, ten-year periods and Zi Wei natal placements.
+Presentation and interpretation belong in applications. Longer-term
+goals include reusing the time and astronomy calculations for Western
+and Indian astrology and making more of the Rust API accessible to
+WebAssembly and Python callers.
 
 The optional [adapter](../bindings/README.md) builds separately from the
 core. Both host languages call the same Rust function. The adapter owns
@@ -33,6 +34,7 @@ supplies Gregorian dates, times and offsets with its system clock disabled.
 | When does a ten-year period start? | [luck.rs](../src/luck.rs) | The [selected direction](luck.md) chooses the adjacent jie. Project the scaled duration using the original civil offset. |
 | Which patterns occur across pillars? | [interactions.rs](../src/interactions.rs) | [Pairs and triples](interactions.md) test structural membership, with explicit direction and choice of 刑 convention. |
 | Which lunar date corresponds to a Gregorian date? | [lunisolar/mod.rs](../src/lunisolar/mod.rs) | Search the month starts or use the year index for reverse conversion. Both directions share [one calendar table](lunisolar.md). |
+| Where do Zi Wei palaces and stars fall? | [ziwei.rs](../src/ziwei.rs) | A [lunar date, hour branch and explicit leap policy](ziwei.md) determine the chart. It shares Na Yin and the branch cycle, using the lunar year independently of Four Pillars. |
 
 ## Keep three time decisions separate
 

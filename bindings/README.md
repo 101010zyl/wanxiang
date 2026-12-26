@@ -58,7 +58,7 @@ console.log(result.ok); // {day: 1, leap: true, month: 11, year: 2033}
 ```
 
 For Node, use an ES module and pass the bytes to the same initializer.
-The [Node check](tests/node.mjs) exercises all four operations.
+The [Node check](tests/node.mjs) exercises all five operations.
 
 ```sh
 printf '{"type":"module"}\n' > target/web/package.json
@@ -77,10 +77,13 @@ Do not send positional arrays, duplicate keys or host date objects.
 | `to_lunar` | Gregorian `YYYY-MM-DD` | Integer `year`, `month`, `day` and boolean `leap` |
 | `to_gregorian` | The four fields returned by `to_lunar` | Gregorian `YYYY-MM-DD` |
 | `terms` | Gregorian year as an integer | 24 entries ordered from Xiaohan, each with integer `longitude` in degrees and `unix_seconds` |
+| `ziwei` | Lunar date, hour branch and leap-month rule | Natal palaces, body palace, five-element bureau and star positions |
 
 For example, `{"terms":2024}` includes Lichun at longitude 315 and
 Unix second 1707035228. Calendar conversions use the fixed +08
 [calendar dates](../docs/lunisolar.md) irrespective of the birth zone.
+
+### Four Pillars
 
 - Give `local` as `YYYY-MM-DDTHH:MM:SS`, optionally followed by a point
   and one to nine fractional digits. Preserve all digits as text.
@@ -103,9 +106,35 @@ Unix second 1707035228. Calendar conversions use the fixed +08
   `clock` is a wall label for day and hour and carries no offset.
   Avoid converting it back into an instant.
 
+### Zi Wei Dou Shu
+
+Choose the [birth date and hour branch](../docs/ziwei.md) before calling
+`ziwei`. Pass the four fields from `to_lunar` as `date`. Use the lunar
+year even before Lichun. The integer `hour` counts branches from 0 for
+子 through 11 for 亥. No clock adjustment or day change is applied.
+
+```json
+{"ziwei":{"date":{"year":1984,"month":1,"leap":false,"day":1},"hour":0,"leap_month":"following"}}
+```
+
+The twelve `palaces` map names to stem-branch pairs. Here `palaces.life`
+and `body` are both `"丙寅"`, and `bureau` is `{"element":"fire","number":6}`.
+The `stars` object maps the fourteen major stars and four auxiliary stars
+to branch indices using the same scale as `hour`. For example, `stars.zi_wei`
+is 9 (酉). See the [full response example](tests/requests.rs).
+
+Always supply `leap_month`. For a leap date, `"repeat"` counts the same
+month again and `"following"` advances the count by one. Both retain the
+original lunar day and year. The [Python](tests/python_smoke.py) and
+[Node](tests/node.mjs) checks show both choices for 2033-12-22.
+
+### Errors
+
 Malformed requests return `invalid_request`. Time errors include
 `invalid_time`, `invalid_offset`, `leap_second`, `unknown_zone`,
 `nonexistent_time`, `ambiguous_time` and `invalid_longitude`.
+A signed 32-bit integer `hour` outside 0–11 returns `invalid_hour`.
+Other types and values outside that integer range return `invalid_request`.
 Date errors include `invalid_date`, `invalid_month`, `no_leap_month`
 and `invalid_day`. All operations can return `out_of_range`.
 Callers should handle unknown error codes. No error priority across

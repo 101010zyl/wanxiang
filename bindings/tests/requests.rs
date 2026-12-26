@@ -69,6 +69,55 @@ fn calendar_is_separate() {
 }
 
 #[test]
+fn natal_palaces_and_star_keys() {
+    // Same hand count as the Jia year example in tests/ziwei.rs in the core.
+    // Start with Bing-Yin, then count backward around the twelve palaces.
+    let date = json!({"year":1984, "month":1, "leap":false, "day":1});
+    let q = json!({"ziwei":{"date":date,"hour":0,"leap_month":"following"}});
+    assert_eq!(
+        get(q),
+        json!({"ok":{
+            "palaces":{"life":"丙寅", "siblings":"丁丑", "spouse":"丙子", "children":"乙亥",
+                       "wealth":"甲戌", "health":"癸酉", "travel":"壬申", "friends":"辛未",
+                       "career":"庚午", "property":"己巳", "fortune":"戊辰", "parents":"丁卯"},
+            "body":"丙寅", "bureau":{"element":"fire","number":6},
+            "stars":{"zi_wei":9,"tian_ji":8,"tai_yang":6,"wu_qu":5,"tian_tong":4,"lian_zhen":1,
+                     "tian_fu":7,"tai_yin":8,"tan_lang":9,"ju_men":10,"tian_xiang":11,
+                     "tian_liang":0,"qi_sha":1,"po_jun":5,"wen_chang":10,"wen_qu":4,
+                     "zuo_fu":4,"you_bi":10}
+        }})
+    );
+    let other = get(json!({"ziwei":{"date":date,"hour":1,"leap_month":"repeat"}}));
+    assert_eq!(other["ok"]["palaces"]["life"], "丁丑");
+    assert_eq!(other["ok"]["body"], "丁卯");
+}
+
+#[test]
+fn natal_inputs_are_explicit() {
+    let date = json!({"year":2033,"month":11,"leap":true,"day":1});
+    let mut q = json!({"ziwei":{"date":date,"hour":0,"leap_month":"repeat"}});
+    // The 11th and 12th steps from Yin give Zi and Chou for this Zi hour.
+    assert_eq!(get(q.clone())["ok"]["palaces"]["life"], "甲子");
+    q["ziwei"]["leap_month"] = json!("following");
+    assert_eq!(get(q.clone())["ok"]["palaces"]["life"], "乙丑");
+    for hour in [-1, 12] {
+        q["ziwei"]["hour"] = json!(hour);
+        assert_eq!(get(q.clone())["error"], "invalid_hour");
+    }
+    q["ziwei"]["hour"] = json!(0);
+    q["ziwei"]["date"]["month"] = json!(10);
+    assert_eq!(get(q)["error"], "no_leap_month");
+    for input in [
+        json!({"date":date,"hour":0}),
+        json!({"date":date,"hour":0,"leap_month":"other"}),
+        json!({"date":[2033,11,true,1],"hour":0,"leap_month":"repeat"}),
+        json!([date, 0, "repeat"]),
+    ] {
+        assert_eq!(get(json!({"ziwei":input}))["error"], "invalid_request");
+    }
+}
+
+#[test]
 fn reject_lost_precision_and_invalid_inputs() {
     for time in [
         "2024-02-04T16:27:07.9999999999",

@@ -17,5 +17,11 @@ assert result["luck"]["jie"] == ask(terms=2024)["ok"][2]
 lunar = dict(year=2033, month=11, leap=True, day=1)
 assert ask(to_lunar="2033-12-22") == {"ok": lunar}
 assert ask(to_gregorian=lunar) == {"ok": "2033-12-22"}
+same = ask(ziwei=dict(date=lunar, hour=0, leap_month="repeat"))["ok"]
+next_month = ask(ziwei=dict(date=lunar, hour=0, leap_month="following"))["ok"]
+assert same["palaces"]["life"] == "甲子"
+assert next_month["palaces"]["life"] == "乙丑"
+assert next_month["stars"]["zuo_fu"] == 3
+assert len(same["stars"]) == 18
 chart.update(local="2024-11-03T01:30:00", zone={"iana": "America/Chicago"})
 assert ask(chart=chart) == {"error": "ambiguous_time"}

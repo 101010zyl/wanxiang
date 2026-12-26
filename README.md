@@ -1,14 +1,14 @@
 # Wanxiang 万象
 
 Wanxiang is a Rust library for the Four Pillars (BaZi), [stem and branch
-relationships](#stems-and-branches) and [modern Chinese calendar
-conversion](#calendar-conversion). Calculations use the inputs you supply
-and embedded tables. They read no system clock, local time zone, files
-or network.
+relationships](#stems-and-branches), [modern Chinese calendar
+conversion](#calendar-conversion) and [Zi Wei Dou Shu](#zi-wei-dou-shu).
+Calculations use the inputs you supply and embedded tables. They read
+no system clock, local time zone, files or network.
 
 For [Python, browser and Node callers](bindings/README.md), build the
 optional adapter from source. It exposes four pillars and ten-year
-periods, solar terms and calendar conversion through JSON.
+periods, solar terms, calendar conversion and Zi Wei positions through JSON.
 
 ## Quick start
 
@@ -177,6 +177,28 @@ Both directions cover Gregorian 1900-01-01 through 2052-12-31. Annual
 leap queries cover complete lunar years 1900–2051. Historical publications
 can use a different reference meridian.
 
+## Zi Wei Dou Shu
+
+Select a lunar date and an hour branch. In the first hour of lunar
+1984 the life and body palaces coincide at 丙寅. The Fire Six bureau
+places Zi Wei at 酉. This uses the lunar year even before Lichun.
+
+```rust
+use wanxiang::{Branch, lunisolar::LunarDate, ziwei::{Chart, LeapMonth, Palace, Star}};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let lunar = LunarDate::from_gregorian("1984-02-02".parse()?)?;
+    let chart = Chart::new(lunar, Branch::Zi, LeapMonth::Following);
+    assert_eq!(chart.palace(Palace::Life).to_string(), "丙寅");
+    assert_eq!(chart.position(Star::ZiWei), Branch::You);
+    Ok(())
+}
+```
+
+Run `cargo run --locked --example ziwei` to see both leap-month choices
+for December 22, 2033. The [rules](docs/ziwei.md) cover the twelve
+palaces, Body, the bureau, fourteen major stars and four auxiliary stars.
+
 ## Scope and limits
 
 Wanxiang supports **1900–2052** by local Gregorian year. The [ephemeris](docs/ephemeris.md)
@@ -187,9 +209,9 @@ close to a crossing with care. The optional zone database is **2026f** in
 this lockfile. Supply an independently verified fixed offset where newer
 rules apply. Historical offsets can also be uncertain.
 
-Solar clocks use UTC as a proxy for UT1 after 1971 and omit DUT1. Direct
-chart construction from lunar labels and interpretation
-are outside this version. No predictive claims are made.
+Solar clocks use UTC as a proxy for UT1 after 1971 and omit DUT1. For Four
+Pillars, a lunar label alone cannot identify a birth instant. The library
+provides calculations without interpretation or predictive claims.
 
 ## Contributing
 

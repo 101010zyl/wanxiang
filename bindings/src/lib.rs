@@ -2,17 +2,20 @@
 use serde::Deserialize;
 use serde_json::{Value, json};
 use wanxiang::{
-    Clock, DateTime, DayBoundary, Error, FixedOffset, Longitude, NaiveDate, NaiveDateTime,
-    clock_time, four_pillars_with_clock,
+    Branch, Clock, DateTime, DayBoundary, Element, Error, FixedOffset, Longitude, NaiveDate,
+    NaiveDateTime, clock_time, four_pillars_with_clock,
     luck::{Cycle, Direction, Sex},
     lunisolar::{CalendarError, LunarDate, MonthKind},
     resolve_local,
+    ziwei::{self, LeapMonth, Palace, Star},
 };
 
 #[derive(Deserialize)]
 #[serde(rename_all = "snake_case")]
 enum Request {
     Chart(#[serde(deserialize_with = "object")] Chart),
+    #[serde(rename = "ziwei")]
+    ZiWei(#[serde(deserialize_with = "object")] ZiWei),
     ToLunar(String),
     ToGregorian(#[serde(deserialize_with = "object")] Lunar),
     Terms(i32),
@@ -43,6 +46,26 @@ struct Lunar {
     month: u8,
     leap: bool,
     day: u8,
+}
+
+impl Lunar {
+    fn into_date(self) -> Result<LunarDate, Code> {
+        let kind = if self.leap {
+            MonthKind::Leap
+        } else {
+            MonthKind::Regular
+        };
+        LunarDate::new(self.year, self.month, kind, self.day).map_err(calendar_error)
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ZiWei {
+    #[serde(deserialize_with = "object")]
+    date: Lunar,
+    hour: i32,
+    leap_month: String,
 }
 
 #[derive(Deserialize)]
@@ -197,9 +220,73 @@ fn chart(input: Chart) -> Result<Value, Code> {
     Ok(result)
 }
 
+fn natal(input: ZiWei) -> Result<Value, Code> {
+    let rule = match input.leap_month.as_str() {
+        "following" => LeapMonth::Following,
+        "repeat" => LeapMonth::Repeat,
+        _ => return Err("invalid_request"),
+    };
+    let hour = Branch::from_index(input.hour).ok_or("invalid_hour")?;
+    let c = ziwei::Chart::new(input.date.into_date()?, hour, rule);
+    let mut palaces = json!({});
+    for palace in Palace::ALL {
+        let key = match palace {
+            Palace::Life => "life",
+            Palace::Siblings => "siblings",
+            Palace::Spouse => "spouse",
+            Palace::Children => "children",
+            Palace::Wealth => "wealth",
+            Palace::Health => "health",
+            Palace::Travel => "travel",
+            Palace::Friends => "friends",
+            Palace::Career => "career",
+            Palace::Property => "property",
+            Palace::Fortune => "fortune",
+            Palace::Parents => "parents",
+        };
+        palaces[key] = json!(c.palace(palace).to_string());
+    }
+    let mut stars = json!({});
+    for star in Star::ALL {
+        let key = match star {
+            Star::ZiWei => "zi_wei",
+            Star::TianJi => "tian_ji",
+            Star::TaiYang => "tai_yang",
+            Star::WuQu => "wu_qu",
+            Star::TianTong => "tian_tong",
+            Star::LianZhen => "lian_zhen",
+            Star::TianFu => "tian_fu",
+            Star::TaiYin => "tai_yin",
+            Star::TanLang => "tan_lang",
+            Star::JuMen => "ju_men",
+            Star::TianXiang => "tian_xiang",
+            Star::TianLiang => "tian_liang",
+            Star::QiSha => "qi_sha",
+            Star::PoJun => "po_jun",
+            Star::WenChang => "wen_chang",
+            Star::WenQu => "wen_qu",
+            Star::ZuoFu => "zuo_fu",
+            Star::YouBi => "you_bi",
+            _ => return Err("unsupported_star"),
+        };
+        stars[key] = json!(c.position(star).index());
+    }
+    let bureau = c.bureau();
+    let element = match bureau.element() {
+        Element::Wood => "wood",
+        Element::Fire => "fire",
+        Element::Earth => "earth",
+        Element::Metal => "metal",
+        Element::Water => "water",
+    };
+    Ok(json!({"palaces":palaces, "body":c.body().to_string(),
+              "bureau":{"element":element, "number":bureau.number()}, "stars":stars}))
+}
+
 fn run(request: Request) -> Result<Value, Code> {
     match request {
         Request::Chart(input) => chart(input),
+        Request::ZiWei(input) => natal(input),
         Request::ToLunar(s) => {
             let date: NaiveDate = s.parse().map_err(|_| "invalid_date")?;
             if date.to_string() != s {
@@ -209,15 +296,7 @@ fn run(request: Request) -> Result<Value, Code> {
             Ok(json!({"year":lunar.year(), "month":lunar.month(),
                       "leap":lunar.is_leap(), "day":lunar.day()}))
         }
-        Request::ToGregorian(d) => {
-            let kind = if d.leap {
-                MonthKind::Leap
-            } else {
-                MonthKind::Regular
-            };
-            let date = LunarDate::new(d.year, d.month, kind, d.day).map_err(calendar_error)?;
-            Ok(json!(date.to_gregorian().to_string()))
-        }
+        Request::ToGregorian(d) => Ok(json!(d.into_date()?.to_gregorian().to_string())),
         Request::Terms(year) => Ok(Value::Array(
             wanxiang::solar_terms(year)
                 .map_err(error)?

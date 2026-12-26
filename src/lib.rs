@@ -1,4 +1,4 @@
-//! Four Pillars on civil, mean or apparent solar clocks and [lunisolar] date conversion.
+//! Four Pillars on civil, mean or apparent clocks, [lunisolar] dates and [ziwei] charts.
 //!
 //! ```
 //! use wanxiang::{DateTime, DayBoundary, four_pillars};
@@ -22,6 +22,7 @@ mod nayin;
 mod relations;
 mod solar;
 mod terms;
+pub mod ziwei;
 
 pub use chrono::{DateTime, FixedOffset, NaiveDate, NaiveDateTime, TimeDelta};
 use chrono::{Datelike, Timelike};
