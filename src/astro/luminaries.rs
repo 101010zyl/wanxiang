@@ -153,7 +153,7 @@ impl Epoch {
         }))
     }
 
-    fn directions<const N: usize>(
+    pub(super) fn directions<const N: usize>(
         self,
         kernel: Option<&De440s<'_>>,
         bodies: [Body; N],

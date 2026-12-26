@@ -536,3 +536,27 @@ fn aspects_are_typed_opt_ins() {
         }
     }
 }
+
+#[test]
+fn timeline_options_are_explicit() {
+    let birth = json!({"local":"2024-04-01T12:00:00","zone":{"offset_seconds":0}});
+    let missing = json!({"error":"ephemeris_required"});
+    let invalid = json!({"error":"invalid_request"});
+    for year in ["gregorian", "days_360"] {
+        assert_eq!(
+            get(json!({"vimshottari":{"birth":birth,"year":year}})),
+            missing
+        );
+    }
+    for year in [Value::Null, json!(360), json!("auto")] {
+        assert_eq!(
+            get(json!({"vimshottari":{"birth":birth,"year":year}})),
+            invalid
+        );
+    }
+    assert_eq!(get(json!({"vimshottari":{"birth":birth}})), invalid);
+    let mut events = json!({"naif":199,"start_tt_seconds":0,"end_tt_seconds":30,"targets_deg":[]});
+    assert_eq!(get(json!({"tropical_events":events})), missing);
+    events["targets_deg"] = json!([null]);
+    assert_eq!(get(json!({"tropical_events":events})), invalid);
+}

@@ -114,3 +114,12 @@ if "DE440S" in os.environ:
     rays = natal(indian_natal=dict(site, node_model="mean", graha_drishti=True))["ok"]
     assert [d["count"] for d in rays["bodies"][6]["graha_drishti"]] == [3, 7, 10]
     assert "graha_drishti" not in rays["ketu"]
+    dasha = natal(vimshottari=dict(birth=epoch, year="gregorian"))["ok"]
+    assert dasha["year_seconds"] == 31556952
+    cycle = dasha["mahadashas"]
+    assert len(cycle) == 9 and cycle[0]["start_us"] <= 0 < cycle[0]["end_us"]
+    assert cycle[-1]["end_us"] - cycle[0]["start_us"] == 120 * 31556952 * 10**6
+    query = dict(naif=199, start_tt_seconds=765281139, end_tt_seconds=765282339, targets_deg=[27.2186187])
+    hits = natal(tropical_events=query)["ok"]["events"]
+    assert [e["kind"] for e in hits] == ["direct", "station_retrograde", "retrograde"]
+    assert natal(tropical_events=dict(query, targets_deg=[360])) == {"error": "invalid_event_search"}

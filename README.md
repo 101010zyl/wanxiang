@@ -274,6 +274,13 @@ Lahiri Ascendant and each sidereal position with `Nakshatra`. Use
 The [natal requests](bindings/README.md#natal-placements) combine
 these calculations with the local kernel in Python and WebAssembly.
 
+For [tropical turns and crossings](docs/events.md) pass the body's
+`Body` value, a TT interval and fixed longitude targets to
+`kernel.tropical_events`. For [Vimshottari](docs/vimshottari.md)
+pass the Moon's sidereal longitude and the chosen year length to
+`astro::vimshottari`. The [timeline requests](bindings/README.md#timelines)
+use the same original DE440s file as the natal requests.
+
 Wanxiang uses routines derived from licensed IAU SOFA software via
 sofars. SOFA does not provide or endorse Wanxiang. See the
 [astronomy notices](bindings/NOTICE-SOFARS.txt).

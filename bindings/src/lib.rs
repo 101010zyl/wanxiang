@@ -1,6 +1,7 @@
 //! Optional, offline adapter shared by Python and JavaScript.
 mod details;
 mod placements;
+mod timeline;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use wanxiang::{
@@ -29,6 +30,8 @@ enum Request {
     TrueNodes(#[serde(deserialize_with = "object")] SkyInput),
     WesternNatal(#[serde(deserialize_with = "object")] placements::Western),
     IndianNatal(#[serde(deserialize_with = "object")] placements::Indian),
+    Vimshottari(#[serde(deserialize_with = "object")] timeline::Vimshottari),
+    TropicalEvents(#[serde(deserialize_with = "object")] timeline::Events),
     #[serde(rename = "ziwei")]
     ZiWei(#[serde(deserialize_with = "object")] ZiWei),
     ToLunar(String),
@@ -192,6 +195,7 @@ fn error(e: Error) -> Code {
         Error::UndefinedAxes => "undefined_axes",
         Error::UndefinedHouses => "undefined_houses",
         Error::InvalidAspect => "invalid_aspect",
+        Error::InvalidEventSearch => "invalid_event_search",
         Error::InvalidEphemeris => "invalid_ephemeris",
         Error::OutsideEphemeris => "outside_ephemeris",
         Error::LeapSecond => "leap_second",
@@ -597,6 +601,8 @@ fn run(request: Request) -> Result<Value, Code> {
         Request::Planets(_)
         | Request::TrueNodes(_)
         | Request::WesternNatal(_)
+        | Request::Vimshottari(_)
+        | Request::TropicalEvents(_)
         | Request::IndianNatal(_) => Err("ephemeris_required"),
         Request::ZiWei(input) => natal(input),
         Request::ToLunar(s) => {
@@ -644,13 +650,15 @@ pub fn load_de440s(bytes: &[u8]) -> Option<Ephemeris> {
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
 #[cfg_attr(not(target_arch = "wasm32"), pyo3::pymethods)]
 impl Ephemeris {
-    /// Compute positions, nodes or natal placements. Reject unrelated requests.
+    /// Compute positions, nodes, natal placements or timelines. Reject unrelated requests.
     pub fn calculate(&self, input: &str) -> String {
         reply(match serde_json::from_str(input) {
             Ok(Request::Luminaries(input)) => luminaries(input, Some(&self.0)),
             Ok(Request::Planets(input)) => planets(input, &self.0),
             Ok(Request::WesternNatal(input)) => input.calculate(&self.0),
             Ok(Request::IndianNatal(input)) => input.calculate(&self.0),
+            Ok(Request::Vimshottari(input)) => input.calculate(&self.0),
+            Ok(Request::TropicalEvents(input)) => input.calculate(&self.0),
             Ok(Request::MeanNodes(input)) => nodes(input, None),
             Ok(Request::TrueNodes(input)) => nodes(input, Some(&self.0)),
             _ => Err("invalid_request"),

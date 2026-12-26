@@ -33,6 +33,8 @@ supplies Gregorian dates, times and offsets with its system clock disabled.
 | Where are the lunar nodes? | [nodes.rs](../src/astro/nodes.rs) | Choose the [mean argument or the osculating lunar plane](nodes.md). Only the latter needs DE440s. |
 | Where are the house boundaries? | [houses.rs](../src/astro/houses.rs) | Use the rising sign, rising degree or [Placidus semi-arcs](houses.md). |
 | What does a body aspect? | [aspects.rs](../src/astro/aspects.rs) | [Major longitude aspects and graha drishti](aspects.md) use separate geometric and counting rules. |
+| When does a planet turn or cross a fixed longitude? | [events.rs](../src/astro/events.rs) | Search [continuous TT](events.md), bracketing turns before crossings. |
+| Which Vimshottari periods contain birth? | [vimshottari.rs](../src/astro/vimshottari.rs) | [Major and minor periods](vimshottari.md) use lunar longitude, a fixed year length and offsets from birth. |
 | Which lunar mansion, quarter and D1/D9 placements? | [nakshatra.rs](../src/astro/nakshatra.rs) | Classify the unrounded [sidereal longitude](nakshatra.md). |
 | Which solar year and month have started? | [lib.rs](../src/lib.rs) | Compare the original timestamp with the stored [solar terms](ephemeris.md). |
 | Which day and double hour apply? | [solar.rs](../src/solar.rs) and [lib.rs](../src/lib.rs) | Read the [selected clock](solar-time.md), then apply [DayBoundary](calculation.md). Only apparent time needs the equation of time. |

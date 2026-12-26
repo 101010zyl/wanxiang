@@ -89,6 +89,8 @@ Do not send positional arrays, duplicate keys or host date objects.
 | `planets` | Same input as `luminaries`, verified handle required | Ten directions, rates and motions, lunar mansion and quarter |
 | `western_natal` | Birth, site, house system and verified handle | Tropical angles, cusps, ten signs and houses |
 | `indian_natal` | Birth, site, node model and verified handle | Lahiri angles, D1 and D9 for seven bodies, Rahu, Ketu and Ascendant |
+| `tropical_events` | Body ID, TT interval, target degrees and verified handle | Stations, crossings and possible tangencies |
+| `vimshottari` | Birth, year convention and verified handle | Lahiri Moon and a 120-year cycle of major and minor periods |
 | `to_lunar` | Gregorian `YYYY-MM-DD` | Integer `year`, `month`, `day` and boolean `leap` |
 | `to_gregorian` | The four fields returned by `to_lunar` | Gregorian `YYYY-MM-DD` |
 | `terms` | Gregorian year as an integer | 24 entries ordered from Xiaohan, each with integer `longitude` in degrees and `unix_seconds` |
@@ -202,7 +204,8 @@ The module's `calculate` always uses `builtin` for this request. For
 `de440s`, load the [original kernel](../docs/luminaries.md) once and
 reuse the handle. It owns a verified copy. Invalid bytes return
 `None` or `undefined`. A handle accepts `luminaries`, `planets`, both
-lunar node requests and both natal placement requests. No automatic model substitution occurs. An unavailable time returns `outside_ephemeris`.
+lunar node requests, both natal placement requests and the two timeline
+requests. No automatic model substitution occurs. An unavailable time returns `outside_ephemeris`.
 
 ```python
 from pathlib import Path
@@ -314,6 +317,40 @@ of the seven bodies. The `graha_drishti` array in each body contains
 `count`, `sign` and `house` for each target. Match occupants by `d1_sign`.
 Omission or `false` skips the arrays. These options belong to their
 respective requests and reject explicit nulls.
+
+### Timelines
+
+Use `kernel.calculate` with the verified DE440s handle for both
+operations. A parsed request to the plain module gives `ephemeris_required`.
+
+```json
+{"tropical_events":{"naif":199,"start_tt_seconds":765281139,"end_tt_seconds":765282339,"targets_deg":[27.2186187]}}
+```
+
+Use one of the ten `planets` IDs and **TT seconds from J2000 TT**.
+See [interval limits, search method and grazing cases](../docs/events.md).
+Both bounds and the array are required. An empty array requests only
+stations. Unknown integer IDs and invalid search ranges or targets
+give `invalid_event_search`. The result has `ephemeris`, `naif` and
+time-ordered `events` with `tt_seconds`, `longitude_deg` and `kind`.
+This example gives `direct`, `station_retrograde` and `retrograde`.
+The other kinds are `station_direct` and `grazing`.
+
+```json
+{"vimshottari":{"birth":{"local":"2000-01-01T20:00:00","zone":{"iana":"Asia/Shanghai"}},"year":"gregorian"}}
+```
+
+Use the `luminaries` input as `birth`, including optional corrections.
+Choose `gregorian` (365.2425 days) or `days_360` (360 days). The result
+includes the same time metadata, `ephemeris`, `moon` and `nakshatra`
+as `luminaries`, plus `year_seconds` and nine `mahadashas`. Each major
+period has nine `antardashas`. At both levels `lord` is a lowercase
+[period name](../docs/vimshottari.md), and `start_us` and `end_us` are
+signed integer microseconds **from birth**. Both fit exactly in a
+JavaScript safe integer. Keep the original birth instant separate.
+Zero selects the birth periods under `start_us <= 0 < end_us`.
+The first major starts at or before birth. The cycle ends 120 chosen
+years after that start.
 
 ### Zi Wei Dou Shu
 

@@ -119,5 +119,17 @@ if (process.env.DE440S) {
   const rays = run({indian_natal:{...site, node_model:"true", graha_drishti:true}});
   assert.deepEqual(rays.bodies[4].graha_drishti.map(r => r.count), [4,7,8]);
   assert.equal(rays.rahu.graha_drishti, undefined);
+  const dasha = run({vimshottari:{birth:epoch,year:"days_360"}});
+  assert.equal(dasha.year_seconds, 31104000);
+  assert.equal(dasha.mahadashas.length, 9);
+  for (const m of dasha.mahadashas) {
+    assert.equal(m.antardashas.length, 9);
+    assert.equal(m.antardashas[0].lord, m.lord);
+    assert.equal(m.antardashas[8].end_us, m.end_us);
+    assert.ok(Number.isSafeInteger(m.end_us));
+  }
+  const q = {naif:199,start_tt_seconds:765281139,end_tt_seconds:765282339,targets_deg:[27.2186187]};
+  const contacts = run({tropical_events:q}).events;
+  assert.deepEqual(contacts.map(e => e.kind), ["direct","station_retrograde","retrograde"]);
   kernel.free();
 }

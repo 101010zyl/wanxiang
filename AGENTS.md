@@ -15,6 +15,8 @@ of date conversion from birth times.
 | Geocentric positions, motion and lunar mansions | [Positions](docs/luminaries.md), [nakshatra](docs/nakshatra.md) | `cargo test --locked --features astro --test luminaries --test nakshatra` |
 | Houses and divisional placements | [Houses](docs/houses.md), [D1 and D9](docs/nakshatra.md) | `cargo test --locked --features astro --test houses --test nakshatra` |
 | Western major aspects and D1 graha drishti | [Aspects](docs/aspects.md) | `cargo test --locked --features astro --test aspects` |
+| Tropical turns and fixed targets | [Events](docs/events.md) | `cargo test --locked --features astro --test events` |
+| Vimshottari periods | [Vimshottari](docs/vimshottari.md) | `cargo test --locked --features astro --test vimshottari` |
 | Mean and true lunar nodes | [Lunar nodes](docs/nodes.md) | `cargo test --locked --features astro --test nodes` |
 | Mean and apparent clocks | [Solar time](docs/solar-time.md) | `cargo test --locked --all-features --test solar` |
 | Calendar dates | [Lunisolar rules](docs/lunisolar.md) | `cargo test --locked --test lunisolar` |
@@ -53,7 +55,8 @@ libraries available, then `python tests/python_smoke.py` and
 the root lockfile independent. Do not commit wheels or WASM binaries.
 
 With an original DE440s file, set `DE440S` to its absolute path for
-the two smoke tests, viewer tests and the [Rust kernel cases](docs/luminaries.md#reproduce-the-example).
+the two smoke tests, viewer tests, [Rust kernel cases](docs/luminaries.md#reproduce-the-example)
+and [event regressions](docs/events.md#reproduction).
 
 For the [local viewer](app/README.md), rebuild the web module, run
 `python app/build.py` at the root and exercise `python app/test_viewer.py`

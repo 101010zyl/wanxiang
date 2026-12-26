@@ -88,6 +88,8 @@ pub enum Error {
     UndefinedHouses,
     /// A longitude, relative speed or aspect tolerance is outside its domain.
     InvalidAspect,
+    /// A TT search interval or list of longitude targets is invalid.
+    InvalidEventSearch,
     /// Supplied bytes are not the supported JPL DE440s kernel.
     InvalidEphemeris,
     /// A position at reception or emission is unavailable for this model.
@@ -112,6 +114,7 @@ impl std::fmt::Display for Error {
             Self::UndefinedAxes => "no unique local axes at this site and time",
             Self::UndefinedHouses => "Placidus houses are undefined at this site and time",
             Self::InvalidAspect => "invalid aspect longitude, speed or orb",
+            Self::InvalidEventSearch => "invalid TT interval or longitude targets",
             Self::InvalidEphemeris => "expected the original JPL DE440s kernel",
             Self::OutsideEphemeris => "time outside the selected ephemeris",
             Self::LeapSecond => "leap-second input is unsupported",
