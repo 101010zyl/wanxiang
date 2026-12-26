@@ -53,3 +53,10 @@ jobs:
           "target/$cli/wasm-bindgen" --target web --out-dir target/web target/wasm32-unknown-unknown/release/wanxiang_bindings.wasm
           printf '{"type":"module"}\n' > target/web/package.json
           node tests/node.mjs
+      - name: Exercise the single-file viewer offline
+        run: |
+          python ../app/build.py
+          python -m pip install playwright==1.62.0
+          export CHROMIUM="$(command -v google-chrome)"
+          test -x "$CHROMIUM"
+          python ../app/test_viewer.py

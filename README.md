@@ -11,6 +11,11 @@ optional adapter from source. It exposes four pillars and ten-year
 periods, annotated charts, solar terms, calendar conversion and Zi Wei
 positions with optional birth-year transformations through JSON.
 
+For an offline Chinese interface, [build the chart viewer](app/README.md).
+Open the generated HTML file directly in a browser. The viewer accepts
+civil birth details for Four Pillars and a separate +08 calendar date
+and hour branch for Zi Wei Dou Shu.
+
 ## Quick start
 
 From a checkout with stable Rust, give the example a Gregorian birth

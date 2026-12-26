@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' data:; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+  <title>万象 · 本地排盘</title>
+  <style>/* styles */</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1><svg aria-hidden="true" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="1.8">
+    <circle cx="18" cy="18" r="14"/><path d="M1 18h34M18 1v34M6 6l24 24M30 6 6 30"/>
+    <circle cx="18" cy="18" r="7" fill="#fbfaf6"/><circle cx="18" cy="18" r="3" fill="currentColor"/>
+  </svg>万象</h1>
+  <nav aria-label="排盘类型">
+    <button type="button" value="chart" aria-pressed="true">四柱八字</button>
+    <button type="button" value="ziwei" aria-pressed="false">紫微斗数</button>
+  </nav>
+  <span class="local">本地计算</span>
+</div></header>
+<main class="wrap">
+  <aside>
+    <div class="heading"><h2>排盘设置</h2><button id="example" type="button">载入示例</button></div>
+    <form id="chart" autocomplete="off">
+      <label>公历出生日期<input type="date" name="date" required min="1900-01-01" max="2052-12-31" value="2016-12-12"></label>
+      <label>当地时间<input type="time" name="time" required step="1" value="08:00:00"></label>
+      <label>时区或 UTC 偏移<input name="zone" required value="Asia/Shanghai" spellcheck="false" placeholder="Asia/Shanghai 或 +08:00"></label>
+      <label>排盘时钟<select name="clock">
+        <option value="civil">民用时间</option><option value="mean">平太阳时</option><option value="apparent">真太阳时</option>
+      </select></label>
+      <label id="longitude" hidden>经度（东正西负）<input type="number" name="lon" min="-180" max="180" step="any" value="116.4" required disabled></label>
+      <label>起运方向<select name="luck">
+        <option value="forward">顺排</option><option value="reverse">逆排</option>
+        <option value="male">男 · 按年干定顺逆</option><option value="female">女 · 按年干定顺逆</option>
+        <option value="">不排大运</option>
+      </select></label>
+      <details><summary>换日与干支规则</summary>
+        <label>换日<select name="boundary">
+          <option value="midnight">零点换日</option><option value="zi_start">子初换日</option><option value="split">晚子时 · 日不换，时按次日</option>
+        </select></label>
+        <label>土的十二长生<select name="earth_growth"><option value="fire">土随火</option><option value="water">土随水</option></select></label>
+        <label>三刑<select name="punishment"><option value="closed_cycles">闭环</option><option value="open_chains">开链</option></select></label>
+      </details>
+      <button class="submit" type="submit" disabled>排四柱</button>
+    </form>
+    <form id="ziwei" autocomplete="off" hidden>
+      <label>公历日期（东八区历日）<input type="date" name="date" required min="1900-01-01" max="2052-12-31" value="2012-05-21"></label>
+      <label>时辰<select name="hour"></select></label>
+      <label>闰月计法<select name="leap_month"><option value="repeat">按本月</option><option value="following">按下月</option></select></label>
+      <label>生年四化表<select name="transformations">
+        <option value="quan_shu">紫微斗数全书 · 卷二</option><option value="dou_shu_juan">叶汉良 · 斗数卷五</option>
+        <option value="yun_zhong_qing">云中清 · 斗数中的四化</option>
+      </select></label>
+      <p class="hint">按所选日期转农历，用农历年干定四化。请先确定换日后的日期和时辰，此处不做时区换算。</p>
+      <button class="submit" type="submit" disabled>排紫微</button>
+    </form>
+    <p class="hint">支持 1900 – 2052 年。页面在本地计算，不上传或存储输入。</p>
+  </aside>
+  <div id="view">
+    <p role="status" id="status">正在加载本地计算模块…</p>
+    <div id="report" hidden>
+      <div class="heading">
+        <div><h2 id="title"></h2><p id="subtitle"></p></div>
+        <button type="button" id="print" aria-label="打印排盘">
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="17" stroke="currentColor" stroke-width="1.6" fill="none"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11h2"/></svg>打印
+        </button>
+      </div>
+      <div id="result"></div>
+      <p id="rules"></p>
+    </div>
+  </div>
+</main>
+<footer class="wrap"><details><summary>万象 · 开源许可</summary><pre><!-- notices --></pre></details></footer>
+<script type="module">/* viewer */</script>
+</body>
+</html>

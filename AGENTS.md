@@ -46,6 +46,11 @@ libraries available, then `python tests/python_smoke.py` and
 `node tests/node.mjs` after building the respective modules. Keep
 the root lockfile independent. Do not commit wheels or WASM binaries.
 
+For the [local viewer](app/README.md), rebuild the web module, run
+`python app/build.py` at the root and exercise `python app/test_viewer.py`
+with Playwright and Chromium. Keep the generated HTML under the ignored
+bindings target directory.
+
 ## Regenerate the tables
 
 Never hand-edit the three generated Rust files. To check reproducibility,
