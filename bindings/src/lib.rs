@@ -71,6 +71,8 @@ struct ZiWei {
     transformations: Option<String>,
     #[serde(default, deserialize_with = "some_object")]
     auxiliary: Option<AuxiliaryOptions>,
+    #[serde(default, deserialize_with = "some_string")]
+    limits: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -186,6 +188,13 @@ fn resolve(local: NaiveDateTime, zone: Zone) -> Result<Birth, Code> {
     }
 }
 
+fn direction_key(direction: Direction) -> &'static str {
+    match direction {
+        Direction::Forward => "forward",
+        Direction::Reverse => "reverse",
+    }
+}
+
 fn periods(birth: Birth, direction: Direction) -> Result<Value, Code> {
     let cycle = Cycle::new(birth, direction).map_err(error)?;
     let age = cycle.start_age();
@@ -197,7 +206,7 @@ fn periods(birth: Birth, direction: Direction) -> Result<Value, Code> {
         })
         .collect();
     Ok(json!({
-        "direction":match direction {Direction::Forward=>"forward", Direction::Reverse=>"reverse"},
+        "direction":direction_key(direction),
         "jie":{"longitude":jie.longitude, "unix_seconds":jie.unix_seconds},
         "age":{"years":age.years, "months":age.months, "days":age.days,
                "subday_ns":age.subday.num_nanoseconds()},
@@ -296,6 +305,13 @@ fn natal(input: ZiWei) -> Result<Value, Code> {
     };
     let hour = Branch::from_index(input.hour).ok_or("invalid_hour")?;
     let c = ziwei::Chart::new(input.date.into_date()?, hour, rule);
+    let limits = match input.limits.as_deref() {
+        Some("male") => Some(c.limits(Sex::Male)),
+        Some("female") => Some(c.limits(Sex::Female)),
+        None => None,
+        _ => return Err("invalid_request"),
+    };
+    let mut ages = json!({});
     let mut palaces = json!({});
     for palace in Palace::ALL {
         let key = match palace {
@@ -313,6 +329,11 @@ fn natal(input: ZiWei) -> Result<Value, Code> {
             Palace::Parents => "parents",
         };
         palaces[key] = json!(c.palace(palace).to_string());
+        if let Some(schedule) = limits {
+            let a = schedule.ages(palace);
+            ages[key] = json!({"decade_start":a.decade_start, "decade_end":a.decade_end,
+                               "minor_start":a.minor_start});
+        }
     }
     let mut stars = json!({});
     for star in Star::ALL {
@@ -322,6 +343,13 @@ fn natal(input: ZiWei) -> Result<Value, Code> {
     let bureau = c.bureau();
     let mut result = json!({"palaces":palaces, "body":c.body().to_string(),
               "bureau":{"element":element(bureau.element()), "number":bureau.number()}, "stars":stars});
+    if let Some(schedule) = limits {
+        result["limits"] = json!({
+            "sex": input.limits, "ages": ages,
+            "decade_direction":direction_key(schedule.decade_direction()),
+            "minor_direction":direction_key(schedule.minor_direction())
+        });
+    }
     if let Some(table) = source {
         let roles = c.transformations(table);
         result["transformations"] = json!({

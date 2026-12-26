@@ -45,3 +45,8 @@ assert annual["auxiliary"]["stars"] == dict(
     lu_cun=0, qing_yang=1, tuo_luo=11, tian_kui=3, tian_yue=5, di_kong=10,
     di_jie=0, huo_xing=4, ling_xing=11, tian_ma=11,
 )
+
+for sex, minor in (("male", 5), ("female", 9)):
+    result = ask(ziwei=dict(date=dict(year=1984, month=1, leap=False, day=1),
+                            hour=0, leap_month="repeat", limits=sex))["ok"]
+    assert result["limits"]["ages"]["life"] == dict(decade_start=6, decade_end=15, minor_start=minor)

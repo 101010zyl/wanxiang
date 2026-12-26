@@ -9,7 +9,7 @@ no system clock, local time zone, files or network.
 For [Python, browser and Node callers](bindings/README.md), build the
 optional adapter from source. It exposes four pillars and ten-year
 periods, annotated charts, solar terms, calendar conversion and Zi Wei
-positions with optional birth-year transformations through JSON.
+positions with optional birth-year transformations and age labels through JSON.
 
 For an offline Chinese interface, [build the chart viewer](app/README.md).
 Open the generated HTML file directly in a browser. The viewer accepts
@@ -210,6 +210,9 @@ palaces, Body, the bureau and eighteen base stars. For
 `chart.auxiliary(ziwei::HorseRule::BirthYear)` or choose `CountedMonth`
 for a monthly Tian Ma.
 Choose a `ziwei::TransformationTable` explicitly for the birth-year 四化.
+Use `chart.limits(luck::Sex::Female).ages(ziwei::Palace::Life)` for
+the [decade interval and first minor age](docs/ziwei.md#palace-age-labels)
+in Life. Changing the direction rule leaves the natal placements fixed.
 Use `chart.position(chart.transformations(table).ke)` for the branch of
 the star assigned to 化科.
 

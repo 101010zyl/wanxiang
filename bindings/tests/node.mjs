@@ -53,3 +53,10 @@ for (const [leap_month, expected] of [["repeat",11], ["following",8]]) {
   assert.equal(birth.auxiliary.stars.tian_ma, expected);
   assert.equal(birth.transformations.ke, "tian_fu");
 }
+
+for (const [limits, second] of [["male", "parents"], ["female", "siblings"]]) {
+  const result = ask({ziwei:{
+    date:{year:1984, month:1, day:1, leap:false}, hour:0, leap_month:"repeat", limits,
+  }}).ok;
+  assert.equal(result.limits.ages[second].decade_start, 16);
+}

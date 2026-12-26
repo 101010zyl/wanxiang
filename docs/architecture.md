@@ -35,6 +35,7 @@ supplies Gregorian dates, times and offsets with its system clock disabled.
 | Which patterns occur across pillars? | [interactions.rs](../src/interactions.rs) | [Pairs and triples](interactions.md) test structural membership, with explicit direction and choice of 刑 convention. |
 | Which lunar date corresponds to a Gregorian date? | [lunisolar/mod.rs](../src/lunisolar/mod.rs) | Search the month starts or use the year index for reverse conversion. Both directions share [one calendar table](lunisolar.md). |
 | Where do Zi Wei palaces and stars fall? | [ziwei.rs](../src/ziwei.rs) | A [lunar date, hour branch and explicit leap policy](ziwei.md) determine the chart. It shares Na Yin and the branch cycle, using the lunar year independently of Four Pillars. One caller-selected source assigns the four transformations by lunar year stem. The ten additional placements keep an explicit annual or monthly horse rule. |
+| What ages fall in each palace? | [limits.rs](../src/ziwei/limits.rs) | [Nominal age labels](ziwei.md#palace-age-labels) use the natal chart and explicit sex. Only the direction helper is shared with the solar-year period calculation. |
 
 ## Keep three time decisions separate
 

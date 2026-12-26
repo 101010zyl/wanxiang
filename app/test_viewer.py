@@ -39,6 +39,9 @@ class Viewer(unittest.TestCase):
     def test_chart(self):
         self.assertEqual(self.page.locator(".large strong").all_text_contents(), list("丙庚戊丙申子辰辰"))
         self.assertEqual(self.page.locator(".hits li").count(), 3)
+        self.assertEqual(self.page.locator(".luck").count(), 0)
+        self.page.click("[name=luck][value=manual]")
+        self.submit()
         self.assertEqual(self.text(".luck b >> nth=0"), "辛丑")
         self.assertIn("2024-12-31", self.text(".luck"))
         self.page.locator("#chart summary").click()
@@ -46,11 +49,60 @@ class Viewer(unittest.TestCase):
         self.assertFalse(self.page.is_visible("#report"))
         self.submit()
         self.assertEqual(self.text("tr:has-text('星运') td >> nth=2"), "墓")
-        self.page.select_option("[name=luck]", "")
+        self.page.click('[name=luck][value=""]')
         self.submit()
         self.assertEqual(self.page.locator(".luck").count(), 0)
         self.page.click("#example")
-        self.assertEqual(self.page.locator(".luck li").count(), 8)
+        self.assertFalse(self.page.is_visible("#manual"))
+        self.assertEqual(self.page.locator(".luck").count(), 0)
+
+    def test_direction_controls(self):
+        p = self.page
+        for year, expected in [(2016, ("顺排", "逆排")), (2017, ("逆排", "顺排"))]:
+            p.fill("#chart [name=date]", f"{year}-12-12")
+            grids = []
+            for sex, direction in zip(("male", "female"), expected):
+                p.click(f"[name=luck][value={sex}]")
+                self.assertFalse(p.is_visible("#manual"))
+                self.submit()
+                grids.append(self.text("table"))
+                self.assertIn(direction, self.text(".luck h3"))
+                if year == 2016:
+                    first = self.text(".luck li >> nth=0")
+                    self.assertIn("2024-12-31" if sex == "male" else "2018-09-18", first)
+            self.assertEqual(*grids)
+        p.click("[name=luck][value=manual]")
+        self.assertTrue(p.is_visible("#manual"))
+        p.select_option("[name=direction]", "reverse")
+        self.submit()
+        self.assertIn("逆排", self.text(".luck h3"))
+        self.assertEqual(p.locator(".luck li").count(), 8)
+        self.assertIn("手动", self.text(".luck h3"))
+
+    def star_positions(self):
+        return self.page.evaluate("""() => Object.fromEntries(Array.from(
+          document.querySelectorAll('[data-star]'),
+          s => [s.dataset.star, s.closest('.palace').dataset.branch]))""")
+
+    def test_limits_leave_natal_stars_fixed(self):
+        p = self.page
+        p.click("nav [value=ziwei]")
+        p.fill("#ziwei [name=date]", "1984-02-02")
+        self.submit()
+        natal = self.text(".board")
+        placements = self.star_positions()
+        self.assertEqual(p.locator(".ages").count(), 0)
+        for sex, second, minor in (("male", ".parents", 5), ("female", ".siblings", 9)):
+            p.click(f"[name=limits][value={sex}]")
+            self.submit()
+            self.assertEqual(p.locator(".ages").count(), 12)
+            self.assertIn("大限 6–15", self.text(".life .ages"))
+            self.assertIn(f"小限 {minor} 起", self.text(".life .ages"))
+            self.assertIn("大限 16–25", self.text(second + " .ages"))
+            self.assertEqual(self.star_positions(), placements)
+        p.click('[name=limits][value=""]')
+        self.submit()
+        self.assertEqual(self.text(".board"), natal)
 
     def test_clock_and_recovery(self):
         p = self.page
@@ -124,13 +176,12 @@ class Viewer(unittest.TestCase):
             p.select_option("[name=horse]", "birth_year")
             self.submit()
             self.assertEqual(self.text('[data-branch="2"] [data-star=tian_ma]'), "天马")
-            positions = """() => Object.fromEntries(Array.from(
-              document.querySelectorAll('[data-star]:not([data-star=tian_ma])'),
-              s => [s.dataset.star, s.closest('.palace').dataset.branch]))"""
-            old = p.evaluate(positions)
+            old = self.star_positions()
             p.select_option("[name=horse]", "counted_month")
             self.submit()
-            self.assertEqual(p.evaluate(positions), old)
+            new = self.star_positions()
+            self.assertNotEqual(old.pop("tian_ma"), new.pop("tian_ma"))
+            self.assertEqual(new, old)
             self.assertEqual(self.text(f'[data-branch="{expected}"] [data-star=tian_ma]'), "天马")
             self.assertIn("月马", self.text("#rules"))
         p.select_option("[name=horse]", "")
@@ -144,6 +195,8 @@ class Viewer(unittest.TestCase):
     def test_widths_and_print(self):
         for mode in ("chart", "ziwei"):
             self.page.click(f"nav [value={mode}]")
+            self.page.click("form:visible [value=female]")
+            self.submit()
             for width in (320, 390, 768, 1280):
                 self.page.set_viewport_size({"width": width, "height": 820})
                 self.assertLessEqual(self.page.evaluate("document.body.scrollWidth"), width)

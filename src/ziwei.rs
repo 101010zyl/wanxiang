@@ -18,15 +18,10 @@
 
 use crate::{Branch, Element, GanZhi, Stem, lunisolar::LunarDate};
 
-/// Which month to count from Yin for a leap date. Keep the birth day
-/// and lunar year for both rules.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum LeapMonth {
-    /// Count the repeated month by its own number.
-    Repeat,
-    /// Count the repeated month as the following month.
-    Following,
-}
+mod limits;
+
+pub use crate::lunisolar::LeapMonth;
+pub use limits::{Ages, Limits};
 
 /// The twelve natal palaces in order backward from the life palace.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
@@ -164,10 +159,9 @@ pub struct Chart {
 impl Chart {
     /// Build the chart without applying any further clock correction.
     pub fn new(date: LunarDate, hour: Branch, leap: LeapMonth) -> Self {
-        let advance = date.is_leap() && leap == LeapMonth::Following;
         Self {
             year: GanZhi::cyclic(date.year() - 1984),
-            month_steps: date.month() - 1 + u8::from(advance),
+            month_steps: date.counted_month(leap) - 1,
             hour_steps: hour.index(),
             day: date.day(),
         }

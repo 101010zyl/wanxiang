@@ -15,7 +15,7 @@ use crate::{
 };
 use chrono::{Datelike, Months};
 
-/// Traditional category used only by the year-stem direction rule.
+/// Traditional category used by the direction rules in BaZi and Zi Wei.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Sex {
     /// 男
@@ -24,17 +24,18 @@ pub enum Sex {
     Female,
 }
 
-/// Step through the sexagenary sequence starting next to the birth month.
+/// Direction around a cycle. BaZi starts next to the birth month.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Direction {
-    /// Count to the next jie and advance one pair per decade.
+    /// Advance in cycle order. In BaZi, count to the next jie.
     Forward,
-    /// Count from the opening jie and retreat one pair per decade.
+    /// Retreat in cycle order. In BaZi, count from the opening jie.
     Reverse,
 }
 
 impl Direction {
-    /// Apply 阳男阴女顺、阴男阳女逆 to the stem of the solar year.
+    /// Apply 阳男阴女顺、阴男阳女逆 to the supplied year stem. Use the solar
+    /// year pillar for BaZi and the lunar year for Zi Wei.
     pub const fn from_year(stem: Stem, sex: Sex) -> Self {
         match (stem.yin_yang(), sex) {
             (YinYang::Yang, Sex::Male) | (YinYang::Yin, Sex::Female) => Self::Forward,

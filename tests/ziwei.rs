@@ -245,3 +245,69 @@ fn monthly_horse_tracks_only_the_counted_month() {
     assert_eq!(same.auxiliary(CountedMonth).tian_ma, Hai);
     assert_eq!(next.auxiliary(CountedMonth).tian_ma, Shen);
 }
+
+#[test]
+fn decades_begin_in_life_and_minor_years_at_the_birth_group_anchor() {
+    use wanxiang::luck::{Direction::*, Sex::*};
+    // 1984-02-02 is lunar Jia-Zi, before the solar year changes.
+    // The Fire bureau starts at age six in Yin. Annual age one is Xu.
+    let c = Chart::new(regular(1984, 1, 1), Zi, LeapMonth::Repeat);
+    for (sex, step, next) in [
+        (Male, Forward, Palace::Parents),
+        (Female, Reverse, Palace::Siblings),
+    ] {
+        let schedule = c.limits(sex);
+        assert_eq!(
+            (schedule.decade_direction(), schedule.minor_direction()),
+            (step, step)
+        );
+        let a = schedule.ages(Palace::Life);
+        assert_eq!((a.decade_start, a.decade_end), (6, 15));
+        assert_eq!(schedule.ages(next).decade_start, 16);
+        assert_eq!(schedule.ages(Palace::Wealth).minor_start, 1);
+        assert_eq!(a.minor_start, if sex == Male { 5 } else { 9 });
+    }
+    // Yi-Chou is Yin. Only the decade direction reverses from Jia-Zi.
+    let yin = Chart::new(regular(1985, 1, 1), Zi, LeapMonth::Repeat);
+    assert_eq!(yin.limits(Male).decade_direction(), Reverse);
+    assert_eq!(yin.limits(Male).minor_direction(), Forward);
+    assert_eq!(yin.limits(Female).decade_direction(), Forward);
+    assert_eq!(yin.limits(Female).minor_direction(), Reverse);
+}
+
+#[test]
+fn all_palaces_receive_each_age_band_once() {
+    use wanxiang::luck::Sex::*;
+    let mut coverage = HashSet::new();
+    let starts = [Xu, Wei, Chen, Chou];
+    for year in 1984..2044 {
+        for hour in Branch::ALL {
+            let c = Chart::new(regular(year, 1, 1), hour, LeapMonth::Repeat);
+            for sex in [Male, Female] {
+                let schedule = c.limits(sex);
+                let first = c.bureau().number();
+                coverage.insert((first, sex == Male, year % 2));
+                let mut decades = vec![];
+                let mut annual = vec![];
+                for p in Palace::ALL {
+                    let a = schedule.ages(p);
+                    assert_eq!(a.decade_end, a.decade_start + 9);
+                    decades.push(a.decade_start);
+                    annual.push(a.minor_start);
+                    let branch = c.palace(p).branch();
+                    let offset = i32::from(a.minor_start) - 1;
+                    let anchor = starts[(year % 4) as usize];
+                    assert_eq!(
+                        branch,
+                        anchor.offset(if sex == Male { offset } else { -offset })
+                    );
+                }
+                decades.sort_unstable();
+                annual.sort_unstable();
+                assert_eq!(decades, (0..12).map(|i| first + i * 10).collect::<Vec<_>>());
+                assert_eq!(annual, (1..=12).collect::<Vec<_>>());
+            }
+        }
+    }
+    assert_eq!(coverage.len(), 20);
+}

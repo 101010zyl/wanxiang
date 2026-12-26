@@ -30,11 +30,18 @@
         <option value="civil">民用时间</option><option value="mean">平太阳时</option><option value="apparent">真太阳时</option>
       </select></label>
       <label id="longitude" hidden>经度（东正西负）<input type="number" name="lon" min="-180" max="180" step="any" value="116.4" required disabled></label>
-      <label>起运方向<select name="luck">
-        <option value="forward">顺排</option><option value="reverse">逆排</option>
-        <option value="male">男 · 按年干定顺逆</option><option value="female">女 · 按年干定顺逆</option>
-        <option value="">不排大运</option>
-      </select></label>
+      <fieldset><legend>大运排法</legend>
+        <div class="choices">
+          <label><input type="radio" name="luck" value="male">男命</label>
+          <label><input type="radio" name="luck" value="female">女命</label>
+          <label><input type="radio" name="luck" value="manual">手动</label>
+          <label><input type="radio" name="luck" value="" checked>仅四柱</label>
+        </div>
+        <label id="manual">手动指定方向<select name="direction">
+          <option value="forward">顺排</option><option value="reverse">逆排</option>
+        </select></label>
+        <p id="luckHint" class="hint"></p>
+      </fieldset>
       <details><summary>换日与干支规则</summary>
         <label>换日<select name="boundary">
           <option value="midnight">零点换日</option><option value="zi_start">子初换日</option><option value="split">晚子时 · 日不换，时按次日</option>
@@ -57,6 +64,13 @@
         <option value="quan_shu">紫微斗数全书 · 卷二</option><option value="dou_shu_juan">叶汉良 · 斗数卷五</option>
         <option value="yun_zhong_qing">云中清 · 斗数中的四化</option>
       </select></label>
+      <fieldset><legend>大限与小限</legend>
+        <div class="choices">
+          <label><input type="radio" name="limits" value="male">男命</label>
+          <label><input type="radio" name="limits" value="female">女命</label>
+          <label><input type="radio" name="limits" value="" checked>仅本命</label>
+        </div>
+      </fieldset>
       <p class="hint">按所选日期转农历，用农历年干定四化。请先确定换日后的日期和时辰，此处不做时区换算。</p>
       <button class="submit" type="submit" disabled>排紫微</button>
     </form>

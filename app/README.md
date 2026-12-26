@@ -26,7 +26,10 @@ Use the green button to calculate again or 载入示例 to restore the example.
   Enter an IANA name or a signed UTC offset such as +08:00 or −04:56:02.
   Use a known offset to disambiguate a repeated time. The default
   uses civil time, midnight rollover, Earth following Fire, closed
-  punishment cycles and forward periods. The decade start labels retain
+  punishment cycles and 仅四柱 (no periods). Select 男命 or 女命 for
+  automatic direction by solar year stem. To choose the direction
+  directly, select 手动 and then 顺排 or 逆排. The chart identifies the
+  choice above the periods. The decade start labels retain
   the birth offset. The age display omits subminute remainders. See
   [the calculation rules](../docs/calculation.md) and [periods](../docs/luck.md).
   A warning appears within one minute of a month boundary including
@@ -43,6 +46,11 @@ Use the green button to calculate again or 载入示例 to restore the example.
   the annual horse. Select 月马 for the counted month, or 十八星 for just
   the base set. At a fixed leap policy, switching horse rules can move
   only Tian Ma and leaves the four transformations intact.
+  The default 仅本命 skips age labels. Choose 男命 or 女命 to add 大限
+  and 小限 to all twelve palaces. The center gives both directions.
+  Each interval uses nominal ages. 小限 shows the first age in each
+  palace and repeats every twelve years. The page assigns no switch
+  dates. The two tabs retain their own choices.
 
 The viewer uses the existing Rust operations through the web adapter.
 It displays structural results without interpretations.

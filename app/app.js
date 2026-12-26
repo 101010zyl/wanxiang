@@ -79,14 +79,17 @@ function pillarGrid({details}) {
     <div class="hits"><h3>干支关系</h3>${hits.length ? `<ul>${hits.join("")}</ul>` : "未见匹配"}</div></section>`;
 }
 
-function periods(luck, utc) {
+const category = { male:"男命", female:"女命", manual:"手动" };
+const order = { forward:"顺排", reverse:"逆排" };
+
+function periods(luck, utc, mode) {
   if (!luck) return "";
   const { years, months, days, subday_ns } = luck.age;
   const hours = Math.floor(subday_ns / 3.6e12);
   const minutes = Math.floor(subday_ns / 6e10)%60;
   const age = `${years}年${months}个月${days}天${hours}小时${minutes}分`;
   const rows = luck.periods.map(p => `<li><b>${p.pillar}</b><time>${p.local.slice(0,10)}</time><small>${p.local.slice(11)}</small></li>`);
-  return `<section class="luck paper"><h3>大运 · ${luck.direction === "forward" ? "顺排" : "逆排"}</h3>
+  return `<section class="luck paper"><h3>大运 · ${category[mode]} · ${order[luck.direction]}</h3>
     <p>起运约 ${age}，各运起点沿用出生偏移 ${utc}</p><ol>${rows.join("")}</ol></section>`;
 }
 
@@ -95,7 +98,7 @@ function four(data) {
   const clock = data.clock === "civil" ? "civil" : { [data.clock]:Number(data.lon) };
   const chart = { local:data.date + "T" + time, zone:zone(data.zone), clock, boundary:data.boundary,
     details:{ earth_growth:data.earth_growth, punishment:data.punishment } };
-  if (data.luck) chart.luck = data.luck;
+  if (data.luck) chart.luck = data.luck === "manual" ? data.direction : data.luck;
   const result = ask({chart});
   const utc = offset(result.offset_seconds);
   el("title").textContent = "四柱命盘";
@@ -107,13 +110,14 @@ function four(data) {
   const close = terms.find((t,i) => i%2 === 0 && Math.abs(result.unix_seconds - t.unix_seconds) <= 60);
   const note = close ? '<p class="notice">出生时刻距交节不超过一分钟。记录误差或节气模型变化可能改变' +
     (close.longitude === 315 ? '年柱和月柱' : '月柱') + '，请核对出生时间。</p>' : "";
-  el("result").innerHTML = note + pillarGrid(result) + periods(result.luck,utc);
+  el("result").innerHTML = note + pillarGrid(result) + periods(result.luck,utc,data.luck);
 }
 
 function natal(data) {
   const date = ask({to_lunar:data.date});
   const n = Number(data.hour);
   const ziwei = {date, hour:n, leap_month:data.leap_month, transformations:data.transformations};
+  if (data.limits) ziwei.limits = data.limits;
   if (data.horse) ziwei.auxiliary = {horse:data.horse};
   const chart = ask({ziwei});
   const {bureau, transformations:t} = chart;
@@ -133,17 +137,24 @@ function natal(data) {
         }
       }
     }
+    const ages = chart.limits?.ages[key];
+    const schedule = ages
+      ? `<p class="ages">大限 ${ages.decade_start}–${ages.decade_end}<br>小限 ${ages.minor_start} 起</p>` : "";
     return `<div class="palace ${key}" data-branch="${i}">
       <h3>${palaces[key]}${gz === chart.body ? "<i>身</i>" : ""} <b>${gz}</b></h3>
-      <div>${occupants.join("")}</div></div>`;
+      <div>${occupants.join("")}</div>${schedule}</div>`;
   });
   const summary = Object.keys(roles).map(k => `<li><em>${roles[k]}</em> ${stars[t[k]]}</li>`).join("");
+  const limits = chart.limits;
+  const direction = limits
+    ? `<p class="directions">${category[limits.sex]} · 大限${order[limits.decade_direction]} · 小限${order[limits.minor_direction]}</p>` : "";
   el("title").textContent = "紫微命盘";
   el("subtitle").textContent = data.date + "  ·  " + lunar;
   el("rules").textContent = "闰月" + option("leap_month") + "  ·  " + option("transformations") + "  ·  " + option("horse");
+  if (limits) el("rules").textContent += "  ·  命宫起大限，按虚岁标注。小限自所列岁数起每十二年一次。";
   el("result").innerHTML = `<section class="paper board" aria-label="紫微十二宫">${board.join("")}
     <div class="center"><p>${t.lunar_year}年 · ${branches[n]}时</p><strong>${elements[bureau.element]}${"〇一二三四五六"[bureau.number]}局</strong>
-    <p>命宫 ${chart.palaces.life}　身宫 ${chart.body}</p><ul>${summary}</ul></div></section>`;
+    <p>命宫 ${chart.palaces.life}　身宫 ${chart.body}</p><ul>${summary}</ul>${direction}</div></section>`;
 }
 
 function message(text) {
@@ -168,7 +179,12 @@ function draw() {
   }
 }
 function adjust() {
-  const civil = el("chart").elements.clock.value === "civil";
+  const fields = el("chart").elements;
+  const manual = fields.luck.value === "manual";
+  el("manual").hidden = fields.direction.disabled = !manual;
+  el("luckHint").textContent = manual ? "手动排运不使用男女规则。"
+    : fields.luck.value ? "按年干定顺逆。阳男阴女顺排，阴男阳女逆排。" : "选男命或女命可按年干排大运。";
+  const civil = fields.clock.value === "civil";
   el("longitude").hidden = civil;
   el("chart").elements.lon.disabled = civil;
 }

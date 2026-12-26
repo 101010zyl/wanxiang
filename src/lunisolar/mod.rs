@@ -31,6 +31,16 @@ pub enum MonthKind {
     Leap,
 }
 
+/// How to count months for a chart based on a leap date. This does
+/// not change the calendar date or convert it to another month.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum LeapMonth {
+    /// Count the repeated month by its own number.
+    Repeat,
+    /// Count the repeated month as the following month.
+    Following,
+}
+
 /// Invalid labels and limits of the Gregorian conversion interval.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
@@ -118,6 +128,17 @@ pub struct LunarDate {
 }
 
 impl LunarDate {
+    /// Return a chart month from 1 through 12. Following counts a leap
+    /// month as the next number, wrapping from 12 to 1 if necessary.
+    /// The year and day remain those of this date.
+    pub fn counted_month(self, rule: LeapMonth) -> u8 {
+        if self.is_leap() && rule == LeapMonth::Following {
+            self.month() % 12 + 1
+        } else {
+            self.month()
+        }
+    }
+
     /// Construct a lunar date. Month and day are one-based. In 1899 only
     /// month 12 is supported. In 2052 the last supported day is 11/11.
     pub fn new(year: i32, month: u8, kind: MonthKind, day: u8) -> Result<Self, CalendarError> {

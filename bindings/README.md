@@ -186,6 +186,22 @@ date, choosing `counted_month` puts `tian_ma` at 11 for `repeat` and
 8 for `following`. To skip these placements omit `auxiliary` entirely.
 An explicit null, missing horse rule or unknown field is invalid.
 
+For [palace age labels](../docs/ziwei.md#palace-age-labels) include
+`"limits":"male"` or `"limits":"female"` in the same request. Omit
+the field to leave out the result. Null and manual directions are
+invalid. The two directions are computed separately.
+
+```json
+{"ziwei":{"date":{"year":1984,"month":1,"leap":false,"day":1},"hour":0,"leap_month":"following","limits":"female"}}
+```
+
+Here `ok.limits.sex` is `female`, and both `decade_direction` and
+`minor_direction` are `reverse`. The `ages` object has the same keys
+as `ok.palaces`. Its `life` entry is
+`{"decade_start":6,"decade_end":15,"minor_start":9}`. Endpoints
+are inclusive. The first minor age repeats every twelve years.
+The response provides no dates for transitions.
+
 ### Errors
 
 Malformed requests return `invalid_request`. Time errors include

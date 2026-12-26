@@ -271,3 +271,60 @@ fn ten_extra_placements_are_independent_of_transformations() {
         assert_eq!(get(q.clone()), json!({"error":"invalid_request"}));
     }
 }
+
+#[test]
+fn ziwei_limits_are_optional_and_preserve_natal_values() {
+    let mut q = json!({"ziwei":{"date":{"year":1984,"month":1,"leap":false,"day":1},
+        "hour":0,"leap_month":"repeat","auxiliary":{"horse":"birth_year"},"transformations":"quan_shu"}});
+    let plain = get(q.clone());
+    assert!(plain["ok"].get("limits").is_none());
+    for (sex, dir, annual, next) in [
+        ("male", "forward", 5, "parents"),
+        ("female", "reverse", 9, "siblings"),
+    ] {
+        q["ziwei"]["limits"] = json!(sex);
+        let mut result = get(q.clone());
+        let schedule = result["ok"]
+            .as_object_mut()
+            .unwrap()
+            .remove("limits")
+            .unwrap();
+        assert_eq!(schedule["sex"], sex);
+        assert_eq!(schedule["decade_direction"], dir);
+        assert_eq!(schedule["minor_direction"], dir);
+        assert_eq!(schedule["ages"].as_object().unwrap().len(), 12);
+        assert_eq!(
+            schedule["ages"]["life"],
+            json!({"decade_start":6,"decade_end":15,"minor_start":annual})
+        );
+        assert_eq!(schedule["ages"][next]["decade_start"], 16);
+        assert_eq!(result, plain);
+    }
+    for bad in [
+        json!(null),
+        json!("forward"),
+        json!(""),
+        json!(false),
+        json!({"male":null}),
+    ] {
+        q["ziwei"]["limits"] = bad;
+        assert_eq!(get(q.clone()), json!({"error":"invalid_request"}));
+    }
+}
+
+#[test]
+fn categories_select_opposite_bazi_periods_on_yang_and_yin_years() {
+    for (time, male, female) in [
+        ("2016-12-12T08:00:00", "forward", "reverse"),
+        ("2017-12-12T08:00:00", "reverse", "forward"),
+    ] {
+        let mut q = chart(time);
+        let mut calc = |rule: &str| {
+            q["chart"]["luck"] = json!(rule);
+            get(q.clone())
+        };
+        assert_eq!(calc("male"), calc(male));
+        assert_eq!(calc("female"), calc(female));
+        assert_ne!(calc("male")["ok"]["luck"], calc("female")["ok"]["luck"]);
+    }
+}

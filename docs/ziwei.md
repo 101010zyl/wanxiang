@@ -1,4 +1,4 @@
-# Zi Wei Dou Shu · natal placements
+# Zi Wei Dou Shu · natal placements and age labels
 
 The [chart](../src/ziwei.rs) is a map from named palaces to stem–branch
 pairs and from named stars to branches. These stars occupy positions on
@@ -157,6 +157,48 @@ two leap policies for a given reading.
 
 [ye]: https://www.wanlibk.com/readers/preread/9789621466778.pdf#page=3
 [yun]: https://www.ziweicn.com/yiyuxinshu/baijiazatan/4060.html
+
+## Palace age labels
+
+Call `chart.limits(Sex::Male)` or `chart.limits(Sex::Female)` with
+`wanxiang::luck::Sex`. This choice affects the directions of the two
+walks. The natal chart, star positions and transformations stay fixed.
+
+- **大限** starts in Life at the bureau number *n*. For step *k* = 0
+  through 11, assign the inclusive nominal ages *n* + 10*k* through
+  *n* + 10*k* + 9 to that palace. Walk forward through branches for
+  a yang lunar year stem with Male or yin with Female. Walk backward
+  for the other combinations. Forward reaches Parents after Life,
+  backward reaches Siblings. There is no decade below *n* or after
+  this single circuit.
+- **小限** starts at age one in the branch below. Advance one branch
+  per year for Male, retreat one for Female, regardless of polarity.
+  Each palace gets a first age between 1 and 12, recurring every 12.
+
+| Lunar birth year branch | Age one |
+| --- | --- |
+| 寅 午 戌 | 辰 |
+| 申 子 辰 | 戌 |
+| 巳 酉 丑 | 未 |
+| 亥 卯 未 | 丑 |
+
+For lunar 1984, month 1, day 1 at Zi hour, Life is Yin and the
+bureau is Fire. Both readings put 6–15 in Life. With Male, 16–25
+falls in Parents and the first minor age in Life is 5. With Female,
+16–25 falls in Siblings and the first minor age in Life is 9.
+
+The first decade follows the explicit Life-first rule in [sections
+4 and 5][table] (2016-12-13) and the [modern walkthrough][modern].
+Use ten consecutive ages per palace throughout. For Fire forward in
+Children this gives 96–105, and for Wood reverse in Travel, 63–72.
+The published table starts those intervals at 86 and 62 respectively.
+[Volume 2][book] names the neighbours of Life but leaves the starting
+age unspecified. The minor rule follows its 安小限訣 and [section
+44][minor]. These are age labels only. Section 4 distinguishes lunar
+New Year from a lunar birthday for changing limits. The API makes
+no birth-date or leap-birthday decision about those transitions.
+
+[minor]: https://www.ziweicn.com/ziweirumen/ziweijichu/3085.html
 
 ## Worked checks and sources
 
