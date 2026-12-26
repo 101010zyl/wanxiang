@@ -84,6 +84,7 @@ Do not send positional arrays, duplicate keys or host date objects.
 | `estimated_axes` | Civil input and site | The same angles as `axes`, plus estimated corrections and model |
 | `axes` | Resolved civil input, site and time corrections | Tropical and Lahiri angles, Earth rotation and dynamical time |
 | `luminaries` | Civil input, optional time corrections | Sun, Moon, lunar mansion and quarter on the same time model |
+| `planets` | Same input as `luminaries`, verified handle required | Ten directions, rates and motions, lunar mansion and quarter |
 | `to_lunar` | Gregorian `YYYY-MM-DD` | Integer `year`, `month`, `day` and boolean `leap` |
 | `to_gregorian` | The four fields returned by `to_lunar` | Gregorian `YYYY-MM-DD` |
 | `terms` | Gregorian year as an integer | 24 entries ordered from Xiaohan, each with integer `longitude` in degrees and `unix_seconds` |
@@ -196,7 +197,7 @@ and `latitude_deg`. The example gives lunar `nakshatra`
 The module's `calculate` always uses `builtin` for this request. For
 `de440s`, load the [original kernel](../docs/luminaries.md) once and
 reuse the handle. It owns a verified copy. Invalid bytes return
-`None` or `undefined`. A handle rejects other operations. No automatic
+`None` or `undefined`. A handle accepts only `luminaries` and `planets`. No automatic
 model substitution occurs. An unavailable time returns `outside_ephemeris`.
 
 ```python
@@ -223,6 +224,22 @@ async function readLights(file, input) {
   }
 }
 ```
+
+### Ten bodies
+
+```json
+{"planets":{"local":"2024-04-01T22:14:00","zone":{"offset_seconds":0}}}
+```
+
+Use `kernel.calculate` as above. The module-level function returns
+`ephemeris_required` for this request. The response has the same
+metadata and `nakshatra` as `luminaries`. In place of `sun` and
+`moon` it has a `bodies` array in the [documented order](../docs/luminaries.md#ten-bodies-and-their-motion).
+Each entry has the three position fields, `naif`, `tropical_deg_per_day`,
+`lahiri_deg_per_day`, `tropical_motion`, `lahiri_motion` and the
+`near_sun` caution flag. Each motion is `direct`, `retrograde` or
+`unresolved`. In the example Mercury (199) is direct on the first
+scale and retrograde on the second.
 
 ### Zi Wei Dou Shu
 

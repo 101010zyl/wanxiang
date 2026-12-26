@@ -1,4 +1,4 @@
-//! Earth rotation, local angles and geocentric Sun and Moon positions.
+//! Earth rotation, local angles and geocentric apparent positions.
 //!
 //! Wanxiang uses routines and computations derived from IAU SOFA under
 //! license via unmodified sofars 0.6.3. Wanxiang is neither provided nor
@@ -29,7 +29,7 @@ mod delta_t;
 mod luminaries;
 mod nakshatra;
 mod spk;
-pub use luminaries::{Luminaries, Position};
+pub use luminaries::{Body, Luminaries, Motion, Planet, Position};
 pub use nakshatra::Nakshatra;
 pub use spk::De440s;
 
@@ -94,6 +94,7 @@ pub fn estimate_time(instant: DateTime<FixedOffset>) -> Result<TimeEstimate, Err
 pub struct Epoch {
     midnight: f64,
     tt: f64,
+    ut1: f64,
     gast: f64,
     tilt: f64,
     dpsi: f64,
@@ -139,14 +140,19 @@ impl Epoch {
             seconds.rem_euclid(86400) as f64 + f64::from(instant.timestamp_subsec_nanos()) * 1e-9;
         let ut1 = (elapsed + ut1_minus_clock_seconds) / DAYSEC;
         let tt = ut1 + delta_t_seconds / DAYSEC;
+        Ok(Self::from_days(midnight, ut1, tt))
+    }
+
+    fn from_days(midnight: f64, ut1: f64, tt: f64) -> Self {
         let (dpsi, deps, eps, _, _, _, _, rotation) = pn06a(midnight, tt);
-        Ok(Self {
+        Self {
+            ut1,
             midnight,
             tt,
             gast: gst06(midnight, ut1, midnight, tt, &rotation),
             tilt: eps + deps,
             dpsi,
-        })
+        }
     }
 
     /// Greenwich apparent sidereal angle in degrees, IAU 2006/2000A.

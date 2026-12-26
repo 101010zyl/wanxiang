@@ -112,7 +112,11 @@ em,i {font:600 12px/1.5 sans-serif;color:white;border-radius:4px;padding:1px 4px
 .angles td {padding:9px 0;font-size:17px}
 .angles strong {font:700 21px var(--serif);color:var(--pine);margin-right:6px}
 .angles td:last-child strong {color:var(--red)}
-.luminaries th {font-weight:700;color:var(--pine);background:#f2f4ed}
+.luminaries th,.planets th {font-weight:700;color:var(--pine);background:#f2f4ed}
+[data-naif] th span {font-size:12px;font-weight:400;color:var(--muted)}
+[data-naif] td {padding:6px 0}
+.motion {display:inline-block;margin-left:8px;color:var(--pine);white-space:nowrap}
+.retrograde,.unresolved {color:var(--red);font-weight:700}
 .nakshatra {background:#f9f3e8;padding:14px 20px}
 .ephemeris {color:var(--muted);font-size:13px;margin-bottom:14px}
 .ephemeris b {color:var(--pine)}
@@ -132,6 +136,8 @@ em,i {font:600 12px/1.5 sans-serif;color:white;border-radius:4px;padding:1px 4px
   .nakshatra {padding:14px 16px}
   .angles strong {display:block;margin:0 0 4px;font-size:18px}
   .angles td {padding:7px 0;font-size:15px}
+  .angles:has(.planets) strong {display:inline;font-size:16px}
+  [data-naif] th span,.motion {display:block;margin:0}
 }
 @media(max-width:760px) {
   .ephemeris b {display:block}
@@ -150,6 +156,7 @@ em,i {font:600 12px/1.5 sans-serif;color:white;border-radius:4px;padding:1px 4px
   #title {font-size:23px}
   #view {scroll-margin-top:14px}
   #report>.heading {gap:12px;margin-bottom:12px}
+  .angles:has(.planets) thead th:first-child {width:21%}
   table {font-size:13px}
   thead th {padding:9px 0}
   thead td {width:13%}
@@ -176,7 +183,7 @@ em,i {font:600 12px/1.5 sans-serif;color:white;border-radius:4px;padding:1px 4px
   nav {gap:2px}
   nav button {font-size:14px;padding:0 4px}
   input[type=date],input[type=time] {font-size:14px}
-  .angles small {font-size:11px}
+  .angles small,[data-naif] th span {font-size:11px}
 }
 footer {color:var(--muted);padding-bottom:24px}
 footer details {border:none}
@@ -188,8 +195,16 @@ footer pre {white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}
   .center,thead,thead th:nth-child(4),i,em,.center em {color:var(--ink);background:white}
   em,i {border:1px solid currentColor}
   .paper {break-inside:avoid}
-  .angles td {padding:5px 0}
-  .angles strong {display:inline;margin-right:5px}
+  .angles {break-inside:auto}
+  .angles tr,.nakshatra,.origins {break-inside:avoid}
+  .ephemeris b {display:inline}
+  .angles td,.angles th {padding:3px 0;line-height:1.2}
+  .angles strong {display:inline;margin-right:5px;font-size:16px}
+  .angles tbody small {margin-top:1px}
+  [data-naif] th span,.motion {display:inline}
+  .motion {margin-left:6px}
+  .nakshatra {padding:8px 12px}
+  .angles p {font-size:13px}
   .origins {flex-direction:row;padding:12px}
   .origins svg {width:40%}
   .board {gap:0}

@@ -266,6 +266,81 @@ class Viewer(unittest.TestCase):
         self.assertIn("Moon98", self.text(".ephemeris"))
         self.assertTrue(p.is_visible("#report"))
 
+    @unittest.skipUnless(os.environ.get("DE440S"), "set DE440S to the local JPL kernel")
+    def test_de440s_bodies_and_motion(self):
+        p = self.page
+        p.click("nav [value=axes]")
+        axes = self.text(".axes")
+        p.select_option("#axes [name=ephemeris]", "de440s")
+        p.set_input_files("#axes [name=kernel]", os.environ["DE440S"])
+        self.submit()
+        p.locator(".planets").wait_for(timeout=15000)
+        self.assertIn("DE440s", self.text(".ephemeris"))
+        self.assertEqual(self.text(".axes"), axes)
+        self.assertIn("Swati · 第 4 足", self.text(".nakshatra"))
+        rows = p.locator("tr[data-naif]")
+        self.assertEqual(rows.evaluate_all("rs => rs.map(r => +r.dataset.naif)"),
+                         [10, 301, 199, 299, 4, 5, 6, 7, 8, 9])
+        self.assertEqual(rows.locator("th span").all_text_contents(), ["天体中心"] * 4 + ["系统质心"] * 6)
+        self.assertEqual(rows.locator(".motion").count(), 20)
+        # Skyfield DE440s, docs/luminaries.md, target 6 at noon UTC.
+        # Central difference at ±60 s gives −0.019945°/day tropical.
+        saturn = p.locator('[data-naif="6"]')
+        self.assertIn("土星", saturn.inner_text())
+        self.assertIn("−2.4449°", saturn.inner_text())
+        self.assertIn("黄经 40.395°", saturn.inner_text())
+        self.assertEqual(saturn.locator(".motion").all_text_contents(),
+                         ["逆行 −0.019945°/日", "逆行 −0.019985°/日"])
+        for width in (320, 390, 768, 1280):
+            p.set_viewport_size({"width": width, "height": 820})
+            self.assertLessEqual(p.evaluate("document.body.scrollWidth"), width)
+            self.assertTrue(rows.locator("td, th").evaluate_all(
+                "cells => cells.every(c => c.scrollWidth <= c.clientWidth)"))
+        p.emulate_media(media="print")
+        self.assertEqual(p.locator(".motion:visible").count(), 20)
+        self.assertFalse(p.is_visible("aside"))
+        p.emulate_media(media="screen")
+
+        before = rows.all_text_contents()
+        for field, value in (("longitude", ""), ("latitude", ""), ("zone", "+00:00"), ("time", "12:00")):
+            p.fill(f"#axes [name={field}]", value)
+        self.submit()
+        self.assertEqual(p.locator(".axes").count(), 0)
+        self.assertEqual(rows.all_text_contents(), before)
+        # The same difference crosses zero on Jan 12. Subtracting the
+        # changing Lahiri offset shifts the sidereal station later.
+        p.fill("#axes [name=date]", "2000-01-12")
+        for time, directions in [("04:59:09", ["待定", "逆行"]), ("05:14:28", ["顺行", "待定"])]:
+            p.fill("#axes [name=time]", time)
+            self.submit()
+            rates = saturn.locator(".motion").all_text_contents()
+            self.assertEqual([r.split()[0] for r in rates], directions)
+            self.assertIn("土星", self.text(".notice"))
+        # Only the second unrounded rate exceeds the threshold.
+        for time, label in [("05:06:48", "待定 +0.000010"), ("05:06:49", "顺行 >+0.000010")]:
+            p.fill("#axes [name=time]", time)
+            self.submit()
+            self.assertEqual(saturn.locator(".motion").first.inner_text(), label + "°/日")
+        # Same Skyfield calculation for 199 and 10 during Mercury's transit
+        # gives an angular separation of about 0.021°.
+        p.fill("#axes [name=date]", "2019-11-11")
+        p.fill("#axes [name=time]", "15:20")
+        self.submit()
+        self.assertIn("水星", self.text(".notice"))
+        self.assertIn("日面", self.text(".notice"))
+        # Mercury moves east more slowly than the Lahiri origin (about
+        # +0.000066°/day from docs/astronomy.md at ±60 s).
+        p.fill("#axes [name=date]", "2024-04-01")
+        p.fill("#axes [name=time]", "22:14")
+        self.submit()
+        self.assertEqual(p.locator('[data-naif="199"] .motion').all_text_contents(),
+                         ["顺行 +0.000041°/日", "逆行 −0.000025°/日"])
+        self.assertEqual(p.locator(".notice").count(), 0)
+        p.select_option("#axes [name=ephemeris]", "builtin")
+        self.submit()
+        self.assertEqual(p.locator(".motion, .planets, .notice").count(), 0)
+        self.assertIn("Moon98", self.text(".ephemeris"))
+
     def test_axes_warnings_and_recovery(self):
         p = self.page
         p.click("nav [value=axes]")

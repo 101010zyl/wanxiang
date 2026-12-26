@@ -12,7 +12,7 @@ of date conversion from birth times.
 | --- | --- | --- |
 | Pillars and zone resolution | [Calculation](docs/calculation.md), [term times](docs/ephemeris.md) | `cargo test --locked --features iana --test pillars` |
 | Earth rotation, four angles and zodiac origins | [Astronomy](docs/astronomy.md) | `cargo test --locked --features astro --lib --test astro` |
-| Sun, Moon and lunar mansions | [Positions](docs/luminaries.md), [nakshatra](docs/nakshatra.md) | `cargo test --locked --features astro --test luminaries --test nakshatra` |
+| Geocentric positions, motion and lunar mansions | [Positions](docs/luminaries.md), [nakshatra](docs/nakshatra.md) | `cargo test --locked --features astro --test luminaries --test nakshatra` |
 | Mean and apparent clocks | [Solar time](docs/solar-time.md) | `cargo test --locked --all-features --test solar` |
 | Calendar dates | [Lunisolar rules](docs/lunisolar.md) | `cargo test --locked --test lunisolar` |
 | Start ages, decades and solar periods | [Luck calculation](docs/luck.md) | `cargo test --locked --test luck` |
@@ -48,6 +48,9 @@ Use [the separate build instructions](bindings/README.md) inside
 libraries available, then `python tests/python_smoke.py` and
 `node tests/node.mjs` after building the respective modules. Keep
 the root lockfile independent. Do not commit wheels or WASM binaries.
+
+With an original DE440s file, set `DE440S` to its absolute path for
+the two smoke tests, viewer tests and the [Rust kernel cases](docs/luminaries.md#reproduce-the-example).
 
 For the [local viewer](app/README.md), rebuild the web module, run
 `python app/build.py` at the root and exercise `python app/test_viewer.py`

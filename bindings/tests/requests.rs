@@ -430,3 +430,16 @@ fn luminaries_are_geocentric_and_replayable() {
     input["latitude"] = json!(0);
     assert_eq!(ask(&input), json!({"error":"invalid_request"}));
 }
+
+#[test]
+fn ten_bodies_require_a_verified_kernel() {
+    let input = json!({"local":"2000-01-01T12:00:00","zone":{"offset_seconds":0}});
+    assert_eq!(
+        get(json!({"planets":input})),
+        json!({"error":"ephemeris_required"})
+    );
+    assert_eq!(
+        get(json!({"planets":[input]})),
+        json!({"error":"invalid_request"})
+    );
+}

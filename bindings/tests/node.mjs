@@ -75,3 +75,14 @@ const lights = ask({luminaries:{local:site.local, zone:site.zone}}).ok;
 assert.equal(lights.ephemeris, "builtin");
 assert.deepEqual(lights.nakshatra, {name:"Swati", number:15, pada:4});
 assert.equal(load_de440s(new Uint8Array()), undefined);
+
+const planets = { local:"2024-04-01T22:14:00", zone:{offset_seconds:0} };
+assert.equal(ask({planets}).error, "ephemeris_required");
+if (process.env.DE440S) {
+  const kernel = load_de440s(await readFile(process.env.DE440S));
+  const {ok:sky} = JSON.parse(kernel.calculate(JSON.stringify({planets})));
+  kernel.free();
+  assert.deepEqual(sky.bodies.map(p => p.naif), [10,301,199,299,4,5,6,7,8,9]);
+  assert.equal(sky.bodies[2].tropical_motion, "direct");
+  assert.equal(sky.bodies[2].lahiri_motion, "retrograde");
+}

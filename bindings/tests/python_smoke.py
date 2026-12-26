@@ -1,5 +1,7 @@
 """Run after building and installing the extension in a virtual environment."""
 import json
+import os
+from pathlib import Path
 
 from wanxiang_bindings import calculate, load_de440s
 
@@ -65,3 +67,12 @@ lights = ask(luminaries=dict(local=site["local"], zone=site["zone"]))["ok"]
 assert lights["ephemeris"] == "builtin"
 assert lights["nakshatra"] == dict(name="Swati", number=15, pada=4)
 assert load_de440s(b"") is None
+
+planets = dict(local="2024-04-01T22:14:00", zone={"offset_seconds": 0})
+assert ask(planets=planets) == {"error": "ephemeris_required"}
+if "DE440S" in os.environ:
+    kernel = load_de440s(Path(os.environ["DE440S"]).read_bytes())
+    sky = json.loads(kernel.calculate(json.dumps({"planets": planets})))["ok"]
+    assert [p["naif"] for p in sky["bodies"]] == [10, 301, 199, 299, 4, 5, 6, 7, 8, 9]
+    assert sky["bodies"][2]["tropical_motion"] == "direct"
+    assert sky["bodies"][2]["lahiri_motion"] == "retrograde"

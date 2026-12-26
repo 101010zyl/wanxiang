@@ -8,7 +8,7 @@ without changing unrelated results.
 The current Rust crate covers Four Pillars, modern Chinese calendar
 conversion, stem–branch relations, ten-year periods, Zi Wei natal charts
 and six-line figures. The optional astronomy module pairs geocentric
-Sun and Moon positions and local angles with the tropical and Lahiri
+positions, motion and local angles with the tropical and Lahiri
 zodiacs.
 Presentation and interpretation belong in applications. Longer-term
 goals include reusing the time and astronomy calculations for Western
@@ -32,7 +32,7 @@ supplies Gregorian dates, times and offsets with its system clock disabled.
 | --- | --- | --- |
 | Which instant does a local time identify? | [zone.rs](../src/zone.rs), optional `iana` | `resolve_local` uses tz-rs and the embedded tzdb. A known fixed offset skips this step. |
 | Where do the eastern horizon and upper meridian intersect the ecliptic? | [astro.rs](../src/astro.rs), optional `astro` | Use the original instant, explicit or estimated [time corrections](astronomy.md), geodetic latitude and east longitude. Apply the zodiac offset after finding the directions. |
-| Where are the Sun and Moon? | [luminaries.rs](../src/astro/luminaries.rs) and [spk.rs](../src/astro/spk.rs) | Geocentric directions from one [epoch](luminaries.md), with analytical states or verified local DE440s bytes. No site input. |
+| Where are the ten targets? | [luminaries.rs](../src/astro/luminaries.rs) and [spk.rs](../src/astro/spk.rs) | Geocentric [positions and motion](luminaries.md#ten-bodies-and-their-motion) with verified local DE440s bytes. Analytical positions are available for the Sun and Moon. No site input. |
 | Which lunar mansion and quarter? | [nakshatra.rs](../src/astro/nakshatra.rs) | Classify the unrounded [sidereal longitude](nakshatra.md). |
 | Which solar year and month have started? | [lib.rs](../src/lib.rs) | Compare the original timestamp with the stored [solar terms](ephemeris.md). |
 | Which day and double hour apply? | [solar.rs](../src/solar.rs) and [lib.rs](../src/lib.rs) | Read the [selected clock](solar-time.md), then apply [DayBoundary](calculation.md). Only apparent time needs the equation of time. |
@@ -89,7 +89,7 @@ needs Python. Use the [full rebuild procedure](../AGENTS.md#regenerate-the-table
 | Generator | Rust output | Purpose |
 | --- | --- | --- |
 | [generate_terms.py](../tools/generate_terms.py) | [terms.rs](../src/terms.rs) | 24 apparent solar longitude crossings per year |
-| [generate_delta_t.py](../tools/generate_delta_t.py) | [astro/delta_t.rs](../src/astro/delta_t.rs) | TT minus UT1 at 28-day intervals for chart angles only |
+| [generate_delta_t.py](../tools/generate_delta_t.py) | [astro/delta_t.rs](../src/astro/delta_t.rs) | TT minus UT1 at 28-day intervals for the optional astronomy module |
 | [generate_eot.py](../tools/generate_eot.py) | [eot.rs](../src/eot.rs) | Eight-day samples for six-point interpolation |
 | [generate_lunisolar.py](../tools/generate_lunisolar.py) | [lunisolar/data.rs](../src/lunisolar/data.rs) | Conjunctions and principal terms assigned by unrounded +08 dates, cross-checked against stored term dates |
 

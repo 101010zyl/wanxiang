@@ -81,14 +81,14 @@
       <label>时区或 UTC 偏移<input name="zone" required value="Asia/Shanghai" spellcheck="false" placeholder="Asia/Shanghai 或 +08:00"></label>
       <label>经度（东正西负）<input type="number" name="longitude" min="-180" max="180" step="any" value="121.5"></label>
       <label>纬度（北正南负）<input type="number" name="latitude" min="-90" max="90" step="any" value="31.2"></label>
-      <p class="hint">经纬度用于计算四轴。只看地心日月和月宿时，两项都可留空。</p>
-      <label class="model">日月星历<select name="ephemeris">
-        <option value="builtin">内置 · EPV00 / Moon98</option>
-        <option value="de440s">本地文件 · JPL DE440s</option>
+      <p class="hint">经纬度只用于计算四轴。不看四轴时，两项都可留空。</p>
+      <label class="model">星历<select name="ephemeris">
+        <option value="builtin">日月 · 内置近似模型</option>
+        <option value="de440s">日月与行星 · DE440s</option>
       </select></label>
       <div id="kernel" hidden>
         <label>选择 de440s.bsp<input type="file" name="kernel" accept=".bsp" disabled></label>
-        <p class="hint">仅支持 JPL 原版文件（32,726,016 字节）。在本地读取并校验。<a href="https://ssd.jpl.nasa.gov/ftp/eph/planets/bsp/de440s.bsp" target="_blank" rel="noreferrer noopener">从 JPL 下载（需联网）</a></p>
+        <p class="hint">在本地校验 JPL 原版文件（32,726,016 字节），显示十个天体的位置、黄经速度和顺逆行。<a href="https://ssd.jpl.nasa.gov/ftp/eph/planets/bsp/de440s.bsp" target="_blank" rel="noreferrer noopener">从 JPL 下载（需联网）</a></p>
       </div>
       <button class="submit" type="submit" disabled>对照黄经</button>
     </form>

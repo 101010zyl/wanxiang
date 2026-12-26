@@ -3,7 +3,7 @@
 
 use wanxiang::{
     DateTime, Error,
-    astro::{De440s, Epoch, Nakshatra, estimate_time},
+    astro::{Body, De440s, Epoch, Motion, Nakshatra, estimate_time},
 };
 
 fn at(label: &str) -> Epoch {
@@ -67,4 +67,48 @@ fn original_kernel() {
             .luminaries(Some(&kernel))
             .is_ok()
     );
+}
+
+#[test]
+#[ignore = "supply the original DE440s file via DE440S"]
+fn positions_and_motion_in_both_zodiacs() {
+    let bytes = std::fs::read(std::env::var_os("DE440S").unwrap()).unwrap();
+    let kernel = De440s::new(&bytes).unwrap();
+    let planets = noon().planets(&kernel).unwrap();
+    let lights = noon().luminaries(Some(&kernel)).unwrap();
+    assert_eq!(planets[0].position, lights.sun);
+    assert_eq!(planets[1].position, lights.moon);
+    // Skyfield with the same kernel at noon UTC, see docs/luminaries.md.
+    let expected = [
+        (10, 280.3689225913, 0.0002274023, 1.0194337156),
+        (301, 223.3238003412, 5.1707397108, 12.0213240120),
+        (199, 271.8892831917, -0.9948289914, 1.5562555077),
+        (299, 241.5657931060, 2.0663489844, 1.2090423511),
+        (4, 327.9633055734, -1.0677853191, 0.7756737017),
+        (5, 25.2530872050, -1.2621878718, 0.0407613447),
+        (6, 40.3956630796, -2.4448546420, -0.0199449028),
+        (7, 314.8091878057, -0.6583348580, 0.0503436719),
+        (8, 303.1930132753, 0.2349918438, 0.0355703367),
+        (9, 251.4547793658, 10.8552316253, 0.0351535258),
+    ];
+    for (p, (id, lon, lat, speed)) in planets.into_iter().zip(expected) {
+        assert_eq!(p.body as i32, id);
+        assert!((p.position.tropical_deg - lon).abs() < 1e-7);
+        assert!((p.position.latitude_deg - lat).abs() < 1e-7);
+        assert!((p.tropical_deg_per_day - speed).abs() < 1e-7);
+        assert!(!p.near_sun);
+    }
+    let mercury = |label| at(label).planets(&kernel).unwrap()[2];
+    let p = mercury("2024-04-01T22:14:00Z");
+    assert_eq!(p.body, Body::Mercury);
+    assert_eq!(p.tropical_motion(), Motion::Direct);
+    assert_eq!(p.lahiri_motion(), Motion::Retrograde);
+    assert_eq!(
+        mercury("2024-04-01T22:14:25Z").tropical_motion(),
+        Motion::Unresolved
+    );
+    assert!(mercury("2019-11-11T15:20:00Z").near_sun);
+    for label in ["1900-01-01T00:00:00+14:00", "2052-12-31T23:59:59-12:00"] {
+        at(label).planets(&kernel).unwrap();
+    }
 }

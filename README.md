@@ -4,7 +4,7 @@ Wanxiang is a Rust library for the Four Pillars (BaZi), [stem and branch
 relationships](#stems-and-branches), [modern Chinese calendar
 conversion](#calendar-conversion), [Zi Wei Dou Shu](#zi-wei-dou-shu),
 [six-line figures](#six-line-figures), [chart angles](#chart-angles) and
-[Sun and Moon positions](docs/luminaries.md).
+[geocentric positions and motion](docs/luminaries.md).
 Calculations use the inputs you supply and embedded tables. They read
 no system clock, local time zone, files or network.
 
@@ -18,8 +18,8 @@ For an offline Chinese interface, [build the chart viewer](app/README.md).
 Open the generated HTML file directly in a browser. The viewer accepts
 civil birth details for Four Pillars and a separate +08 calendar date
 and hour branch for Zi Wei Dou Shu. Use the third tab to compare chart
-angles for one civil time and location. Omit both coordinates for the
-geocentric Sun, Moon and lunar mansion alone.
+angles for one civil time and location. Omit both coordinates for geocentric
+positions alone. Load DE440s locally for ten bodies and their motion.
 
 ## Quick start
 
@@ -257,6 +257,9 @@ assert!((sidereal.ascendant - 0.43732579).abs() < 1e-8);
 Use that same epoch for the [Sun and Moon](docs/luminaries.md).
 `epoch.luminaries(None)` selects the built-in approximation. Supply a
 verified local DE440s kernel for a higher precision calculation.
+With that file, `epoch.planets(&kernel)` gives [ten bodies and their
+motion](docs/luminaries.md#ten-bodies-and-their-motion), using system
+barycenters for Mars through Pluto.
 For a [lunar mansion and quarter](docs/nakshatra.md), pass the Moon's
 `lahiri_deg` to `astro::Nakshatra::from_sidereal`.
 

@@ -168,13 +168,51 @@ function natal(data) {
 }
 
 const signs = ["白羊","金牛","双子","巨蟹","狮子","处女","天秤","天蝎","射手","摩羯","水瓶","双鱼"];
+const bodyNames = { 10:"太阳", 301:"月亮", 199:"水星", 299:"金星", 4:"火星", 5:"木星",
+  6:"土星", 7:"天王星", 8:"海王星", 9:"冥王星" };
+const motions = { direct:"顺行", retrograde:"逆行", unresolved:"待定" };
 
-function position(angle) {
+function signed(value, places) {
+  const n = Math.abs(value);
+  // Retain the sign of tiny rates near a station without printing negative zero.
+  const text = n > 0 && n < 0.5 * 10**-places ? n.toExponential(2) : n.toFixed(places);
+  return (value < 0 ? "−" : "+") + text;
+}
+
+function rateLabel(speed, motion) {
+  const value = signed(speed, 6);
+  // Do not round a resolved speed onto the inclusive station threshold.
+  const bound = motion !== "unresolved" && value.slice(1) === "0.000010"
+    ? (speed < 0 ? "&lt;" : "&gt;") : "";
+  return `${motions[motion]} ${bound}${value}°/日`;
+}
+
+function position(angle, speed, motion) {
   const sign = signs[Math.floor(angle/30)];
   // Truncate both readings so a point just inside a sign never displays 30°.
   const thousandths = Math.floor(angle*1000);
   const within = ((thousandths%30000)/1000).toFixed(3);
-  return `<td><strong>${sign}座</strong> ${within}°<small>黄经 ${(thousandths/1000).toFixed(3)}°</small></td>`;
+  const rate = motion ? ` <span class="motion ${motion}">${rateLabel(speed, motion)}</span>` : "";
+  return `<td><strong>${sign}座</strong> ${within}°<small>黄经 ${(thousandths/1000).toFixed(3)}°${rate}</small></td>`;
+}
+
+function movingRow(body) {
+  const {naif, latitude_deg} = body;
+  const center = naif >= 4 && naif <= 9 ? "系统质心" : "天体中心";
+  return `<tr data-naif="${naif}"><th scope="row">${bodyNames[naif]} <span>${center}</span>
+    <small>${signed(latitude_deg,4)}°</small></th>
+    ${position(body.tropical_deg, body.tropical_deg_per_day, body.tropical_motion)}
+    ${position(body.lahiri_deg, body.lahiri_deg_per_day, body.lahiri_motion)}</tr>`;
+}
+
+function motionNotice(bodies) {
+  const names = test => bodies.filter(test).map(b => bodyNames[b.naif]).join("、");
+  const near = names(b => b.near_sun);
+  const slow = names(b => b.tropical_motion === "unresolved" || b.lahiri_motion === "unresolved");
+  const messages = [];
+  if (near) messages.push(`${near}与太阳中心的角距不超过 0.30°。日面附近的视位置和速度对光线偏折模型敏感。`);
+  if (slow) messages.push(`${slow}的顺逆行可能随时刻或模型改变。黄经速度的绝对值不超过 0.00001°/日时，该黄道标为待定。`);
+  return messages.length ? `<p class="notice">${messages.join(" ")}</p>` : "";
 }
 
 function signScale(angle, shift, label) {
@@ -192,7 +230,7 @@ function signScale(angle, shift, label) {
     </g></svg>`;
 }
 
-function boundaryNotice({sun, moon}) {
+function boundaryNotice(sun, moon) {
   const near = [];
   const check = (name, degrees, step, margin) => {
     const distance = Math.abs(degrees - Math.round(degrees/step)*step)*3600;
@@ -207,24 +245,25 @@ function boundaryNotice({sun, moon}) {
 
 function axes(data, kernel) {
   if (Boolean(data.longitude) !== Boolean(data.latitude)) {
-    throw new Error("请同时填写经度和纬度，或同时留空以只看日月和月宿。");
+    throw new Error("请同时填写经度和纬度，或同时留空以略过四轴。");
   }
   const civil = civilInput(data);
   const site = data.longitude ? { ...civil, longitude:Number(data.longitude), latitude:Number(data.latitude) } : null;
   const angles = site && ask({estimated_axes:site});
-  const a = ask({luminaries:civil}, kernel);
+  const a = kernel ? ask({planets:civil}, kernel) : ask({luminaries:civil});
+  const [sun, moon, ...planets] = a.bodies || [a.sun, a.moon];
   const n = a.nakshatra;
   const row = (name, code, tropical, lahiri) => `<tr><th scope="row">${name}<small>${code}</small></th>
     ${position(tropical)}${position(lahiri)}</tr>`;
   const axis = (key, name, code) => row(name, code, angles.tropical[key], angles.lahiri[key]);
   const point = angles ? "上升点" : "月亮";
-  const model = a.ephemeris === "de440s" ? "JPL DE440s（本地校验通过）" : "内置近似模型 EPV00 / Moon98";
+  const model = kernel ? "地心视位置 · JPL DE440s（本地校验通过）" : "地心日月 · 内置近似模型 EPV00 / Moon98";
   const history = a.time_model === "historical";
   const shift = offset(a.offset_seconds, history ? "UT1" : "UTC");
   const place = (n, plus, minus) => (n < 0 ? minus : plus) + Math.abs(n) + "°";
   const lon = site && place(site.longitude,"东经","西经");
   const lat = site && place(site.latitude,"北纬","南纬");
-  el("title").textContent = angles ? "日月与四轴对照" : "日月黄经对照";
+  el("title").textContent = (kernel ? "天体" : "日月") + (angles ? "与四轴对照" : "黄经对照");
   el("subtitle").textContent = [pretty(civil.local), civil.zone.iana, shift, lon, lat].filter(Boolean).join("  ·  ");
   const time = history ? "历史换算 · 扣除时区偏移后按 UT1 计（修正 0 秒）"
     : `UT1 − UTC ≈ ${a.ut1_minus_clock_seconds.toFixed(3)} 秒`;
@@ -233,15 +272,15 @@ function axes(data, kernel) {
     ? '<p class="notice">在高纬度地区，时间或位置的微小误差可能使上升点和下降点互换。</p>' : "";
   const forecast = a.time_model === "projected"
     ? '<p class="notice">此日期使用推算的地球自转数据，假设不再增加闰秒。实际时差可能改变结果。</p>' : "";
-  el("result").innerHTML = polar + forecast + boundaryNotice(a) + `
-    <p class="ephemeris"><b>地心日月 · ${model}</b> 靠近分界时，时刻或模型误差可能改变星座、月宿或足。</p>
+  const lights = kernel ? movingRow(sun) + movingRow(moon)
+    : row("太阳","Sun",sun.tropical_deg,sun.lahiri_deg) + row("月亮","Moon",moon.tropical_deg,moon.lahiri_deg);
+  el("result").innerHTML = polar + forecast + boundaryNotice(sun, moon) + (kernel ? motionNotice(a.bodies) : "") + `
+    <p class="ephemeris"><b>${model}</b> ${kernel ? "顺逆行按各自的黄经速度判断。" : ""}靠近分界时，时刻或模型误差可能改变星座、月宿或足。</p>
     <section class="paper angles">
-    <table aria-label="双黄道黄经对照"><thead><tr><th scope="col">位置</th>
+    <table aria-label="双黄道黄经对照"><thead><tr><th scope="col">位置${kernel ? "<small>地心黄纬</small>" : ""}</th>
       <th scope="col">回归黄道<small>西洋 · Tropical</small></th><th scope="col">恒星黄道<small>印度 · Lahiri</small></th>
-    </tr></thead><tbody class="luminaries">
-      ${row("太阳","Sun",a.sun.tropical_deg,a.sun.lahiri_deg)}
-      ${row("月亮","Moon",a.moon.tropical_deg,a.moon.lahiri_deg)}
-    </tbody>
+    </tr></thead><tbody class="luminaries">${lights}</tbody>
+    ${kernel ? `<tbody class="planets">${planets.map(movingRow).join("")}</tbody>` : ""}
     ${angles ? `<tbody class="axes">
       ${axis("ascendant","上升","ASC")}${axis("descendant","下降","DSC")}
       ${axis("midheaven","天顶","MC")}${axis("imum_coeli","天底","IC")}
@@ -251,7 +290,7 @@ function axes(data, kernel) {
     <div class="origins"><div><h3>黄道起点相差 ${a.lahiri_deg.toFixed(3)}°</h3>
       <p>回归黄道以春分点为起点。用回归黄经减去此时的 Lahiri 岁差值，若为负数再加 360°，就得到恒星黄经。</p>
       <p>每个星座占 30°。图中${point}的位置不变，星座分界随起点移动。</p></div>
-      ${signScale(angles ? angles.tropical.ascendant : a.moon.tropical_deg, a.lahiri_deg, point)}</div></section>`;
+      ${signScale(angles ? angles.tropical.ascendant : moon.tropical_deg, a.lahiri_deg, point)}</div></section>`;
 }
 
 function message(text) {

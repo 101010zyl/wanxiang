@@ -5,7 +5,9 @@ use serde_json::{Value, json};
 use wanxiang::{
     Branch, Clock, DateTime, DayBoundary, Element, Error, FixedOffset, Longitude, NaiveDate,
     NaiveDateTime,
-    astro::{Axes, De440s, Epoch, Nakshatra, Position, TimeEstimate, TimeModel, estimate_time},
+    astro::{
+        Axes, De440s, Epoch, Motion, Nakshatra, Position, TimeEstimate, TimeModel, estimate_time,
+    },
     clock_time, four_pillars_with_clock,
     luck::{Cycle, Direction, Sex},
     lunisolar::{CalendarError, LunarDate, MonthKind},
@@ -19,7 +21,8 @@ enum Request {
     Chart(#[serde(deserialize_with = "object")] Chart),
     Axes(#[serde(deserialize_with = "object")] AxisInput),
     EstimatedAxes(#[serde(deserialize_with = "object")] SiteInput),
-    Luminaries(#[serde(deserialize_with = "object")] LuminaryInput),
+    Luminaries(#[serde(deserialize_with = "object")] SkyInput),
+    Planets(#[serde(deserialize_with = "object")] SkyInput),
     #[serde(rename = "ziwei")]
     ZiWei(#[serde(deserialize_with = "object")] ZiWei),
     ToLunar(String),
@@ -102,7 +105,7 @@ struct SiteInput {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct LuminaryInput {
+struct SkyInput {
     local: String,
     zone: Zone,
     #[serde(default, deserialize_with = "some_object")]
@@ -293,7 +296,7 @@ fn add_estimate(result: &mut Value, time: TimeEstimate) {
     result["delta_t_seconds"] = json!(time.delta_t_seconds);
 }
 
-fn luminaries(input: LuminaryInput, kernel: Option<&De440s<'_>>) -> Result<Value, Code> {
+fn sky_epoch(input: SkyInput) -> Result<(Epoch, Value), Code> {
     let birth = resolve(local_time(&input.local)?, input.zone)?;
     let mut result = json!({
         "unix_seconds":birth.timestamp(), "nanosecond":birth.timestamp_subsec_nanos(),
@@ -310,8 +313,18 @@ fn luminaries(input: LuminaryInput, kernel: Option<&De440s<'_>>) -> Result<Value
         Epoch::new(birth, time.ut1_minus_clock_seconds, time.delta_t_seconds)
     }
     .map_err(error)?;
+    result["lahiri_deg"] = json!(epoch.lahiri_deg());
+    Ok((epoch, result))
+}
+
+fn nakshatra(p: Position) -> Result<Value, Code> {
+    let n = Nakshatra::from_sidereal(p.lahiri_deg).ok_or("calculation_error")?;
+    Ok(json!({"number":n.number(),"pada":n.pada(),"name":n.name()}))
+}
+
+fn luminaries(input: SkyInput, kernel: Option<&De440s<'_>>) -> Result<Value, Code> {
+    let (epoch, mut result) = sky_epoch(input)?;
     let pair = epoch.luminaries(kernel).map_err(error)?;
-    let moon = Nakshatra::from_sidereal(pair.moon.lahiri_deg).ok_or("calculation_error")?;
     let position = |p: Position| {
         json!({
             "tropical_deg":p.tropical_deg, "lahiri_deg":p.lahiri_deg, "latitude_deg":p.latitude_deg
@@ -322,10 +335,29 @@ fn luminaries(input: LuminaryInput, kernel: Option<&De440s<'_>>) -> Result<Value
     } else {
         "builtin"
     });
-    result["lahiri_deg"] = json!(epoch.lahiri_deg());
     result["sun"] = position(pair.sun);
     result["moon"] = position(pair.moon);
-    result["nakshatra"] = json!({"number":moon.number(),"pada":moon.pada(),"name":moon.name()});
+    result["nakshatra"] = nakshatra(pair.moon)?;
+    Ok(result)
+}
+
+fn planets(input: SkyInput, kernel: &De440s<'_>) -> Result<Value, Code> {
+    let (epoch, mut result) = sky_epoch(input)?;
+    let planets = epoch.planets(kernel).map_err(error)?;
+    let motion = |m| match m {
+        Motion::Direct => "direct",
+        Motion::Retrograde => "retrograde",
+        Motion::Unresolved => "unresolved",
+    };
+    result["ephemeris"] = json!("de440s");
+    result["nakshatra"] = nakshatra(planets[1].position)?;
+    result["bodies"] = Value::Array(planets.into_iter().map(|p| json!({
+        "naif":p.body as i32, "tropical_deg":p.position.tropical_deg,
+        "lahiri_deg":p.position.lahiri_deg, "latitude_deg":p.position.latitude_deg,
+        "tropical_deg_per_day":p.tropical_deg_per_day, "lahiri_deg_per_day":p.lahiri_deg_per_day,
+        "tropical_motion":motion(p.tropical_motion()), "lahiri_motion":motion(p.lahiri_motion()),
+        "near_sun":p.near_sun
+    })).collect());
     Ok(result)
 }
 
@@ -512,6 +544,7 @@ fn run(request: Request) -> Result<Value, Code> {
         Request::Axes(input) => axes(input),
         Request::EstimatedAxes(input) => estimated_axes(input),
         Request::Luminaries(input) => luminaries(input, None),
+        Request::Planets(_) => Err("ephemeris_required"),
         Request::ZiWei(input) => natal(input),
         Request::ToLunar(s) => {
             let date: NaiveDate = s.parse().map_err(|_| "invalid_date")?;
@@ -558,10 +591,11 @@ pub fn load_de440s(bytes: &[u8]) -> Option<Ephemeris> {
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
 #[cfg_attr(not(target_arch = "wasm32"), pyo3::pymethods)]
 impl Ephemeris {
-    /// Compute a luminaries request with this kernel. Reject unrelated requests.
+    /// Compute a luminaries or planets request. Reject unrelated requests.
     pub fn calculate(&self, input: &str) -> String {
         reply(match serde_json::from_str(input) {
             Ok(Request::Luminaries(input)) => luminaries(input, Some(&self.0)),
+            Ok(Request::Planets(input)) => planets(input, &self.0),
             _ => Err("invalid_request"),
         })
     }

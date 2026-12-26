@@ -52,10 +52,12 @@ Use the green button to calculate again or 载入示例 to restore the example.
   Each interval uses nominal ages. 小限 shows the first age in each
   palace and repeats every twelve years. The page assigns no switch
   dates.
-- **双黄道** compares the geocentric Sun and Moon in the tropical and
-  Lahiri zodiacs. Use a local date and time, zone or fixed offset as
-  for Four Pillars. Leave both coordinates blank for the Sun, Moon and
-  [lunar nakshatra](../docs/nakshatra.md). To include the [four angles](../docs/astronomy.md),
+- **双黄道** compares geocentric positions in the tropical and Lahiri
+  zodiacs. The default shows the Sun, Moon and [lunar nakshatra](../docs/nakshatra.md).
+  A local DE440s file adds Mercury through Pluto and the motion of all
+  ten bodies. Use a local date and time, zone or fixed offset as for
+  Four Pillars. Leave both coordinates blank for geocentric results alone.
+  To include the [four angles](../docs/astronomy.md),
   supply degrees east and north (negative west and south). The arrows mark
   one Ascendant on both scales, or the Moon when no site was given.
 
@@ -78,15 +80,32 @@ Use the green button to calculate again or 载入示例 to restore the example.
 The viewer uses the existing Rust operations through the web adapter.
 It displays structural results without interpretations.
 
-## Sun and Moon models
+## Ephemeris and motion
 
 The built-in EPV00 / Moon98 approximation runs without a data file.
 Some local times at the start of 1900 fall outside its range. For JPL
 positions, download the original [de440s.bsp](https://ssd.jpl.nasa.gov/ftp/eph/planets/bsp/de440s.bsp)
-once, select 本地文件 · JPL DE440s under 日月星历 and choose that file.
+once, select 日月与行星 · DE440s under 星历 and choose that file.
 The viewer checks the size (32,726,016 bytes) and the module verifies
-the contents locally. An invalid file stops the calculation. The selected
-model affects only the Sun, Moon and lunar nakshatra.
+the contents locally. An invalid file stops the calculation. Switching
+models leaves the four angles unchanged.
+
+The [ten-body calculation](../docs/luminaries.md#ten-bodies-and-their-motion)
+uses the centers of the Sun, Moon, Mercury and Venus (天体中心) and
+the system barycenters of Mars through Pluto (系统质心). The first
+column gives ecliptic latitude, positive north. Each zodiac column
+shows the signed longitude rate in degrees per TT day (°/日). Increasing
+longitude gives 顺行 and decreasing longitude gives 逆行. At an absolute
+rate of 0.00001°/day or less, the viewer shows 待定 and warns that
+the direction is uncertain. A strict inequality marks a resolved rate
+that would round to the threshold. A separate warning flags targets within
+0.30° of the Sun, where positions and rates can depend on the model
+of light deflection.
+
+To see why the columns can differ, try 2024-04-02 at 06:14:00 in
+Asia/Shanghai. Mercury moves east more slowly than the Lahiri origin.
+It reads 顺行 (+0.000041°/day) in the tropical column and 逆行
+(−0.000025°/day) in the Lahiri column.
 
 The viewer reuses a verified file in memory for subsequent calculations.
 Selecting a different file, switching to 内置 or restoring the example
@@ -106,4 +125,6 @@ The [tests](test_viewer.py) load the file in an offline browser context,
 watch for network attempts, exercise all three tabs, check recovery from
 clock errors, compare two instants one second apart at Lichun and test
 sign boundaries, mobile widths, print styles and file selection. The
-tests need no JPL data.
+default tests need no JPL data. To also check all ten rows, motion
+near a station, Mercury's transit and the two directions above, set
+`DE440S` to the path of the original file before running the tests.

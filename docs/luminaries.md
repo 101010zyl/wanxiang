@@ -64,7 +64,7 @@ the emission velocity times the small remainder lost in floating-point
 subtraction. Recompute the distance from Earth and divide by light speed.
 Stop early if the change falls below 1 ns.
 
-For the Moon use finite-distance solar deflection at reception with the
+For every target except the Sun use finite-distance solar deflection at reception with the
 SOFA `ld` denominator floor of 10⁻⁶. Skip solar self-deflection.
 Apply `ab` with Earth's barycentric velocity and heliocentric distance,
 rotate by `ecm06` at TT and add the epoch's IAU 2006/2000A nutation
@@ -102,4 +102,62 @@ optional byte reader and both calculations, run from the crate root
 
 ```sh
 DE440S=/path/to/de440s.bsp cargo test --locked --features astro --test luminaries -- --include-ignored
+```
+
+## Ten bodies and their motion
+
+Call `epoch.planets(&kernel)?` for a fixed array of ten `Planet` values.
+A verified local [DE440s file](#state-sources) is required. Each row
+identifies its [NAIF target](https://ssd.jpl.nasa.gov/horizons/manual.html)
+through `body as i32`. Each `position` uses the reduction above, with
+exactly the same Sun and Moon as `epoch.luminaries(Some(&kernel))?`.
+
+| Array order | NAIF IDs | Target |
+| --- | --- | --- |
+| Sun, Moon, Mercury, Venus | 10, 301, 199, 299 | Body center |
+| Mars, Jupiter, Saturn, Uranus, Neptune, Pluto | 4, 5, 6, 7, 8, 9 | Center of mass of each body and its satellites |
+
+Use links 0→1→199 and 0→2→299 for Mercury and Venus. Use 0→4 through
+0→9 for the remaining systems. DE440s does not contain the corresponding
+planet center offsets. Changing to planet centers can change a rate sign
+near a turn.
+
+For each zodiac, recompute the apparent longitude at TT − 60 s and
+TT + 60 s. Take the shortest signed change from earlier to later
+and multiply by 720 for degrees per TT day. These offsets sample a
+continuous time scale, even at a UTC leap. The calculation includes
+the moving ecliptic, nutation and, for Lahiri, the moving origin.
+Report the two rates and classify each separately.
+
+- `tropical_motion()` and `lahiri_motion()` return `Direct` above
+  +0.00001°/day, `Retrograde` below −0.00001°/day and `Unresolved`
+  throughout the closed interval between. This is a reporting choice.
+  Locating a station requires finding a rate zero separately.
+- `near_sun` flags any other target at angular separation ≤ 0.30°
+  from the Sun. Compare unit directions using both latitude and
+  longitude. A different solar deflection model can dramatically
+  change rates near alignment. This caution includes foreground
+  transits and makes no determination of visibility or occultation.
+
+At 2024-04-01 22:14 UTC, Mercury is moving at about +0.000041°/day
+in tropical longitude and −0.000025°/day in Lahiri longitude. The two
+labels differ. Twenty-five seconds later the tropical rate lies
+inside the reporting interval.
+
+For the ten fixed samples in [the tests](../tests/luminaries.rs),
+extend the Skyfield example above with NumPy and DE440s.
+
+```python
+import numpy as np
+eph = load_file("de440s.bsp")
+ts = load.timescale(builtin=True)
+t = ts.utc(2000, 1, 1, 12)
+times = ts.tt_jd(t.whole, t.tt_fraction + np.array([-60, 0, 60]) / 86400)
+observer = eph[399].at(times)
+for target in (10, 301, 199, 299, 4, 5, 6, 7, 8, 9):
+    ray = observer.observe(eph[target]).apparent()
+    lat, lon, _ = ray.frame_latlon(ecliptic_frame)
+    a, b, c = lon.degrees
+    print(target, b, lat.degrees[1], ((c - a + 180) % 360 - 180) * 720)
+eph.close()
 ```
