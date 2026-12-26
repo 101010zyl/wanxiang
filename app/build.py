@@ -1,5 +1,6 @@
 """Bundle the local chart viewer after building the web bindings."""
 from base64 import b64encode
+from hashlib import sha256
 from html import escape
 import json
 from pathlib import Path
@@ -49,9 +50,11 @@ def notices():
 
 def build():
     html = (HERE / "index.html").read_text(encoding="utf-8")
-    js = (HERE / "app.js").read_text(encoding="utf-8")
+    js = "\n".join((HERE / name).read_text(encoding="utf-8")
+                   for name in ("app.js", "natal.js", "wheel.js", "varga.js"))
     js = js.replace("@wanxiang", "data:text/javascript;base64," + payload("wanxiang_bindings.js"))
-    js = js.replace("@module", payload("wanxiang_bindings_bg.wasm"))
+    wasm = (WEB / "wanxiang_bindings_bg.wasm").read_bytes()
+    js = js.replace("@module", b64encode(wasm).decode("ascii")).replace("@digest", sha256(wasm).hexdigest())
     html = html.replace("/* styles */", (HERE / "app.css").read_text(encoding="utf-8"))
     html = html.replace("/* viewer */", js).replace("<!-- notices -->", notices())
     out = WEB.parent / "Wanxiang.html"

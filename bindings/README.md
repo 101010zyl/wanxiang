@@ -47,10 +47,17 @@ this directory, keeping the generated module and WASM file together.
 ```sh
 rustup target add wasm32-unknown-unknown
 cargo install wasm-bindgen-cli --version 0.2.131 --locked
-cargo build --locked --release --target wasm32-unknown-unknown
+RUSTFLAGS="--remap-path-prefix=$(dirname "$PWD")=wanxiang --remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=cargo" \
+  cargo build --locked --release --target wasm32-unknown-unknown
 wasm-bindgen --target web --out-dir target/web target/wasm32-unknown-unknown/release/wanxiang_bindings.wasm
 cp NOTICE-*.txt target/web/
 ```
+
+The two path mappings keep local checkout and Cargo cache paths out of
+the WASM module. Use paths without spaces for this command. To compare
+the digest in a [natal export](../app/README.md#replay-an-export),
+keep the compiler, build flags, target and wasm-bindgen versions fixed.
+Hash `target/web/wanxiang_bindings_bg.wasm` after running wasm-bindgen.
 
 In a browser module served from the parent of the generated files,
 initialize once. The loader fetches the local WASM asset. Calculations

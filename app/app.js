@@ -17,7 +17,9 @@ const errors = {
   unknown_zone:"未找到时区。可输入 Asia/Shanghai 或 +08:00。", invalid_longitude:"经度须在 −180° 到 180° 之间。",
   invalid_latitude:"纬度须在 −90° 到 90° 之间。",
   undefined_axes:"此时此地无法确定上升点。请核对时间与经纬度，地理两极无法排出四轴。",
-  invalid_ephemeris:"星历文件校验失败。请选择完整的 JPL 原版 de440s.bsp，或切换到内置星历。",
+  undefined_houses:"此时此地无法计算 Placidus 宫头。可手动改选整宫制或等宫制。",
+  invalid_aspect:"请输入 0° 至 10° 的相位容许度。",
+  invalid_ephemeris:"星历文件校验失败。请选择完整的 JPL 原版 de440s.bsp。",
   outside_ephemeris:"此时刻超出日月星历的覆盖范围。请改用 JPL DE440s 或核对日期与时区。",
   nonexistent_time:"该时区因调钟跳过了这个时间，请核对当地时间。",
   ambiguous_time:"该时区在这一天有两次这个时间。请将时区换成当时的 UTC 偏移，例如 −05:00 或 −06:00。"
@@ -187,13 +189,15 @@ function rateLabel(speed, motion) {
   return `${motions[motion]} ${bound}${value}°/日`;
 }
 
+// Truncate both readings so a point just inside a sign never displays 30°.
+const degrees = (angle, circle=360) => (Math.floor(angle*1000)%(circle*1000)/1000).toFixed(3) + "°";
+function inSign(angle) {
+  return `<strong>${signs[Math.floor(angle/30)]}座</strong> ${degrees(angle,30)}`;
+}
+
 function position(angle, speed, motion) {
-  const sign = signs[Math.floor(angle/30)];
-  // Truncate both readings so a point just inside a sign never displays 30°.
-  const thousandths = Math.floor(angle*1000);
-  const within = ((thousandths%30000)/1000).toFixed(3);
   const rate = motion ? ` <span class="motion ${motion}">${rateLabel(speed, motion)}</span>` : "";
-  return `<td><strong>${sign}座</strong> ${within}°<small>黄经 ${(thousandths/1000).toFixed(3)}°${rate}</small></td>`;
+  return `<td>${inSign(angle)}<small>黄经 ${degrees(angle)}${rate}</small></td>`;
 }
 
 function movingRow(body) {
@@ -243,27 +247,12 @@ function boundaryNotice(sun, moon) {
   return near.length ? `<p class="notice">${near.join("。")}。请核对时刻和星历，提醒范围不代表精度。</p>` : "";
 }
 
-function axes(data, kernel) {
-  if (Boolean(data.longitude) !== Boolean(data.latitude)) {
-    throw new Error("请同时填写经度和纬度，或同时留空以略过四轴。");
-  }
-  const civil = civilInput(data);
-  const site = data.longitude ? { ...civil, longitude:Number(data.longitude), latitude:Number(data.latitude) } : null;
-  const angles = site && ask({estimated_axes:site});
-  const a = kernel ? ask({planets:civil}, kernel) : ask({luminaries:civil});
-  const [sun, moon, ...planets] = a.bodies || [a.sun, a.moon];
-  const n = a.nakshatra;
-  const row = (name, code, tropical, lahiri) => `<tr><th scope="row">${name}<small>${code}</small></th>
-    ${position(tropical)}${position(lahiri)}</tr>`;
-  const axis = (key, name, code) => row(name, code, angles.tropical[key], angles.lahiri[key]);
-  const point = angles ? "上升点" : "月亮";
-  const model = kernel ? "地心视位置 · JPL DE440s（本地校验通过）" : "地心日月 · 内置近似模型 EPV00 / Moon98";
+function skyHeader(civil, site, a) {
   const history = a.time_model === "historical";
   const shift = offset(a.offset_seconds, history ? "UT1" : "UTC");
   const place = (n, plus, minus) => (n < 0 ? minus : plus) + Math.abs(n) + "°";
   const lon = site && place(site.longitude,"东经","西经");
   const lat = site && place(site.latitude,"北纬","南纬");
-  el("title").textContent = (kernel ? "天体" : "日月") + (angles ? "与四轴对照" : "黄经对照");
   el("subtitle").textContent = [pretty(civil.local), civil.zone.iana, shift, lon, lat].filter(Boolean).join("  ·  ");
   const time = history ? "历史换算 · 扣除时区偏移后按 UT1 计（修正 0 秒）"
     : `UT1 − UTC ≈ ${a.ut1_minus_clock_seconds.toFixed(3)} 秒`;
@@ -272,9 +261,33 @@ function axes(data, kernel) {
     ? '<p class="notice">在高纬度地区，时间或位置的微小误差可能使上升点和下降点互换。</p>' : "";
   const forecast = a.time_model === "projected"
     ? '<p class="notice">此日期使用推算的地球自转数据，假设不再增加闰秒。实际时差可能改变结果。</p>' : "";
+  const [sun, moon] = a.bodies || [a.sun, a.moon];
+  return polar + forecast + boundaryNotice(sun, moon) + (a.bodies ? motionNotice(a.bodies) : "");
+}
+
+function axes(data, kernel) {
+  if (Boolean(data.longitude) !== Boolean(data.latitude)) {
+    throw new Error("请同时填写经度和纬度，或同时留空以略过四轴。");
+  }
+  const civil = civilInput(data);
+  const site = data.longitude ? {longitude:Number(data.longitude), latitude:Number(data.latitude)} : null;
+  if (data.mode !== "compare") {
+    if (!site) throw new Error("本命盘需要出生地经度和纬度。");
+    return natalReport(data, {birth:civil, ...site}, kernel);
+  }
+  const angles = site && ask({estimated_axes:{...civil,...site}});
+  const a = kernel ? ask({planets:civil}, kernel) : ask({luminaries:civil});
+  const [sun, moon, ...planets] = a.bodies || [a.sun, a.moon];
+  const n = a.nakshatra;
+  const row = (name, code, tropical, lahiri) => `<tr><th scope="row">${name}<small>${code}</small></th>
+    ${position(tropical)}${position(lahiri)}</tr>`;
+  const axis = (key, name, code) => row(name, code, angles.tropical[key], angles.lahiri[key]);
+  const point = angles ? "上升点" : "月亮";
+  const model = kernel ? "地心视位置 · JPL DE440s（本地校验通过）" : "地心日月 · 内置近似模型 EPV00 / Moon98";
+  el("title").textContent = (kernel ? "天体" : "日月") + (angles ? "与四轴对照" : "黄经对照");
   const lights = kernel ? movingRow(sun) + movingRow(moon)
     : row("太阳","Sun",sun.tropical_deg,sun.lahiri_deg) + row("月亮","Moon",moon.tropical_deg,moon.lahiri_deg);
-  el("result").innerHTML = polar + forecast + boundaryNotice(sun, moon) + (kernel ? motionNotice(a.bodies) : "") + `
+  el("result").innerHTML = skyHeader(civil, site, a) + `
     <p class="ephemeris"><b>${model}</b> ${kernel ? "顺逆行按各自的黄经速度判断。" : ""}靠近分界时，时刻或模型误差可能改变星座、月宿或足。</p>
     <section class="paper angles">
     <table aria-label="双黄道黄经对照"><thead><tr><th scope="col">位置${kernel ? "<small>地心黄纬</small>" : ""}</th>
@@ -294,6 +307,8 @@ function axes(data, kernel) {
 }
 
 function message(text) {
+  el("save").hidden = true;
+  el("save").onclick = null;
   el("report").hidden = true;
   el("subtitle").textContent = "";
   el("rules").textContent = "";
@@ -311,14 +326,16 @@ function discardKernel() {
 async function draw() {
   const current = ++revision;
   const form = el(active);
+  el("save").hidden = true;
+  el("save").onclick = null;
   if (!form.checkValidity()) return message("请先填好排盘设置。");
   try {
     const data = Object.fromEntries(new FormData(form));
     if (active === "chart") four(data);
     else if (active === "ziwei") natal(data);
-    else if (data.ephemeris === "de440s") {
+    else if (data.mode !== "compare" || data.ephemeris === "de440s") {
       const file = form.elements.kernel.files[0];
-      if (!file) throw new Error("请先选择本地 de440s.bsp 文件，或切换到内置星历。");
+      if (!file) throw new Error("请先选择本地 de440s.bsp 文件。仅对照日月时可切换到内置星历。");
       if (!loaded) {
         if (file.size !== 32726016) throw new Error(errors.invalid_ephemeris);
         message("正在读取并校验本地星历…");
@@ -347,8 +364,18 @@ function adjust() {
   const civil = fields.clock.value === "civil";
   el("longitude").hidden = civil;
   el("chart").elements.lon.disabled = civil;
-  const {ephemeris, kernel} = el("axes").elements;
-  el("kernel").hidden = kernel.disabled = ephemeris.value === "builtin";
+  const {mode, ephemeris, kernel, longitude, latitude} = el("axes").elements;
+  const compare = mode.value === "compare";
+  for (const name of ["western", "indian"]) {
+    const group = el(name + "-options");
+    group.disabled = group.hidden = mode.value !== name;
+  }
+  el("coordinates").hidden = !compare;
+  longitude.required = latitude.required = !compare;
+  el("source").hidden = ephemeris.disabled = !compare;
+  if (!compare && kernel.files.length) ephemeris.value = "de440s";
+  el("axes").querySelector(".submit").textContent = compare ? "对照黄经" : "排本命盘";
+  el("kernel").hidden = kernel.disabled = compare && ephemeris.value === "builtin";
   if (kernel.disabled) kernel.value = "";
   if (loaded && loaded.file !== kernel.files[0]) discardKernel();
 }

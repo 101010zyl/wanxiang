@@ -15,7 +15,7 @@ button:hover {color:var(--red)}
 :focus-visible {outline:3px solid #bd7528; outline-offset:3px}
 .wrap {width:min(1180px,94%); margin:auto}
 header {background:#fbfaf6; border-bottom:1px solid var(--edge)}
-header .wrap,.heading,h1,nav,#print,.hits,ul {display:flex;align-items:center}
+header .wrap,.heading,h1,nav,.actions,#print,.hits,ul {display:flex;align-items:center}
 header .wrap,.heading {justify-content:space-between}
 header .wrap {height:74px}
 h1 {gap:10px;font:700 25px var(--serif);letter-spacing:4px}
@@ -49,7 +49,8 @@ summary {display:list-item}
 #report>.heading {margin:0 0 20px}
 #title {font:700 26px/1.4 var(--serif);letter-spacing:2px}
 #subtitle {margin-top:5px;word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance}
-#print {gap:6px;font-size:14px;border:1px solid #cfd3ca;border-radius:8px;padding:7px 12px;flex-shrink:0}
+.actions {gap:8px;flex-shrink:0}
+#save,#print {gap:6px;font-size:14px;border:1px solid #cfd3ca;border-radius:8px;padding:7px 12px;flex-shrink:0}
 #rules {margin-top:18px;text-wrap:balance}
 .notice {margin-bottom:12px;padding:12px;background:#fcf0df;color:#903a1f;border-radius:8px;font-size:14px}
 #status {padding:28px;color:var(--red);background:var(--paper);font-size:15px;border-left:3px solid var(--red)}
@@ -124,6 +125,67 @@ em,i {font:600 12px/1.5 sans-serif;color:white;border-radius:4px;padding:1px 4px
 .angles h3 {font-size:17px}
 .angles p {margin-top:6px;font-size:14px}
 .origins svg {flex:none;width:43%;max-width:360px;fill:currentColor;font-size:16px}
+#axes fieldset {border-top:1px solid var(--edge)}
+#axes legend {color:var(--pine);font-weight:600;padding-right:6px}
+#axes fieldset label {margin-top:8px}
+.natal {display:flex;flex-direction:column;gap:18px}
+.natal section {padding:18px 22px}
+.natal h3,.natal figcaption,.inspect label {font-size:17px;font-weight:700}
+.natal h3 small {color:var(--muted);font-size:14px;font-weight:400;margin-left:8px}
+.natal p {font-size:13px;color:var(--muted)}
+.natal section>p {margin-top:12px}
+.natal ol {list-style:none;padding:0}
+.natal table {font-size:14px}
+.natal td:nth-child(4) {background:inherit}
+.natal th {letter-spacing:0}
+.natal tbody th {color:var(--pine);font-weight:600}
+.natal .placements {padding:0}
+.placements h3 {padding:16px 22px}
+.placements tr.selected {background:#fbf0de}
+.placements tbody tr:last-child>* {border-bottom:none}
+.placements td small {display:block;color:var(--muted);font-size:12px}
+.placements button {padding:4px 0;text-decoration:underline;text-underline-offset:3px;text-decoration-color:#8ea99e}
+.wheel [data-body],.varga [data-point] {cursor:pointer}
+.placements small.retrograde,.placements small.unresolved {color:var(--red)}
+#western-positions th:first-child {width:17%}
+#western-positions th:nth-child(3) {width:16%}
+#indian-positions th:first-child {width:12%}
+#indian-positions th:nth-child(3) {width:27%}
+#indian-positions strong {display:block}
+.wheel {display:block;width:100%;max-width:590px;height:auto;margin:auto}
+.wheel .selected,.varga .selected {fill:var(--red)}
+.wheel .selected circle {stroke:var(--red);stroke-width:3px}
+.cardinal {display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--edge);padding-top:12px;text-align:center;font-size:13px;color:var(--muted)}
+.cardinal span {display:block;font-size:15px;color:var(--ink)}
+.cusps ol {display:grid;grid-template-columns:repeat(3,1fr);gap:10px 30px;margin-top:12px}
+.cusps li {font-size:14px;display:flex;gap:6px;justify-content:flex-end;border-bottom:1px solid var(--edge);padding-bottom:6px}
+.cusps b {color:var(--muted);margin-right:auto;font-weight:400}
+.pairs {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:25px;margin-top:15px}
+.aspect-matrix th,.aspect-matrix td {height:30px;padding:0}
+.aspect-matrix thead td {width:10%}
+.aspect-matrix [data-angle] {background:#ebf3ee;color:var(--pine);font-weight:700}
+.aspect-matrix :is([data-angle="90"],[data-angle="180"]) {background:#f9ece5;color:var(--red)}
+.aspect-matrix [data-angle="0"] {background:#fbf0de;color:#845710}
+.aspect-matrix .blank {border:none}
+.pairs li {display:flex;justify-content:space-between;border-bottom:1px solid var(--edge);padding:5px 0;font-size:13px;gap:5px}
+.pairs b {font-weight:600}
+.pairs li span:last-child {color:var(--muted)}
+.inspect label {margin:0;display:flex;align-items:center;gap:16px}
+.inspect select {width:120px;margin:0}
+.inspect .origins {padding:0;margin-top:10px;justify-content:space-between;gap:12px}
+.inspect .origins p {font-size:15px;color:var(--ink)}
+.inspect .origins p:nth-child(2) {font-size:13px;color:var(--muted);margin:3px 0}
+.inspect .origins p:last-child {margin-top:6px;color:var(--pine)}
+.divisions>div {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.divisions figure {margin:0}
+.divisions figcaption {margin-bottom:12px;text-align:center}
+.varga {display:block;width:100%;max-width:420px;margin:auto}
+.drishti dl {margin:10px 0 0}
+.drishti dl>div {display:flex;gap:12px;border-top:1px solid var(--edge);padding:9px 0}
+.drishti dt {flex-shrink:0;color:var(--pine);font-weight:600}
+.drishti dd {margin:0;font-size:14px}
+.drishti li {padding:3px 8px;border-radius:4px;background:#f2f4ed}
+.drishti span {color:var(--pine);font-weight:600}
 @media(max-width:1080px) {
   main.wrap {gap:20px;grid-template-columns:236px minmax(0,1fr)}
   .luck ol {grid-template-columns:repeat(4,1fr)}
@@ -138,6 +200,12 @@ em,i {font:600 12px/1.5 sans-serif;color:white;border-radius:4px;padding:1px 4px
   .angles td {padding:7px 0;font-size:15px}
   .angles:has(.planets) strong {display:inline;font-size:16px}
   [data-naif] th span,.motion {display:block;margin:0}
+}
+@media(max-width:1020px) {
+  .pairs {grid-template-columns:1fr;gap:14px}
+  .cusps ol {grid-template-columns:repeat(2,1fr)}
+  .natal section:not(.placements) {padding:15px}
+  .divisions>div {grid-template-columns:1fr}
 }
 @media(max-width:760px) {
   .ephemeris b {display:block}
@@ -154,6 +222,8 @@ em,i {font:600 12px/1.5 sans-serif;color:white;border-radius:4px;padding:1px 4px
   details,.hint,.submit,[name=zone],label:has([name=zone]),label:has([name=horse]),label:has([name=leap_month]),label:has([name=transformations]) {grid-column:1/-1}
   details,.submit {margin-top:14px}
   #title {font-size:23px}
+  .actions:has(#save:not([hidden])) {flex-direction:column-reverse;align-items:stretch}
+  #save,#print {font-size:13px;justify-content:center;padding:7px}
   #view {scroll-margin-top:14px}
   #report>.heading {gap:12px;margin-bottom:12px}
   .angles:has(.planets) thead th:first-child {width:21%}
@@ -179,6 +249,25 @@ em,i {font:600 12px/1.5 sans-serif;color:white;border-radius:4px;padding:1px 4px
   .center ul {gap:6px}
   em,i {margin-left:2px;font-size:11px}
 }
+@media(max-width:580px),(min-width:761px) and (max-width:844px) {
+  .natal section:not(.placements) {padding:12px}
+  .natal .natal-wheel>div:first-child {margin:-7px}
+  .natal h3,.natal figcaption,.inspect label {font-size:16px}
+  .natal h3 small {font-size:12px}
+  .natal table,.natal tbody th {font-size:12px}
+  .natal td {overflow-wrap:anywhere}
+  .placements td small {font-size:11px}
+  .placements h3 {padding:14px}
+  .placements td strong {display:block}
+  .cardinal {grid-template-columns:repeat(2,1fr);row-gap:8px}
+  .cardinal span {font-size:14px}
+  #western-positions th:nth-child(2) {width:26%}
+  .cusps ol {gap:9px}
+  .cusps li {font-size:12px;gap:3px}
+  .pairs li {font-size:12px}
+  .drishti dd {font-size:13px}
+  .aspect-matrix th,.aspect-matrix td {height:26px}
+}
 @media(max-width:380px) {
   nav {gap:2px}
   nav button {font-size:14px;padding:0 4px}
@@ -191,10 +280,27 @@ footer pre {white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}
 @media print {
   :root {background:white}
   main.wrap {display:block;width:100%;padding:0}
-  header,aside,footer,#print {display:none}
+  header,aside,footer,.actions {display:none}
   .center,thead,thead th:nth-child(4),i,em,.center em {color:var(--ink);background:white}
   em,i {border:1px solid currentColor}
   .paper {break-inside:avoid}
+  .natal {display:block}
+  .natal section {margin-top:12px}
+  .natal section:not(.placements) {padding:10px}
+  .natal .pairs {grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+  .natal .pairs li {font-size:12px;padding:2px 0}
+  .aspect-matrix th,.aspect-matrix td {height:22px;font-size:12px}
+  .natal .cusps ol {grid-template-columns:repeat(3,1fr);gap:4px 20px}
+  .natal .cusps li,.drishti dl>div {padding:4px 0}
+  .natal .drishti dd {font-size:13px}
+  .placements h3 {padding:10px}
+  .placements button {text-decoration:none;padding:0}
+  .placements :is(td,th) {padding:3px 0;line-height:1.3}
+  .natal .wheel {max-width:450px}
+  .natal .divisions>div {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .natal tr,.pairs li,.drishti dl>div,.aspect-matrix {break-inside:avoid}
+  .natal thead th {color:var(--ink);background:white}
+  .inspect label {display:none}
   .angles {break-inside:auto}
   .angles tr,.nakshatra,.origins {break-inside:avoid}
   .ephemeris b {display:inline}

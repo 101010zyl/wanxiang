@@ -8,7 +8,9 @@ python app/build.py
 ```
 
 Open `bindings/target/Wanxiang.html` directly in a modern browser.
-Only that file is needed to run the viewer. The [builder](build.py)
+Four Pillars, Zi Wei and the built-in Sun and Moon comparison work
+with that file alone. Full natal calculations also require your local
+[DE440s file](#ephemeris-and-motion). The [builder](build.py)
 inlines the loader, WebAssembly bytes, styles and license notices from
 the local build. Keep the Cargo cache available until the build finishes.
 Rebuild the bindings first whenever the Rust code changes. The HTML
@@ -16,7 +18,8 @@ under `app/` is a template.
 
 The viewer runs in Chinese. Calculation uses no network or persistent
 application storage. An optional link opens JPL's download in a new tab.
-A saved printout contains the chart, its date and any displayed coordinates.
+Printouts and natal JSON exports include the birth time and any supplied
+coordinates. Handle those files as private information.
 The tabs have independent inputs. Editing a field clears the last result.
 Use the green button to calculate again or 载入示例 to restore the example.
 
@@ -52,7 +55,9 @@ Use the green button to calculate again or 载入示例 to restore the example.
   Each interval uses nominal ages. 小限 shows the first age in each
   palace and repeats every twelve years. The page assigns no switch
   dates.
-- **双黄道** compares geocentric positions in the tropical and Lahiri
+- **占星排盘** uses one time, zone and site for the comparison and
+  [both natal charts](#natal-charts). Choose 双黄道对照 to compare
+  geocentric positions in the tropical and Lahiri
   zodiacs. The default shows the Sun, Moon and [lunar nakshatra](../docs/nakshatra.md).
   A local DE440s file adds Mercury through Pluto and the motion of all
   ten bodies. Use a local date and time, zone or fixed offset as for
@@ -80,12 +85,71 @@ Use the green button to calculate again or 载入示例 to restore the example.
 The viewer uses the existing Rust operations through the web adapter.
 It displays structural results without interpretations.
 
+## Natal charts
+
+On 占星排盘 change 查看内容 to 西洋本命盘 or 印度本命盘. Supply both
+coordinates and choose the [local kernel](#ephemeris-and-motion).
+Click 排本命盘. To see how the same ray falls in two zodiacs, select
+an object with 查看黄经换算 or click its label on the diagram or in
+the table. The selected item starts at the Moon. Longitudes are
+truncated to 0.001°. All placements use the full precision of the
+[natal request](../bindings/README.md#natal-placements).
+
+### Western wheel
+
+Choose [whole sign, equal or Placidus](../docs/houses.md). The opening
+selection is whole sign with a 6° orb. Enter a common maximum orb
+from 0° to 10° for the [five major aspects](../docs/aspects.md).
+If Placidus has no solution, choose another system explicitly.
+
+The ascendant is at the left. Longitudes increase counterclockwise.
+Read the exact directions at the dots. Leader lines separate crowded
+labels. House sectors narrower than 14° omit the number on the wheel.
+The cusp list below always includes all twelve. Each hit appears once
+in the lower half of the aspect matrix and once in the accompanying
+list, which gives the angle, actual deviation and phase.
+
+For the opening Shanghai example (2000-01-01 20:00, 121.5° E,
+31.2° N), the Sun at 280.369° and Moon at 223.324° are about 2.955°
+from an exact sextile, separating. Whole sign starts the first house
+at 120° and gives houses 6 and 4. Equal houses start at the ascendant
+near 138.962° and give 5 and 3. The aspect stays the same.
+
+### Indian divisions
+
+Use the [Lahiri origin](../docs/astronomy.md) and select
+[mean or true lunar nodes](../docs/nodes.md). The initial choice is
+mean nodes with the [south Indian layout](../docs/varga.md).
+Switch to the north Indian layout to fix the houses instead of the
+signs. Both use the same D1 and D9 positions. Each counts its own
+rising sign as house 1. For the Shanghai example the rising signs are
+Cancer and Aquarius respectively. The Moon in Swati pada 4 occupies
+Libra in D1 and Pisces in D9, houses 4 and 2.
+
+The [D1 aspects](../docs/aspects.md#indian-full-graha-drishti)
+list the seven classical bodies as sources, the inclusive count
+from each, the target sign and house and any planets or nodes there.
+The two nodes have no outgoing aspects under this convention.
+
+### Replay an export
+
+Click 导出 JSON after a successful natal calculation. The file has
+`schema` equal to `wanxiang.natal.v1`, the compiled module's
+`wasm_sha256`, the `request` sent to the verified kernel handle and
+the unrounded `result` from its `ok` field. To replay in Python or
+JavaScript, serialize `request` and pass it to `kernel.calculate`
+with the original DE440s. Compare the parsed response's `ok` value
+with `result`. Keep the matching program build for exact reproduction.
+The layout, selected object, local file path and kernel bytes stay out
+of the export.
+
 ## Ephemeris and motion
 
 The built-in EPV00 / Moon98 approximation runs without a data file.
 Some local times at the start of 1900 fall outside its range. For JPL
 positions, download the original [de440s.bsp](https://ssd.jpl.nasa.gov/ftp/eph/planets/bsp/de440s.bsp)
-once, select 日月与行星 · DE440s under 星历 and choose that file.
+once. In the comparison select 日月与行星 · DE440s under 星历.
+Both natal charts show the file picker directly. Choose that file.
 The viewer checks the size (32,726,016 bytes) and the module verifies
 the contents locally. An invalid file stops the calculation. Switching
 models leaves the four angles unchanged.
@@ -125,6 +189,7 @@ The [tests](test_viewer.py) load the file in an offline browser context,
 watch for network attempts, exercise all three tabs, check recovery from
 clock errors, compare two instants one second apart at Lichun and test
 sign boundaries, mobile widths, print styles and file selection. The
-default tests need no JPL data. To also check all ten rows, motion
-near a station, Mercury's transit and the two directions above, set
-`DE440S` to the path of the original file before running the tests.
+default tests need no JPL data. Set `DE440S` to the original file's
+absolute path to exercise all ten rows, motion near a station, Mercury's
+transit, both natal modes, high-latitude recovery, crowded diagrams,
+point selection and the JSON downloads.

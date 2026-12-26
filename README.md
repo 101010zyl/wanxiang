@@ -12,14 +12,17 @@ For [Python, browser and Node callers](bindings/README.md), build the
 optional adapter from source. It exposes four pillars and ten-year
 periods, annotated charts, solar terms, calendar conversion and Zi Wei
 positions with optional birth-year transformations and age labels. Its JSON
-API also compares the tropical and Lahiri zodiacs.
+API also compares the tropical and Lahiri zodiacs, computes natal
+placements and searches for events.
 
 For an offline Chinese interface, [build the chart viewer](app/README.md).
 Open the generated HTML file directly in a browser. The viewer accepts
 civil birth details for Four Pillars and a separate +08 calendar date
 and hour branch for Zi Wei Dou Shu. Use the third tab to compare chart
 angles for one civil time and location. Omit both coordinates for geocentric
-positions alone. Load DE440s locally for ten bodies and their motion.
+positions alone. Load DE440s locally for ten bodies and their motion,
+the [Western wheel and Indian D1/D9 charts](app/README.md#natal-charts),
+and a JSON export of each natal calculation.
 
 ## Quick start
 

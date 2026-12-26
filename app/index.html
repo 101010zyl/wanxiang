@@ -16,7 +16,7 @@
   <nav aria-label="排盘类型">
     <button type="button" value="chart" aria-pressed="true">四柱八字</button>
     <button type="button" value="ziwei" aria-pressed="false">紫微斗数</button>
-    <button type="button" value="axes" aria-pressed="false">双黄道</button>
+    <button type="button" value="axes" aria-pressed="false">占星排盘</button>
   </nav>
   <span class="local">本地计算</span>
 </div></header>
@@ -76,19 +76,41 @@
       <button class="submit" type="submit" disabled>排紫微</button>
     </form>
     <form id="axes" autocomplete="off" hidden>
+      <label class="model">查看内容<select name="mode">
+        <option value="compare">双黄道对照</option>
+        <option value="western">西洋本命盘</option>
+        <option value="indian">印度本命盘 · D1 与 D9</option>
+      </select></label>
       <label>公历日期<input type="date" name="date" required min="1900-01-01" max="2052-12-31" value="2000-01-01"></label>
       <label>当地时间<input type="time" name="time" required step="1" value="20:00:00"></label>
       <label>时区或 UTC 偏移<input name="zone" required value="Asia/Shanghai" spellcheck="false" placeholder="Asia/Shanghai 或 +08:00"></label>
       <label>经度（东正西负）<input type="number" name="longitude" min="-180" max="180" step="any" value="121.5"></label>
       <label>纬度（北正南负）<input type="number" name="latitude" min="-90" max="90" step="any" value="31.2"></label>
-      <p class="hint">经纬度只用于计算四轴。不看四轴时，两项都可留空。</p>
-      <label class="model">星历<select name="ephemeris">
+      <p class="hint" id="coordinates">对照时可留空经纬度，略过四轴。本命盘需要两项坐标。</p>
+      <fieldset id="western-options" hidden disabled>
+        <legend>回归黄道</legend>
+        <label>宫制<select name="house_system">
+          <option value="whole_sign">整宫制</option><option value="equal">等宫制</option>
+          <option value="placidus">普拉西德制 · Placidus</option>
+        </select></label>
+        <label>相位容许度（0° 至 10°）<input type="number" name="aspect_orb_deg" min="0" max="10" step="any" value="6" required></label>
+      </fieldset>
+      <fieldset id="indian-options" hidden disabled>
+        <legend>恒星黄道 · Lahiri</legend>
+        <label>罗睺与计都<select name="node_model">
+          <option value="mean">平交点</option><option value="true">真交点</option>
+        </select></label>
+        <label>盘面布局<select name="layout">
+          <option value="south">南印 · 星座固定</option><option value="north">北印 · 宫位固定</option>
+        </select></label>
+      </fieldset>
+      <label class="model" id="source">星历<select name="ephemeris">
         <option value="builtin">日月 · 内置近似模型</option>
         <option value="de440s">日月与行星 · DE440s</option>
       </select></label>
       <div id="kernel" hidden>
         <label>选择 de440s.bsp<input type="file" name="kernel" accept=".bsp" disabled></label>
-        <p class="hint">在本地校验 JPL 原版文件（32,726,016 字节），显示十个天体的位置、黄经速度和顺逆行。<a href="https://ssd.jpl.nasa.gov/ftp/eph/planets/bsp/de440s.bsp" target="_blank" rel="noreferrer noopener">从 JPL 下载（需联网）</a></p>
+        <p class="hint">本命盘使用 JPL 原版星历（32,726,016 字节）。本地校验后可在各盘间复用。<a href="https://ssd.jpl.nasa.gov/ftp/eph/planets/bsp/de440s.bsp" target="_blank" rel="noreferrer noopener">从 JPL 下载（需联网）</a></p>
       </div>
       <button class="submit" type="submit" disabled>对照黄经</button>
     </form>
@@ -99,9 +121,12 @@
     <div id="report" hidden>
       <div class="heading">
         <div><h2 id="title"></h2><p id="subtitle"></p></div>
-        <button type="button" id="print" aria-label="打印排盘">
-          <svg aria-hidden="true" viewBox="0 0 24 24" width="17" stroke="currentColor" stroke-width="1.6" fill="none"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11h2"/></svg>打印
-        </button>
+        <div class="actions">
+          <button type="button" id="save" hidden title="文件含出生时间与地点，请妥善保管">导出 JSON</button>
+          <button type="button" id="print" aria-label="打印排盘">
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="17" stroke="currentColor" stroke-width="1.6" fill="none"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11h2"/></svg>打印
+          </button>
+        </div>
       </div>
       <div id="result"></div>
       <p id="rules"></p>

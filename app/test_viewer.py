@@ -1,5 +1,7 @@
 """Browser checks against the generated offline file. See README.md."""
 from pathlib import Path
+from hashlib import sha256
+import json
 import os
 import unittest
 
@@ -340,6 +342,160 @@ class Viewer(unittest.TestCase):
         self.submit()
         self.assertEqual(p.locator(".motion, .planets, .notice").count(), 0)
         self.assertIn("Moon98", self.text(".ephemeris"))
+
+    def test_visiting_natal_without_a_file_keeps_builtin_comparison(self):
+        p = self.page
+        p.click("nav [value=axes]")
+        for mode in ("western", "indian", "compare"):
+            p.select_option("#axes [name=mode]", mode)
+        self.assertEqual(p.input_value("#axes [name=ephemeris]"), "builtin")
+        self.submit()
+        self.assertIn("Moon98", self.text(".ephemeris"))
+
+    def test_natal_inputs_and_reset(self):
+        p = self.page
+        p.click("nav [value=axes]")
+        p.select_option("#axes [name=mode]", "western")
+        self.assertTrue(p.is_visible("#western-options"))
+        self.assertFalse(p.is_visible("#indian-options"))
+        self.submit()
+        self.assertIn("请先选择", self.text("#status"))
+        p.fill("#axes [name=longitude]", "")
+        p.fill("#axes [name=aspect_orb_deg]", "10.1")
+        self.assertEqual(p.locator("#axes :invalid").evaluate_all(
+            "xs => xs.filter(x => x.name).map(x => x.name)"), ["longitude", "aspect_orb_deg"])
+        p.select_option("#axes [name=mode]", "indian")
+        self.assertTrue(p.is_visible("#indian-options"))
+        self.assertTrue(p.is_disabled("#axes [name=aspect_orb_deg]"))
+        self.assertFalse(p.is_visible("#save"))
+        p.click("#example")
+        self.assertIn("Moon98", self.text(".ephemeris"))
+        self.assertFalse(p.is_visible("#kernel"))
+
+    def download_chart(self):
+        with self.page.expect_download() as event:
+            self.page.click("#save")
+        record = json.loads(event.value.path().read_bytes())
+        self.assertEqual(set(record), {"schema", "wasm_sha256", "request", "result"})
+        self.assertEqual(record["schema"], "wanxiang.natal.v1")
+        wasm = FILE.parent / "web/wanxiang_bindings_bg.wasm"
+        self.assertEqual(record["wasm_sha256"], sha256(wasm.read_bytes()).hexdigest())
+        return record
+
+    def check_natal_layout(self):
+        p = self.page
+        for width in (320, 390, 768, 1280):
+            p.set_viewport_size({"width":width, "height":820})
+            self.assertLessEqual(p.evaluate("document.body.scrollWidth"), width)
+            self.assertTrue(p.locator(".natal td,.natal th").evaluate_all(
+                "cells => cells.every(c => c.scrollWidth <= c.clientWidth + 1)"))
+        p.emulate_media(media="print")
+        self.assertFalse(p.is_visible("#save"))
+        self.assertTrue(p.is_visible(".placements"))
+        p.emulate_media(media="screen")
+
+    @unittest.skipUnless(os.environ.get("DE440S"), "set DE440S to the local JPL kernel")
+    def test_western_wheel_houses_and_aspects(self):
+        p = self.page
+        p.click("nav [value=axes]")
+        p.select_option("#axes [name=mode]", "western")
+        p.set_input_files("#axes [name=kernel]", os.environ["DE440S"])
+        for system, expected in [("whole_sign", [6,4]), ("equal", [5,3]), ("placidus", [5,3])]:
+            p.select_option("#axes [name=house_system]", system)
+            self.submit()
+            p.locator(".wheel").wait_for(timeout=15000)
+            record = self.download_chart()
+            result = record["result"]
+            self.assertEqual(record["request"]["western_natal"]["house_system"], system)
+            # The example's rising degree is 138.962°. Sun and Moon are at
+            # 280.369° and 223.324°. See docs/houses.md and docs/aspects.md.
+            self.assertEqual([b["house"] for b in result["bodies"][:2]], expected)
+            self.assertEqual(p.locator(".wheel [data-axis]").count(), 4)
+            self.assertEqual(p.locator(".wheel [data-house]").evaluate_all(
+                "xs => xs.map(x => +x.dataset.deg)"), result["cusps_deg"])
+            self.assertEqual(p.locator(".wheel [data-body]").evaluate_all(
+                "xs => xs.map(x => +x.dataset.deg)"), sorted(b["tropical_deg"] for b in result["bodies"]))
+            self.assertEqual(len(result["aspects"]), 10)
+            self.assertEqual(p.locator(".aspect-matrix [data-angle]").count(), 10)
+            self.assertEqual(p.locator(".wheel [data-aspect]").count(), 10)
+            self.assertIn("2.955° · 出相", self.text(".pairs li:first-child"))
+        p.click('.wheel [data-body="6"] text')
+        self.assertIn("土星", self.text("#insight"))
+        self.assertEqual(p.input_value("#point"), "6")
+        p.fill("#axes [name=aspect_orb_deg]", "0")
+        self.assertFalse(p.is_visible("#save"))
+        self.submit()
+        self.assertEqual(p.locator(".wheel [data-aspect]").count(), 0)
+        self.assertIn("没有主要相位", self.text(".pairs"))
+        self.check_natal_layout()
+        p.fill("#axes [name=latitude]", "75")
+        self.submit()
+        self.assertIn("Placidus", self.text("#status"))
+        self.assertFalse(p.is_visible("#save"))
+        p.select_option("#axes [name=house_system]", "equal")
+        self.submit()
+        self.assertTrue(p.is_visible(".wheel"))
+        p.click("nav [value=chart]")
+        self.assertFalse(p.is_visible("#save"))
+
+    @unittest.skipUnless(os.environ.get("DE440S"), "set DE440S to the local JPL kernel")
+    def test_indian_layout_and_nodes(self):
+        p = self.page
+        p.click("nav [value=axes]")
+        p.select_option("#axes [name=mode]", "indian")
+        p.set_input_files("#axes [name=kernel]", os.environ["DE440S"])
+        self.submit()
+        p.locator(".varga").first.wait_for(timeout=15000)
+        chart = self.download_chart()["result"]
+        # Lahiri Asc 115.109° and Moon 199.470°, docs/nakshatra.md.
+        for layout in ("south", "north"):
+            p.select_option("#axes [name=layout]", layout)
+            self.submit()
+            self.assertEqual(self.download_chart()["result"], chart)
+            for d, asc, moon in [("d1",4,4), ("d9",11,2)]:
+                board = p.locator(f'.varga[data-division={d}][data-layout={layout}]')
+                self.assertEqual(board.locator("g[data-house]").count(), 12)
+                self.assertEqual(board.locator("[data-point]").count(), 10)
+                self.assertEqual(board.locator(f'[data-house="1"][data-sign="{asc}"] [data-point=ascendant]').count(), 1)
+                self.assertEqual(board.locator(f'[data-house="{moon}"] [data-point="301"]').count(), 1)
+            self.assertEqual(p.locator(".drishti li").count(), 13)
+            self.check_natal_layout()
+        p.click('#indian-positions [data-body=rahu] button')
+        self.assertIn("罗睺", self.text("#insight"))
+        self.assertEqual(p.locator(".varga [data-point=rahu].selected").count(), 2)
+        p.select_option("#axes [name=node_model]", "true")
+        self.submit()
+        other = self.download_chart()["result"]
+        self.assertEqual(other["bodies"], chart["bodies"])
+        self.assertNotEqual(other["rahu"]["lahiri_deg"], chart["rahu"]["lahiri_deg"])
+        self.assertEqual(other["node_model"], "osculating_de440s")
+        p.select_option("#axes [name=mode]", "western")
+        self.submit()
+        self.assertEqual(self.download_chart()["result"]["bodies"][1]["tropical_deg"],
+                         chart["bodies"][1]["tropical_deg"])
+
+    @unittest.skipUnless(os.environ.get("DE440S"), "set DE440S to the local JPL kernel")
+    def test_crowded_north_chart_reuses_kernel_for_both_zodiacs(self):
+        p = self.page
+        p.set_viewport_size({"width":320, "height":820})
+        p.click("nav [value=axes]")
+        p.select_option("#axes [name=mode]", "indian")
+        p.select_option("#axes [name=layout]", "north")
+        p.fill("#axes [name=date]", "1962-02-05")
+        p.fill("#axes [name=time]", "08:00")
+        p.set_input_files("#axes [name=kernel]", os.environ["DE440S"])
+        self.submit()
+        # Seven classical bodies and mean Ketu in Lahiri Capricorn.
+        cell = p.locator('.varga[data-division="d1"] [data-house="12"][data-sign="10"]')
+        cell.wait_for(timeout=15000)
+        self.assertEqual(cell.locator("text[data-point]").count(), 8)
+        cell.locator("text[data-point=ketu]").click()
+        self.assertEqual(p.input_value("#point"), "ketu")
+        p.select_option("#axes [name=mode]", "compare")
+        self.assertEqual(p.input_value("#axes [name=ephemeris]"), "de440s")
+        self.submit()
+        self.assertEqual(p.locator(".planets tr").count(), 8)
+        self.assertFalse(p.is_visible("#save"))
 
     def test_axes_warnings_and_recovery(self):
         p = self.page
