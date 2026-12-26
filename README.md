@@ -265,6 +265,13 @@ Choose [mean or true lunar nodes](docs/nodes.md) with
 For a [lunar mansion and quarter](docs/nakshatra.md), pass the Moon's
 `lahiri_deg` to `astro::Nakshatra::from_sidereal`.
 
+For [tropical houses](docs/houses.md) call `epoch.houses(east, 51.5, system)`
+with `astro::HouseSystem::WholeSign` or `astro::HouseSystem::Equal`.
+For [D1 and D9](docs/nakshatra.md#d1-and-d9-placements) classify the
+Lahiri Ascendant and each sidereal position with `Nakshatra`.
+The [natal requests](bindings/README.md#natal-placements) combine
+these calculations with the local kernel in Python and WebAssembly.
+
 Wanxiang uses routines derived from licensed IAU SOFA software via
 sofars. SOFA does not provide or endorse Wanxiang. See the
 [astronomy notices](bindings/NOTICE-SOFARS.txt).

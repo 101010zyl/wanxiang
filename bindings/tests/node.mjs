@@ -96,5 +96,14 @@ if (process.env.DE440S) {
   assert.equal(pair.node_model, "osculating_de440s");
   assert.ok(Math.abs(pair.ascending.tropical_deg - 123.9540633243) < 1e-8);
   assert.equal(pair.tropical_motion, "retrograde");
+  const site = {birth:epoch, longitude:0, latitude:51.5};
+  const west = run({western_natal:{...site, house_system:"equal"}});
+  assert.equal(west.cusps_deg[0], west.tropical.ascendant);
+  assert.equal(west.bodies.length, 10);
+  const india = run({indian_natal:{...site, node_model:"true"}});
+  assert.equal(india.rahu.lahiri_deg, pair.ascending.lahiri_deg);
+  assert.equal(india.ketu.lahiri_deg, pair.descending.lahiri_deg);
+  assert.equal(india.bodies.length, 7);
+  assert.equal(india.ascendant.d9_house, 1);
   kernel.free();
 }

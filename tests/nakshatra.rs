@@ -11,6 +11,15 @@ fn all_quarters_include_only_their_lower_edge() {
             let end = f64::from(minutes + 200) / 60.0;
             for degrees in [start, start.next_up(), end.next_down()] {
                 let n = Nakshatra::from_sidereal(degrees).unwrap();
+                // First ninth of each sign per BPHS 6.12. Advance one sign per part.
+                let first = [1, 10, 7, 4, 1, 10, 7, 4, 1, 10, 7, 4];
+                let sign = minutes / 1800;
+                let part = (minutes % 1800) / 200;
+                assert_eq!(i32::from(n.rashi()), sign + 1);
+                assert_eq!(
+                    i32::from(n.navamsha()),
+                    (first[sign as usize] + part - 1) % 12 + 1
+                );
                 assert_eq!((n.number(), n.pada()), (number, pada), "{degrees}°");
             }
         }
@@ -51,4 +60,27 @@ fn names_follow_the_panchang_order() {
          Jyeshtha, Mula, Purva Ashadha, Uttara Ashadha, Shravana, Dhanishtha, Shatabhisha, \
          Purva Bhadrapada, Uttara Bhadrapada, Revati"
     );
+}
+
+#[test]
+fn each_chart_counts_houses_from_its_own_ascendant() {
+    // Rao, Vedic Astrology, §6.2.9, example 16, using Gemini as the rising sign.
+    let asc = Nakshatra::from_sidereal(71.0).unwrap();
+    let body = Nakshatra::from_sidereal(229.0).unwrap();
+    assert_eq!((asc.navamsha(), body.navamsha()), (10, 9));
+    assert_eq!((body.rashi_house(asc), body.navamsha_house(asc)), (6, 12));
+
+    let quarters =
+        (0..108).map(|i| Nakshatra::from_sidereal(f64::from(200 * i + 100) / 60.0).unwrap());
+    for asc in quarters.clone() {
+        for point in quarters.clone() {
+            for (house, start, sign) in [
+                (point.rashi_house(asc), asc.rashi(), point.rashi()),
+                (point.navamsha_house(asc), asc.navamsha(), point.navamsha()),
+            ] {
+                assert!((1..=12).contains(&house));
+                assert_eq!((start + house - 2) % 12 + 1, sign);
+            }
+        }
+    }
 }

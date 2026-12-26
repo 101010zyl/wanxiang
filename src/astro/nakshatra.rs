@@ -35,6 +35,26 @@ impl Nakshatra {
         self.0 % 4 + 1
     }
 
+    /// D1 sign, from Aries (1) to Pisces (12).
+    pub const fn rashi(self) -> u8 {
+        self.0 / 9 + 1
+    }
+
+    /// D9 sign in the Parashari sequence, from Aries (1) to Pisces (12).
+    pub const fn navamsha(self) -> u8 {
+        self.0 % 12 + 1
+    }
+
+    /// Whole-sign house in D1, counting from the sidereal ascendant.
+    pub const fn rashi_house(self, ascendant: Self) -> u8 {
+        (self.rashi() + 12 - ascendant.rashi()) % 12 + 1
+    }
+
+    /// Whole-sign house in D9, counting from the ascendant's own D9 sign.
+    pub const fn navamsha_house(self, ascendant: Self) -> u8 {
+        (self.navamsha() + 12 - ascendant.navamsha()) % 12 + 1
+    }
+
     /// Romanized display name. Use [Self::number] to identify the nakshatra.
     pub fn name(self) -> &'static str {
         const NAMES: [&str; 27] = [

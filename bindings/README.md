@@ -87,6 +87,8 @@ Do not send positional arrays, duplicate keys or host date objects.
 | `mean_nodes` | Same input as `luminaries` | IERS mean ascending and descending lunar nodes and rates |
 | `true_nodes` | Same input as `luminaries`, verified handle required | Osculating lunar nodes and rates |
 | `planets` | Same input as `luminaries`, verified handle required | Ten directions, rates and motions, lunar mansion and quarter |
+| `western_natal` | Birth, site, house system and verified handle | Tropical angles, cusps, ten signs and houses |
+| `indian_natal` | Birth, site, node model and verified handle | Lahiri angles, D1 and D9 for seven bodies, Rahu, Ketu and Ascendant |
 | `to_lunar` | Gregorian `YYYY-MM-DD` | Integer `year`, `month`, `day` and boolean `leap` |
 | `to_gregorian` | The four fields returned by `to_lunar` | Gregorian `YYYY-MM-DD` |
 | `terms` | Gregorian year as an integer | 24 entries ordered from Xiaohan, each with integer `longitude` in degrees and `unix_seconds` |
@@ -199,8 +201,8 @@ and `latitude_deg`. The example gives lunar `nakshatra`
 The module's `calculate` always uses `builtin` for this request. For
 `de440s`, load the [original kernel](../docs/luminaries.md) once and
 reuse the handle. It owns a verified copy. Invalid bytes return
-`None` or `undefined`. A handle accepts `luminaries`, `planets` and the two
-lunar node requests. No automatic model substitution occurs. An unavailable time returns `outside_ephemeris`.
+`None` or `undefined`. A handle accepts `luminaries`, `planets`, both
+lunar node requests and both natal placement requests. No automatic model substitution occurs. An unavailable time returns `outside_ephemeris`.
 
 ```python
 from pathlib import Path
@@ -263,6 +265,37 @@ and `descending` is Ketu. Each position has `tropical_deg`,
 `tropical_deg_per_day`, `lahiri_deg_per_day`, `tropical_motion` and
 `lahiri_motion` at the top level. At J2000 TT, the tropical ascending
 node is about 125.040685° for the mean and 123.954063° for the true model.
+
+### Natal placements
+
+Use `kernel.calculate` with the verified DE440s handle. Both requests
+take a `birth` object exactly as in `planets`, including optional
+`corrections`, plus east longitude and geodetic latitude as in `axes`.
+A valid request without a handle returns `ephemeris_required`.
+Supply the choice explicitly. No house system or node model is assumed.
+
+```json
+{"western_natal":{"birth":{"local":"2000-01-01T12:00:00","zone":{"offset_seconds":0}},"longitude":0,"latitude":51.5,"house_system":"equal"}}
+```
+
+Choose [`whole_sign` or `equal`](../docs/houses.md). The result adds
+`tropical` angles, `house_system` and the twelve `cusps_deg` to the
+`planets` response. Each body adds `sign` and `house` from its tropical
+longitude. The Moon's `nakshatra` retains its Lahiri meaning.
+
+```json
+{"indian_natal":{"birth":{"local":"2000-01-01T12:00:00","zone":{"offset_seconds":0}},"longitude":0,"latitude":51.5,"node_model":"mean"}}
+```
+
+Choose `mean` or `true` for both nodes. The output identifies the full
+`node_model` as in the node requests. It includes the time, offset and
+ephemeris metadata, `lahiri` angles and seven `bodies` from the Sun through
+Saturn in `planets` order. Each of `rahu` and `ketu` has its own position
+plus the shared rates and motions. Every body, both nodes and
+`ascendant` have a `nakshatra` object, `d1_sign`, `d1_house`, `d9_sign`
+and `d9_house` from [Lahiri longitudes](../docs/nakshatra.md#d1-and-d9-placements).
+Each division counts its own rising sign as house 1. In both requests
+signs run from Aries (1) to Pisces (12) and houses from 1 to 12.
 
 ### Zi Wei Dou Shu
 

@@ -100,8 +100,10 @@ time and location uncertainty before relying on an axis near grazing.
 ## Paired zodiac origins
 
 `axes` returns tropical longitudes in [0°, 360°). `lahiri_axes`
-subtracts `lahiri_deg()` from each of those same directions and wraps
-again. This is a scalar origin shift on the ecliptic of date. It does
+subtracts `lahiri_deg()` from the Ascendant and Midheaven and wraps
+again. In either zodiac compute the opposite directions from these
+normalized values so the Descendant agrees exactly with the seventh
+[equal-house cusp](houses.md). This is a scalar origin shift on the ecliptic of date. It does
 not rotate to the orbital plane of another epoch.
 
 Our convention follows the [IAE revised value and scalar

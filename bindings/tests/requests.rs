@@ -467,3 +467,39 @@ fn lunar_node_model_is_explicit() {
         json!({"error":"invalid_request"})
     );
 }
+
+#[test]
+fn natal_placements_require_named_site_birth_and_method() {
+    let birth = json!({"local":"2000-01-01T12:00:00","zone":{"offset_seconds":0}});
+    let invalid = json!({"error":"invalid_request"});
+    for (op, key, choices) in [
+        ("western_natal", "house_system", ["whole_sign", "equal"]),
+        ("indian_natal", "node_model", ["mean", "true"]),
+    ] {
+        let mut site = json!({"birth":birth,"longitude":0,"latitude":51.5});
+        assert_eq!(get(json!({op:site})), invalid);
+        for choice in choices {
+            site[key] = json!(choice);
+            assert_eq!(get(json!({op:site})), json!({"error":"ephemeris_required"}));
+        }
+        for bad in [
+            Value::Null,
+            json!(1),
+            json!("unknown"),
+            json!({(choices[0]):null}),
+        ] {
+            site[key] = bad;
+            assert_eq!(get(json!({op:site})), invalid);
+        }
+        site[key] = json!(choices[0]);
+        site["birth"] = json!(["2000-01-01T12:00:00",{"offset_seconds":0}]);
+        assert_eq!(get(json!({op:site})), invalid);
+        site["birth"] = birth.clone();
+        site["birth"]["corrections"] = Value::Null;
+        assert_eq!(get(json!({op:site})), invalid);
+        site["birth"] = birth.clone();
+        site["unexpected"] = json!(true);
+        assert_eq!(get(json!({op:site})), invalid);
+        assert_eq!(get(json!({op:[birth,0,51.5,choices[0]]})), invalid);
+    }
+}

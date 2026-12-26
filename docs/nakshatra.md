@@ -32,3 +32,31 @@ value stays in the earlier quarter. Non-finite values and angles outside
 [pac]: https://packolkata.imd.gov.in/panchang/en/explanation
 [order]: https://packolkata.imd.gov.in/panchang/en/nakshatra_division
 [drik]: https://www.drikpanchang.com/tutorials/nakshatra/nakshatra.html
+
+## D1 and D9 placements
+
+Use the same sidereal origin for every point and for the Ascendant.
+For a zero-based quarter index k, `rashi()` gives the D1 sign
+`floor(k / 9) + 1`. The [Parashari rule, chapter 6 verse 12][bphs]
+starts the nine parts of each movable, fixed or dual sign at the first,
+ninth or fifth sign respectively, counting from that sign. This gives
+Aries, Capricorn, Libra and Cancer as the first four starting signs.
+The sequence continues one sign per quarter around the zodiac, so
+`navamsha()` gives the D9 sign `(k % 12) + 1`. Both use Aries = 1
+through Pisces = 12. At exactly 10° the fourth part of Aries starts
+and D9 is Cancer. Classify each longitude at full precision.
+An opposite point can round onto a boundary when its partner is
+just below the opposite boundary.
+
+For whole-sign houses use `point.rashi_house(asc)` and
+`point.navamsha_house(asc)`, where both arguments come from
+`Nakshatra::from_sidereal`. Count forward from the Ascendant's sign
+in the **same division** as house 1. For example, use the two
+[longitudes in Rao's Example 16][rao] as a synthetic pair.
+A rising longitude of 71° gives Gemini in D1 and Capricorn in D9.
+A point at 229° gives Scorpio in D1 (house 6) and Sagittarius in D9
+(house 12). These methods return signs and houses only. The
+nakshatra and pada describe the original longitude.
+
+[bphs]: https://enjoylearningsanskrit.com/scriptures/parashara/chapter-6/verse-12/
+[rao]: https://vedicastrologer.org/articles/vedic_astro_textbook.pdf#page=67

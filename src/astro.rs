@@ -26,10 +26,12 @@ use sofars::{
 };
 
 mod delta_t;
+mod houses;
 mod luminaries;
 mod nakshatra;
 mod nodes;
 mod spk;
+pub use houses::{HouseSystem, Houses, zodiac_sign};
 pub use luminaries::{Body, Luminaries, Motion, Planet, Position};
 pub use nakshatra::Nakshatra;
 pub use nodes::LunarNodes;
@@ -119,6 +121,26 @@ pub struct Axes {
 fn wrap(degrees: f64) -> f64 {
     let angle = degrees.rem_euclid(360.0);
     if angle == 360.0 { 0.0 } else { angle }
+}
+
+// Both arguments are in [0, 360). Subtract before rounding at a wrap.
+fn advance(angle: f64, offset: f64) -> f64 {
+    if angle >= 360.0 - offset {
+        angle - (360.0 - offset)
+    } else {
+        wrap(angle + offset)
+    }
+}
+
+impl Axes {
+    fn from_angles(ascendant: f64, midheaven: f64) -> Self {
+        Self {
+            ascendant,
+            descendant: advance(ascendant, 180.0),
+            midheaven,
+            imum_coeli: advance(midheaven, 180.0),
+        }
+    }
 }
 
 impl Epoch {
@@ -222,12 +244,10 @@ impl Epoch {
     pub fn lahiri_axes(self, longitude: f64, latitude_deg: f64) -> Result<Axes, Error> {
         let tropical = self.axes(longitude, latitude_deg)?;
         let zero = self.lahiri_deg();
-        Ok(Axes {
-            ascendant: wrap(tropical.ascendant - zero),
-            descendant: wrap(tropical.descendant - zero),
-            midheaven: wrap(tropical.midheaven - zero),
-            imum_coeli: wrap(tropical.imum_coeli - zero),
-        })
+        Ok(Axes::from_angles(
+            wrap(tropical.ascendant - zero),
+            wrap(tropical.midheaven - zero),
+        ))
     }
 }
 
@@ -246,12 +266,7 @@ fn intersections(local: f64, latitude: f64, tilt: f64) -> Result<Axes, Error> {
     }
     let asc = a.atan2(-b).to_degrees() + if east < 0.0 { 180.0 } else { 0.0 };
     let mc = s.atan2(c * ce).to_degrees();
-    Ok(Axes {
-        ascendant: wrap(asc),
-        descendant: wrap(asc + 180.0),
-        midheaven: wrap(mc),
-        imum_coeli: wrap(mc + 180.0),
-    })
+    Ok(Axes::from_angles(wrap(asc), wrap(mc)))
 }
 
 #[cfg(test)]

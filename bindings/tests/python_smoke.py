@@ -87,3 +87,14 @@ if "DE440S" in os.environ:
     assert pair["node_model"] == "osculating_de440s"
     assert abs(pair["ascending"]["tropical_deg"] - 123.9540633243) < 1e-8
     assert pair["tropical_motion"] == "retrograde"
+    site = dict(birth=epoch, longitude=0, latitude=51.5)
+    west = json.loads(kernel.calculate(json.dumps(dict(western_natal=dict(
+        site, house_system="whole_sign")))))["ok"]
+    assert west["cusps_deg"][0] == 30 * int(west["tropical"]["ascendant"] / 30)
+    assert len(west["bodies"]) == 10
+    india = json.loads(kernel.calculate(json.dumps(dict(indian_natal=dict(
+        site, node_model="mean")))))["ok"]
+    assert india["rahu"]["lahiri_deg"] == mean["ascending"]["lahiri_deg"]
+    assert india["ketu"]["lahiri_deg"] == mean["descending"]["lahiri_deg"]
+    assert len(india["bodies"]) == 7
+    assert india["ascendant"]["d1_house"] == india["ascendant"]["d9_house"] == 1
