@@ -96,6 +96,8 @@ pub enum Error {
     OutsideEphemeris,
     /// Input denotes a leap second.
     LeapSecond,
+    /// TT instant between the historical clock and UTC at the start of 1972.
+    ClockGap,
     /// No such IANA identifier in this database.
     UnknownZone,
     /// A local clock jumped forward over the requested time.
@@ -118,6 +120,7 @@ impl std::fmt::Display for Error {
             Self::InvalidEphemeris => "expected the original JPL DE440s kernel",
             Self::OutsideEphemeris => "time outside the selected ephemeris",
             Self::LeapSecond => "leap-second input is unsupported",
+            Self::ClockGap => "no civil label at the 1972 time model change",
             Self::NonexistentTime => "time is in a local clock gap",
             Self::UnknownZone => "unknown IANA time zone",
             Self::AmbiguousTime => "time occurs twice, supply a resolved offset",

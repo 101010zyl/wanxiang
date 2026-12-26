@@ -70,6 +70,51 @@ adding up to 64.184 s. Millisecond storage does not imply millisecond
 accuracy. Close to a grazing horizon even this interpolation can
 change the selected intersection.
 
+## Event time
+
+`Epoch::tt_seconds()` gives seconds since 2000-01-01 12:00:00 TT for
+[event searches](events.md). To display an event, first recover the
+Greenwich label with `astro::clock_from_tt`. This inverts the automatic
+clock over 1900-01-01 00:00 TT through 2053-01-01 00:00 TT, end
+exclusive. It returns a zero-offset `DateTime<FixedOffset>`. TT zero
+corresponds to 2000-01-01 11:58:55.816 UTC. The conversion requires
+no planetary kernel and uses no corrections from a birth record.
+
+With the `iana` feature, parse an IANA name as `Tz` and call
+`zone.at(instant)`. It keeps the instant and uses the offset in force
+at the event. The *resulting* local year must be 1900–2052. For a
+known fixed offset use `instant.with_timezone(&offset)`. Keep offsets
+in whole seconds, including historical values such as +08:05:43 in
+Shanghai in 1900 under the bundled data. Historical profiles of the
+same tzdb version can differ. For Chicago on 2024-11-03, 06:30 and
+07:30 UTC both project to 01:30, at −05 and −06 respectively. Pass
+the resolved offset to select that occurrence on input.
+
+### Clock boundaries
+
+For each ordinary Unix second `s`, its TT start is `s − 946728000`
+plus the correction at that second, rounded to binary64. The correction
+is ΔT before 1972 and [TAI−UTC + 32.184 s](https://aa.usno.navy.mil/faq/TT)
+after the switch. Search for the last start at or before the requested
+TT. Invert the linear historical interpolation within that second or
+subtract the constant UTC correction. If the old rule ends before the
+next start, the intervening TT values have no supported clock label.
+
+| Interval, start inclusive and end exclusive | Result |
+| --- | --- |
+| At 1972-01-01, add 42.128 + 0.093 × 5/28 s to the nominal midnight for the old limit, and 42.184 s for the new start | `Error::ClockGap` for about 39.4 ms, caused by the model change |
+| A positive [leap second](https://tf.nist.gov/pubs/bulletin/leapsecond.htm), e.g. from 536500868.184 through just before 536500869.184 TT seconds at the end of 2016 | `Error::LeapSecond` |
+| Outside the TT search dates, including nonfinite input | `Error::OutOfRange` |
+
+Preserve the original TT value for numerical work. On input the
+last nanoseconds can round to the next clock second. Cap the result
+at the preceding representable TT value to retain second ownership.
+On output round to nanoseconds within the recovered second. At the
+earliest dates binary64 spacing reaches about 477 ns, so the extra
+step can make a round trip differ by more than half a microsecond.
+The split Unix timestamp retains the original civil precision on input.
+This rounding is separate from the uncertainty in ΔT or the event model.
+
 ## Find both intersections
 
 Take Greenwich apparent sidereal time from `gst06` and the

@@ -12,6 +12,7 @@ of date conversion from birth times.
 | --- | --- | --- |
 | Pillars and zone resolution | [Calculation](docs/calculation.md), [term times](docs/ephemeris.md) | `cargo test --locked --features iana --test pillars` |
 | Earth rotation, four angles and zodiac origins | [Astronomy](docs/astronomy.md) | `cargo test --locked --features astro --lib --test astro` |
+| Event time and local labels | [Time conversion](docs/astronomy.md#event-time) | `cargo test --locked --all-features --test astro` |
 | Geocentric positions, motion and lunar mansions | [Positions](docs/luminaries.md), [nakshatra](docs/nakshatra.md) | `cargo test --locked --features astro --test luminaries --test nakshatra` |
 | Houses and divisional placements | [Houses](docs/houses.md), [D1 and D9](docs/nakshatra.md) | `cargo test --locked --features astro --test houses --test nakshatra` |
 | Western major aspects and D1 graha drishti | [Aspects](docs/aspects.md) | `cargo test --locked --features astro --test aspects` |

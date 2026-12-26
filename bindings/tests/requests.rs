@@ -5,6 +5,42 @@ fn get(q: Value) -> Value {
     serde_json::from_str(&calculate(&q.to_string())).unwrap()
 }
 
+#[test]
+fn event_time_keeps_the_offset_at_each_occurrence() {
+    let chicago = json!({"iana":"America/Chicago"});
+    let label = "2024-11-03T01:30:00";
+    assert_eq!(
+        get(json!({"to_tt":{"local":label,"zone":chicago}}))["error"],
+        "ambiguous_time"
+    );
+    let mut moments = Vec::new();
+    for offset in [-18000, -21600] {
+        let instant = get(json!({"to_tt":{"local":label,"zone":{"offset_seconds":offset}}}));
+        let tt = &instant["ok"]["tt_seconds"];
+        let inverse = get(json!({"from_tt":{"zone":chicago,"tt_seconds":tt}}));
+        assert_eq!(inverse, instant);
+        moments.push(tt.as_f64().unwrap());
+    }
+    assert_eq!(moments[1] - moments[0], 3600.0);
+    for (tt, err) in [
+        (63_072_000. - 946_728_000. + 42.16, "clock_gap"),
+        (1_483_228_800. - 946_728_000. + 68.5, "leap_second"),
+        (-3_155_716_800., "out_of_range"),
+    ] {
+        assert_eq!(
+            get(json!({"from_tt":{"zone":chicago,"tt_seconds":tt}}))["error"],
+            err
+        );
+    }
+    for request in [
+        json!({"from_tt":{"zone":chicago,"tt_seconds":0,"corrections":{}}}),
+        json!({"from_tt":[0,chicago]}),
+        json!({"to_tt":{"local":label,"zone":chicago,"corrections":null}}),
+    ] {
+        assert_eq!(get(request), json!({"error":"invalid_request"}));
+    }
+}
+
 fn chart(time: &str) -> Value {
     json!({"chart":{"local":time, "zone":{"offset_seconds":28800},
                     "clock":"civil","boundary":"split"}})

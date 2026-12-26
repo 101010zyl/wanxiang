@@ -26,6 +26,7 @@ use sofars::{
 };
 
 mod aspects;
+mod clock;
 mod delta_t;
 mod events;
 mod houses;
@@ -36,6 +37,7 @@ mod spk;
 mod transits;
 mod vimshottari;
 pub use aspects::{Aspect, AspectPhase, Drishti, major_aspect};
+pub use clock::clock_from_tt;
 pub use events::{EventKind, LongitudeEvent};
 pub use houses::{HouseSystem, Houses, zodiac_sign};
 pub use luminaries::{Body, Luminaries, Motion, Planet, Position};
@@ -67,32 +69,39 @@ pub struct TimeEstimate {
     pub model: TimeModel,
 }
 
+fn delta_t_seconds(seconds: i64, nanos: u32) -> f64 {
+    // The table extends past both year limits to cover every legal offset.
+    let elapsed = seconds - delta_t::START;
+    let i = (elapsed / delta_t::STEP) as usize;
+    let fraction =
+        ((elapsed % delta_t::STEP) as f64 + f64::from(nanos) * 1e-9) / delta_t::STEP as f64;
+    let a = delta_t::MILLIS[i];
+    let b = delta_t::MILLIS[i + 1];
+    (f64::from(a) + fraction * f64::from(b - a)) / 1000.0
+}
+
+fn tt_minus_utc(date: crate::NaiveDate) -> Result<f64, Error> {
+    let tai = dat(date.year(), date.month() as i32, date.day() as i32, 0.0)
+        .map_err(|_| Error::InvalidTimeCorrection)?;
+    Ok(tai + 32.184)
+}
+
 /// Estimate clock corrections without consulting the system or network.
 /// For observational work supply corrections directly to [Epoch::new].
 pub fn estimate_time(instant: DateTime<FixedOffset>) -> Result<TimeEstimate, Error> {
     solar::civil_time(instant)?;
-    // The table extends past both year limits to cover every legal offset.
-    let elapsed = instant.timestamp() - delta_t::START;
-    let i = (elapsed / delta_t::STEP) as usize;
-    let fraction = ((elapsed % delta_t::STEP) as f64
-        + f64::from(instant.timestamp_subsec_nanos()) * 1e-9)
-        / delta_t::STEP as f64;
-    let a = delta_t::MILLIS[i];
-    let b = delta_t::MILLIS[i + 1];
-    let delta_t_seconds = (f64::from(a) + fraction * f64::from(b - a)) / 1000.0;
+    let delta_t_seconds = delta_t_seconds(instant.timestamp(), instant.timestamp_subsec_nanos());
     // Interpolate the smooth ΔT, then apply any leap at its exact UTC date.
     let date = instant.naive_utc().date();
     let (ut1_minus_clock_seconds, model) = if date.year() < 1972 {
         (0.0, TimeModel::Historical)
     } else {
-        let tai = dat(date.year(), date.month() as i32, date.day() as i32, 0.0)
-            .map_err(|_| Error::InvalidTimeCorrection)?;
         let model = if (date.year(), date.month()) >= (2025, 7) {
             TimeModel::Projected
         } else {
             TimeModel::Estimated
         };
-        (tai + 32.184 - delta_t_seconds, model)
+        (tt_minus_utc(date)? - delta_t_seconds, model)
     };
     Ok(TimeEstimate {
         ut1_minus_clock_seconds,
@@ -106,6 +115,7 @@ pub fn estimate_time(instant: DateTime<FixedOffset>) -> Result<TimeEstimate, Err
 pub struct Epoch {
     midnight: f64,
     tt: f64,
+    tt_seconds: f64,
     ut1: f64,
     gast: f64,
     tilt: f64,
@@ -172,15 +182,17 @@ impl Epoch {
             seconds.rem_euclid(86400) as f64 + f64::from(instant.timestamp_subsec_nanos()) * 1e-9;
         let ut1 = (elapsed + ut1_minus_clock_seconds) / DAYSEC;
         let tt = ut1 + delta_t_seconds / DAYSEC;
-        Ok(Self::from_days(midnight, ut1, tt))
+        let tt_seconds = clock::to_tt(instant, ut1_minus_clock_seconds + delta_t_seconds);
+        Ok(Self::from_days(midnight, ut1, tt, tt_seconds))
     }
 
-    fn from_days(midnight: f64, ut1: f64, tt: f64) -> Self {
+    fn from_days(midnight: f64, ut1: f64, tt: f64, tt_seconds: f64) -> Self {
         let (dpsi, deps, eps, _, _, _, _, rotation) = pn06a(midnight, tt);
         Self {
             ut1,
             midnight,
             tt,
+            tt_seconds,
             gast: gst06(midnight, ut1, midnight, tt, &rotation),
             tilt: eps + deps,
             dpsi,
@@ -191,7 +203,12 @@ impl Epoch {
     fn motion_epochs(self) -> [Self; 2] {
         [-60.0, 60.0].map(|seconds| {
             let dt = seconds / DAYSEC;
-            Self::from_days(self.midnight, self.ut1 + dt, self.tt + dt)
+            Self::from_days(
+                self.midnight,
+                self.ut1 + dt,
+                self.tt + dt,
+                self.tt_seconds + seconds,
+            )
         })
     }
 
@@ -223,7 +240,7 @@ impl Epoch {
 
     /// Continuous TT seconds since 2000-01-01 12:00:00 TT.
     pub fn tt_seconds(self) -> f64 {
-        (self.midnight - DJ00) * DAYSEC + self.tt * DAYSEC
+        self.tt_seconds
     }
 
     /// Geocentric TDB seconds from J2000.0 for a planetary ephemeris.

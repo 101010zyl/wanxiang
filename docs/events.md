@@ -12,6 +12,8 @@ both rate samples. A constant correction can create false crossings.
 
 `start` and `end` are **TT seconds since 2000-01-01 12:00:00 TT**.
 Use `epoch.tt_seconds()` after resolving a [civil time](astronomy.md).
+For local display use [the event's clock and zone](astronomy.md#event-time).
+Keep the original TT value to sort events or split the search.
 UTC labels, Unix seconds and TDB seconds have different meanings.
 The interval must have positive length of at most 366 × 86,400 seconds,
 from 1900-01-01 00:00 TT through 2053-01-01 00:00 TT as an exclusive

@@ -154,3 +154,129 @@ fn estimates_cover_civil_offsets_and_interpolate_delta_t() {
     assert!((midnight.delta_t_seconds - 63.8285221).abs() < 0.01);
     assert_eq!(at("2000-01-01T08:00:00+08:00"), midnight);
 }
+
+fn automatic_tt(at: DateTime<FixedOffset>) -> f64 {
+    let t = wanxiang::astro::estimate_time(at).unwrap();
+    Epoch::new(at, t.ut1_minus_clock_seconds, t.delta_t_seconds)
+        .unwrap()
+        .tt_seconds()
+}
+
+#[test]
+fn inverse_tt_keeps_the_clock_second() {
+    use wanxiang::astro::clock_from_tt;
+    assert_eq!(clock_from_tt(0.), Ok(birth("2000-01-01T11:58:55.816Z")));
+    for label in [
+        "1900-01-01T00:00:02.123456789Z",
+        "1901-02-07T23:59:59.999999999Z",
+        "1969-12-31T23:59:59.999999999Z",
+        "1971-12-31T23:59:59.999999999Z",
+        "1972-01-01T00:00:00Z",
+        "2000-01-01T11:58:55.816Z",
+        "2000-01-01T12:00:00.000000001Z",
+        "2017-01-01T07:59:59.999999999+08:00",
+        "2025-07-01T00:00:00Z",
+        "2052-12-31T23:58:50.123456789Z",
+    ] {
+        let input = birth(label);
+        let actual = clock_from_tt(automatic_tt(input)).unwrap();
+        assert_eq!(actual.offset().local_minus_utc(), 0);
+        assert_eq!(actual.timestamp(), input.timestamp(), "{label}");
+        // At the last nanosecond we may need one extra binary64 step
+        // below the rounded end of the second. See docs/astronomy.md.
+        assert!(
+            actual
+                .timestamp_subsec_nanos()
+                .abs_diff(input.timestamp_subsec_nanos())
+                < 1000,
+            "{label}"
+        );
+    }
+    for bad in [
+        f64::NAN,
+        f64::INFINITY,
+        (-3_155_716_800_f64).next_down(),
+        1_672_574_400.,
+    ] {
+        assert_eq!(clock_from_tt(bad), Err(Error::OutOfRange));
+    }
+    for edge in [-3_155_716_800., 1_672_574_400_f64.next_down()] {
+        assert!(clock_from_tt(edge).is_ok());
+    }
+}
+
+#[test]
+fn inverse_tt_distinguishes_the_model_seam_and_leap_seconds() {
+    use wanxiang::astro::clock_from_tt;
+    // The previous clock rule applies until the new midnight. See docs/astronomy.md.
+    let seam = birth("1972-01-01T00:00:00Z");
+    let edge = |at: DateTime<FixedOffset>, before: f64, after: f64, error| {
+        let base = (at.timestamp() - 946_728_000) as f64;
+        let (a, b) = (base + before, base + after);
+        assert_eq!(
+            clock_from_tt(a.next_down()).unwrap().timestamp(),
+            at.timestamp() - 1
+        );
+        for tt in [a, (a + b) / 2., b.next_down()] {
+            assert_eq!(clock_from_tt(tt), Err(error));
+        }
+        assert_eq!(clock_from_tt(b), Ok(at));
+        assert_eq!(automatic_tt(at), b);
+    };
+    edge(seam, 42.128 + 0.093 * 5. / 28., 42.184, Error::ClockGap);
+    // Effective UTC midnights after each positive leap in the IERS schedule.
+    for (i, d) in [
+        "1972-07", "1973-01", "1974-01", "1975-01", "1976-01", "1977-01", "1978-01", "1979-01",
+        "1980-01", "1981-07", "1982-07", "1983-07", "1985-07", "1988-01", "1990-01", "1991-01",
+        "1992-07", "1993-07", "1994-07", "1996-01", "1997-07", "1999-01", "2006-01", "2009-01",
+        "2012-07", "2015-07", "2017-01",
+    ]
+    .iter()
+    .enumerate()
+    {
+        let at = birth(&format!("{d}-01T00:00:00Z"));
+        edge(at, 42.184 + i as f64, 43.184 + i as f64, Error::LeapSecond);
+    }
+}
+
+#[test]
+#[cfg(feature = "iana")]
+fn project_instants_through_civil_changes() {
+    use wanxiang::{Tz, astro::clock_from_tt};
+    let chicago: Tz = "America/Chicago".parse().unwrap();
+    let project = |date| {
+        chicago
+            .at(clock_from_tt(automatic_tt(birth(date))).unwrap())
+            .unwrap()
+    };
+    let a = project("2024-11-03T06:30:00Z");
+    let b = project("2024-11-03T07:30:00Z");
+    assert_eq!(a.naive_local(), b.naive_local());
+    assert_eq!(a.offset().local_minus_utc(), -18000);
+    assert_eq!(b.offset().local_minus_utc(), -21600);
+    assert_eq!((b - a).num_seconds(), 3600);
+    let before = project("2024-03-10T07:59:59.999999999Z");
+    let after = project("2024-03-10T08:00:00Z");
+    assert_eq!(
+        before.naive_local().format("%H:%M:%S").to_string(),
+        "01:59:59"
+    );
+    assert_eq!(
+        after.naive_local().format("%H:%M:%S").to_string(),
+        "03:00:00"
+    );
+    assert_eq!(
+        chicago.at(birth("1900-01-01T00:00:00Z")),
+        Err(Error::OutOfRange)
+    );
+    assert!(chicago.at(birth("2053-01-01T00:00:00Z")).is_ok());
+    assert_eq!(
+        chicago.at(birth("2016-12-31T23:59:60Z")),
+        Err(Error::LeapSecond)
+    );
+    // Bundled TZif data for Shanghai before the 1901 change to +08.
+    let shanghai: Tz = "Asia/Shanghai".parse().unwrap();
+    let local = shanghai.at(birth("1900-01-01T00:00:01Z")).unwrap();
+    assert_eq!(local.offset().local_minus_utc(), 8 * 3600 + 5 * 60 + 43);
+    assert_eq!(local.naive_local(), "1900-01-01T08:05:44".parse().unwrap());
+}

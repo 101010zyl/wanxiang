@@ -10,6 +10,13 @@ def ask(**request):
     return json.loads(calculate(json.dumps(request)))
 
 
+zone = dict(iana="America/Chicago")
+event = ask(from_tt=dict(tt_seconds=765281739.184, zone=zone))["ok"]
+assert (event["local"], event["offset_seconds"]) == ("2024-04-01T17:14:30", -18000)
+assert ask(to_tt=dict(local=event["local"], zone=zone))["ok"] == event
+assert ask(from_tt=dict(tt_seconds=536500868.5, zone=zone)) == {"error": "leap_second"}
+
+
 chart = dict(local="2024-02-04T16:30:00", zone={"iana": "Asia/Shanghai"},
              clock={"apparent": 116.4}, boundary="split", luck="reverse")
 result = ask(chart=chart)["ok"]

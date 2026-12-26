@@ -1,4 +1,4 @@
-//! Convert a local clock to a unique instant using only the bundled IANA data.
+//! Convert between local clocks and instants using only the bundled IANA data.
 use crate::{DateTime, Error, FixedOffset, NaiveDateTime, check_civil_year};
 use chrono::{Datelike, Timelike};
 use std::str::FromStr;
@@ -12,6 +12,22 @@ impl FromStr for Tz {
 
     fn from_str(name: &str) -> Result<Self, Error> {
         tzdb::tz_by_name(name).map(Self).ok_or(Error::UnknownZone)
+    }
+}
+
+impl Tz {
+    /// Show a resolved instant in this zone, preserving the UTC second and
+    /// fraction. During a fold the two occurrences have different offsets.
+    /// The resulting local year must be in 1900–2052.
+    pub fn at(self, instant: DateTime<FixedOffset>) -> Result<DateTime<FixedOffset>, Error> {
+        let kind = self
+            .0
+            .find_local_time_type(instant.timestamp())
+            .map_err(|_| Error::OutOfRange)?;
+        let offset = FixedOffset::east_opt(kind.ut_offset()).ok_or(Error::OutOfRange)?;
+        let local = instant.with_timezone(&offset);
+        crate::solar::civil_time(local)?;
+        Ok(local)
     }
 }
 

@@ -284,6 +284,12 @@ pass the Moon's sidereal longitude and the chosen year length to
 `astro::vimshottari`. The [timeline requests](bindings/README.md#timelines)
 use the same original DE440s file as the natal requests.
 
+To [display an event locally](docs/astronomy.md#event-time), pass its
+`tt_seconds` to `astro::clock_from_tt`. With the `iana` feature, use
+`zone.at(instant)` to apply the offset in force at that instant.
+The [clock requests](bindings/README.md#event-time) in Python and
+WebAssembly work without an ephemeris file.
+
 Wanxiang uses routines derived from licensed IAU SOFA software via
 sofars. SOFA does not provide or endorse Wanxiang. See the
 [astronomy notices](bindings/NOTICE-SOFARS.txt).

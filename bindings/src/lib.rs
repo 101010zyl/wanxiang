@@ -24,6 +24,8 @@ enum Request {
     Chart(#[serde(deserialize_with = "object")] Chart),
     Axes(#[serde(deserialize_with = "object")] AxisInput),
     EstimatedAxes(#[serde(deserialize_with = "object")] SiteInput),
+    ToTt(#[serde(deserialize_with = "object")] SkyInput),
+    FromTt(#[serde(deserialize_with = "object")] EventTime),
     Luminaries(#[serde(deserialize_with = "object")] SkyInput),
     Planets(#[serde(deserialize_with = "object")] SkyInput),
     MeanNodes(#[serde(deserialize_with = "object")] SkyInput),
@@ -127,6 +129,13 @@ struct SkyInput {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct EventTime {
+    tt_seconds: f64,
+    zone: Zone,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Corrections {
     ut1_minus_clock_seconds: f64,
     delta_t_seconds: f64,
@@ -203,6 +212,7 @@ fn error(e: Error) -> Code {
         Error::InvalidEphemeris => "invalid_ephemeris",
         Error::OutsideEphemeris => "outside_ephemeris",
         Error::LeapSecond => "leap_second",
+        Error::ClockGap => "clock_gap",
         Error::UnknownZone => "unknown_zone",
         Error::NonexistentTime => "nonexistent_time",
         Error::AmbiguousTime => "ambiguous_time",
@@ -312,12 +322,16 @@ fn add_estimate(result: &mut Value, time: TimeEstimate) {
     result["delta_t_seconds"] = json!(time.delta_t_seconds);
 }
 
-fn sky_epoch(input: SkyInput) -> Result<(Epoch, Value), Code> {
-    let birth = resolve(local_time(&input.local)?, input.zone)?;
-    let mut result = json!({
+fn instant_fields(birth: Birth) -> Value {
+    json!({
         "unix_seconds":birth.timestamp(), "nanosecond":birth.timestamp_subsec_nanos(),
         "offset_seconds":birth.offset().local_minus_utc(),
-    });
+    })
+}
+
+fn sky_clock(input: SkyInput) -> Result<(Birth, Epoch, Value), Code> {
+    let birth = resolve(local_time(&input.local)?, input.zone)?;
+    let mut result = instant_fields(birth);
     let epoch = if let Some(c) = input.corrections {
         result["time_model"] = json!("explicit");
         result["ut1_minus_clock_seconds"] = json!(c.ut1_minus_clock_seconds);
@@ -329,8 +343,39 @@ fn sky_epoch(input: SkyInput) -> Result<(Epoch, Value), Code> {
         Epoch::new(birth, time.ut1_minus_clock_seconds, time.delta_t_seconds)
     }
     .map_err(error)?;
+    Ok((birth, epoch, result))
+}
+
+fn sky_epoch(input: SkyInput) -> Result<(Epoch, Value), Code> {
+    let (_, epoch, mut result) = sky_clock(input)?;
     result["lahiri_deg"] = json!(epoch.lahiri_deg());
     Ok((epoch, result))
+}
+
+fn to_tt(input: SkyInput) -> Result<Value, Code> {
+    let (birth, epoch, mut result) = sky_clock(input)?;
+    result["local"] = json!(label(birth.naive_local()));
+    result["tt_seconds"] = json!(epoch.tt_seconds());
+    Ok(result)
+}
+
+fn from_tt(input: EventTime) -> Result<Value, Code> {
+    let clock = wanxiang::astro::clock_from_tt(input.tt_seconds).map_err(error)?;
+    let instant = match input.zone {
+        Zone::Iana(name) => name
+            .parse::<wanxiang::Tz>()
+            .map_err(error)?
+            .at(clock)
+            .map_err(error)?,
+        Zone::OffsetSeconds(s) => {
+            clock.with_timezone(&FixedOffset::east_opt(s).ok_or("invalid_offset")?)
+        }
+    };
+    let mut result = instant_fields(instant);
+    add_estimate(&mut result, estimate_time(instant).map_err(error)?);
+    result["local"] = json!(label(instant.naive_local()));
+    result["tt_seconds"] = json!(input.tt_seconds);
+    Ok(result)
 }
 
 fn nakshatra(p: Position) -> Result<Value, Code> {
@@ -600,6 +645,8 @@ fn run(request: Request) -> Result<Value, Code> {
         Request::Chart(input) => chart(input),
         Request::Axes(input) => axes(input),
         Request::EstimatedAxes(input) => estimated_axes(input),
+        Request::ToTt(input) => to_tt(input),
+        Request::FromTt(input) => from_tt(input),
         Request::Luminaries(input) => luminaries(input, None),
         Request::MeanNodes(input) => nodes(input, None),
         Request::Planets(_)
@@ -661,6 +708,7 @@ impl Ephemeris {
     /// Compute positions, nodes, natal placements or timelines. Reject unrelated requests.
     pub fn calculate(&self, input: &str) -> String {
         reply(match serde_json::from_str(input) {
+            Ok(q @ (Request::ToTt(_) | Request::FromTt(_))) => run(q),
             Ok(Request::Luminaries(input)) => luminaries(input, Some(&self.0)),
             Ok(Request::Planets(input)) => planets(input, &self.0),
             Ok(Request::WesternNatal(input)) => input.calculate(&self.0),

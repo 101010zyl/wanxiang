@@ -1,4 +1,6 @@
-use super::{Body, DAYSEC, DJ00, De440s, Epoch, Error, Position, luminaries::rate};
+use super::{
+    Body, DAYSEC, DJ00, De440s, Epoch, Error, Position, clock::TT_RANGE, luminaries::rate,
+};
 
 /// Longitude events of a single geocentric target in the requested zodiac.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -93,7 +95,7 @@ impl De440s<'_> {
         select: fn(Position) -> f64,
         birth: Option<(f64, f64)>,
     ) -> Result<Vec<LongitudeEvent>, Error> {
-        if !(start >= -3_155_716_800. && end <= 1_672_574_400. && start < end)
+        if !(start >= TT_RANGE.start && end <= TT_RANGE.end && start < end)
             || end - start > 366. * DAYSEC
             || targets.len() > 360
             || targets
@@ -106,7 +108,7 @@ impl De440s<'_> {
         let longitude = |t: f64| -> Result<f64, Error> {
             // Geocentric directions use TT alone. No Earth rotation or site enters.
             let day = (t / DAYSEC).floor();
-            let epoch = Epoch::from_days(DJ00 + day, 0., (t - day * DAYSEC) / DAYSEC);
+            let epoch = Epoch::from_days(DJ00 + day, 0., (t - day * DAYSEC) / DAYSEC, t);
             Ok(select(epoch.directions(Some(self), [body])?[0]))
         };
         let velocity =

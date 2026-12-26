@@ -83,6 +83,8 @@ Do not send positional arrays, duplicate keys or host date objects.
 | `chart` | Birth object as above | Resolved instant, selected clock label and year, month, day and hour in order. Optional start age and first eight periods. |
 | `estimated_axes` | Civil input and site | The same angles as `axes`, plus estimated corrections and model |
 | `axes` | Resolved civil input, site and time corrections | Tropical and Lahiri angles, Earth rotation and dynamical time |
+| `to_tt` | Civil input and optional time corrections | Resolved clock and TT seconds from J2000 |
+| `from_tt` | TT seconds from J2000 and zone | Local date and time with the offset at the event |
 | `luminaries` | Civil input, optional time corrections | Sun, Moon, lunar mansion and quarter on the same time model |
 | `mean_nodes` | Same input as `luminaries` | IERS mean ascending and descending lunar nodes and rates |
 | `true_nodes` | Same input as `luminaries`, verified handle required | Osculating lunar nodes and rates |
@@ -207,8 +209,9 @@ The module's `calculate` always uses `builtin` for this request. For
 `de440s`, load the [original kernel](../docs/luminaries.md) once and
 reuse the handle. It owns a verified copy. Invalid bytes return
 `None` or `undefined`. A handle accepts `luminaries`, `planets`, both
-lunar node requests, both natal placement requests and the two timeline
-requests. No automatic model substitution occurs. An unavailable time returns `outside_ephemeris`.
+lunar node requests, both natal placement requests, the event clock
+conversions and all timeline requests. No automatic model substitution
+occurs. An unavailable time returns `outside_ephemeris`.
 
 ```python
 from pathlib import Path
@@ -321,9 +324,36 @@ of the seven bodies. The `graha_drishti` array in each body contains
 Omission or `false` skips the arrays. These options belong to their
 respective requests and reject explicit nulls.
 
+### Event time
+
+The plain calculator and the kernel handle accept these calls.
+The examples give the same instant, with offset −18000 seconds.
+
+```json
+{"to_tt":{"local":"2024-04-01T17:14:30","zone":{"iana":"America/Chicago"}}}
+```
+
+```json
+{"from_tt":{"tt_seconds":765281739.184,"zone":{"iana":"America/Chicago"}}}
+```
+
+Use the `luminaries` input for `to_tt`, including optional corrections.
+Use `from_tt` for an event or a period boundary on the [automatic clock](../docs/astronomy.md#event-time).
+Both return `tt_seconds`, `local`, `offset_seconds`, `unix_seconds`,
+`nanosecond`, `time_model`, `ut1_minus_clock_seconds` and `delta_t_seconds`.
+The inverse preserves the supplied `tt_seconds`. It accepts no explicit
+corrections. Use the resolved `offset_seconds` as the zone when
+re-entering a repeated local time.
+
+Forward conversion checks the local year. The inverse checks both
+the TT search dates and the resulting local year. Near either end a
+valid civil input may give a TT value outside the search. The inverse
+returns `clock_gap` at the 1972 model gap and `leap_second` in a positive
+leap second. Keep the TT value even when the local label is unavailable.
+
 ### Timelines
 
-Use `kernel.calculate` with the verified DE440s handle for both
+Use `kernel.calculate` with the verified DE440s handle for the following
 operations. A parsed request to the plain module gives `ephemeris_required`.
 
 ```json
@@ -382,7 +412,10 @@ signed integer microseconds **from birth**. Both fit exactly in a
 JavaScript safe integer. Keep the original birth instant separate.
 Zero selects the birth periods under `start_us <= 0 < end_us`.
 The first major starts at or before birth. The cycle ends 120 chosen
-years after that start.
+years after that start. For display, add the signed offset divided
+by 1,000,000 to the birth's `to_tt` result in seconds, then call
+`from_tt` for the desired zone. Use the original integer offsets for
+period membership. A period can extend beyond the available clock range.
 
 ### Zi Wei Dou Shu
 
@@ -458,7 +491,7 @@ The response provides no dates for transitions.
 ### Errors
 
 Malformed requests return `invalid_request`. Time errors include
-`invalid_time`, `invalid_offset`, `leap_second`, `unknown_zone`,
+`invalid_time`, `invalid_offset`, `leap_second`, `clock_gap`, `unknown_zone`,
 `nonexistent_time`, `ambiguous_time` and `invalid_longitude`.
 A signed 32-bit integer `hour` outside 0–11 returns `invalid_hour`.
 Other types and values outside that integer range return `invalid_request`.

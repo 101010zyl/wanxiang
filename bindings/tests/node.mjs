@@ -6,6 +6,13 @@ const path = new URL("../target/web/wanxiang_bindings_bg.wasm", import.meta.url)
 await init({ module_or_path: await readFile(path) });
 const ask = request => JSON.parse(calculate(JSON.stringify(request)));
 
+const zone = {iana:"America/Chicago"};
+const event = ask({from_tt:{tt_seconds:765281739.184, zone}}).ok;
+assert.equal(event.local, "2024-04-01T17:14:30");
+assert.equal(event.offset_seconds, -18000);
+assert.deepEqual(ask({to_tt:{local:event.local, zone}}).ok, event);
+assert.equal(ask({from_tt:{tt_seconds:536500868.5, zone}}).error, "leap_second");
+
 const chart = {
   local: "2024-02-04T16:30:00",
   zone: { iana: "Asia/Shanghai" },
