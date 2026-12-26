@@ -7,7 +7,8 @@ without changing unrelated results.
 
 The current Rust crate covers Four Pillars, modern Chinese calendar
 conversion, stem–branch relations, ten-year periods, Zi Wei natal charts
-and six-line figures.
+and six-line figures. Optional chart angles pair one local horizon with
+the tropical and Lahiri zodiacs.
 Presentation and interpretation belong in applications. Longer-term
 goals include reusing the time and astronomy calculations for Western
 and Indian astrology and making more of the Rust API accessible to
@@ -29,7 +30,7 @@ supplies Gregorian dates, times and offsets with its system clock disabled.
 | Question | Code | Inputs and dependencies |
 | --- | --- | --- |
 | Which instant does a local time identify? | [zone.rs](../src/zone.rs), optional `iana` | `resolve_local` uses tz-rs and the embedded tzdb. A known fixed offset skips this step. |
-| Where do the eastern horizon and upper meridian intersect the ecliptic? | [astro.rs](../src/astro.rs), optional `astro` | Use the original instant, explicit [time corrections](astronomy.md), geodetic latitude and east longitude. Apply the zodiac offset after finding the directions. |
+| Where do the eastern horizon and upper meridian intersect the ecliptic? | [astro.rs](../src/astro.rs), optional `astro` | Use the original instant, explicit or estimated [time corrections](astronomy.md), geodetic latitude and east longitude. Apply the zodiac offset after finding the directions. |
 | Which solar year and month have started? | [lib.rs](../src/lib.rs) | Compare the original timestamp with the stored [solar terms](ephemeris.md). |
 | Which day and double hour apply? | [solar.rs](../src/solar.rs) and [lib.rs](../src/lib.rs) | Read the [selected clock](solar-time.md), then apply [DayBoundary](calculation.md). Only apparent time needs the equation of time. |
 | What can be derived from a pair? | [ganzhi.rs](../src/ganzhi.rs), [relations.rs](../src/relations.rs), [nayin.rs](../src/nayin.rs) | Checked cycles and xun, polarity, elements, ten gods, hidden stems, growth stages and Na Yin use [finite rules](ganzhi.md). They also work without a chart. |
@@ -85,6 +86,7 @@ needs Python. Use the [full rebuild procedure](../AGENTS.md#regenerate-the-table
 | Generator | Rust output | Purpose |
 | --- | --- | --- |
 | [generate_terms.py](../tools/generate_terms.py) | [terms.rs](../src/terms.rs) | 24 apparent solar longitude crossings per year |
+| [generate_delta_t.py](../tools/generate_delta_t.py) | [astro/delta_t.rs](../src/astro/delta_t.rs) | TT minus UT1 at 28-day intervals for chart angles only |
 | [generate_eot.py](../tools/generate_eot.py) | [eot.rs](../src/eot.rs) | Eight-day samples for six-point interpolation |
 | [generate_lunisolar.py](../tools/generate_lunisolar.py) | [lunisolar/data.rs](../src/lunisolar/data.rs) | Conjunctions and principal terms assigned by unrounded +08 dates, cross-checked against stored term dates |
 
@@ -117,6 +119,6 @@ and [adjacent ticks](solar-time.md#adjacent-ticks).
 - The public signatures already use Chrono dates and offsets. Replacing
   them would change caller types, leap-second validation and representable
   offsets. Retain the clock-free dependency while these operations fit its
-  domain. The three generators stay separate from runtime calculations.
+  domain. The generators stay separate from runtime calculations.
   Require a table rebuild and an event-level comparison before changing
   their time data or ephemeris.

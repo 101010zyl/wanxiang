@@ -1,7 +1,7 @@
 # Earth rotation and chart angles
 
-Enable the optional `astro` feature. The [example](../src/astro.rs)
-and [tests](../tests/astro.rs) use explicit time corrections. The
+Enable the optional `astro` feature. Choose explicit time corrections
+or [estimate both offline](#estimate-both-offline). The
 calendar and Four Pillars keep their [existing time model](ephemeris.md).
 
 ## Supply one instant and two corrections
@@ -31,6 +31,43 @@ for dates before 1970. The geocentric TDB correction uses `dtdb`
 evaluated at TT with zero observer displacement. `tdb_seconds()`
 returns seconds since JD 2451545.0 TDB. It rounds to binary64 at
 that scale. Retain the original civil timestamp for precise labels.
+
+## Estimate both offline
+
+`astro::estimate_time(birth)` returns the two corrections and the
+time model. Pass the same resolved birth instant and these two values
+to `Epoch::new`. The [viewer](../app/README.md) uses this path. Supply
+explicit corrections instead when you have better rotation data.
+
+| Greenwich date after resolving the offset | Model | Basis |
+| --- | --- | --- |
+| Before 1972 | Historical | Treat the Greenwich label as UT1. This approximates historical civil clocks, including early UTC. |
+| January 1972 to June 2025 | Estimated | Use the UTC label and the leap schedule. Interpolate TT−UT1. |
+| July 2025 onwards | Projected | Allow for predicted rotation. Keep TAI−UTC at 37 s. |
+
+July 2025 is a conservative reporting cutoff, independent of leap
+dates. It does not mark a jump in the model. Recheck [time-scale
+decisions](ephemeris.md#time-scales-and-accuracy) before extending the
+projection. At the start of 1972 the change in clock convention
+introduces a small step. A physical elapsed-time measurement across
+that switch needs historical clock corrections.
+
+[Generation](../tools/generate_delta_t.py) uses the existing pinned
+[Skyfield time model](https://rhodesmill.org/skyfield/time.html) without
+a planetary kernel. Starting 28 days before 1900-01-01, sample ΔT at
+midnight every 28 civil days with padding for offsets. Store 1,998
+signed millisecond values, rounded to nearest with ties to even.
+Interpolate linearly by elapsed clock seconds at 86,400 per date.
+The first two stored values are −2,062 and −1,975 ms.
+
+From 1972 use the [leap history](https://hpiers.obspm.fr/iers/bul/bulc/ntp/leap-seconds.list)
+via `sofars::ts::dat` at the resolved UTC date. Compute DUT1 as
+TAI−UTC + 32.184 s − ΔT. This applies the one-second change at midnight
+without smearing it over the interpolation interval. At noon UTC on
+2000-01-01 the estimate gives ΔT ≈ 63.826607 s and DUT1 ≈ 0.357393 s,
+adding up to 64.184 s. Millisecond storage does not imply millisecond
+accuracy. Close to a grazing horizon even this interpolation can
+change the selected intersection.
 
 ## Find both intersections
 

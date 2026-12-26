@@ -376,3 +376,24 @@ fn preserve_longitude_across_a_grazing_horizon() {
     assert!((asc(137.129041) - 59.30359452).abs() < 1e-7);
     assert_eq!(at(137.12904075980651), json!({"error":"undefined_axes"}));
 }
+
+#[test]
+fn an_estimated_chart_replays_with_its_returned_corrections() {
+    let mut site = json!({"local":"2000-01-01T20:00:00","zone":{"iana":"Asia/Shanghai"},
+                         "longitude":121.5,"latitude":31.2});
+    let mut result = get(json!({"estimated_axes":site}));
+    let fields = result["ok"].as_object_mut().unwrap();
+    assert_eq!(fields.remove("time_model").unwrap(), "estimated");
+    assert_eq!(
+        get(json!({"axes":site})),
+        json!({"error":"invalid_request"})
+    );
+    for key in ["delta_t_seconds", "ut1_minus_clock_seconds"] {
+        site[key] = fields.remove(key).unwrap();
+        assert_eq!(
+            get(json!({"estimated_axes":site})),
+            json!({"error":"invalid_request"})
+        );
+    }
+    assert_eq!(get(json!({"axes":site})), result);
+}

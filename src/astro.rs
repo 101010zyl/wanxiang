@@ -3,7 +3,8 @@
 //! Wanxiang uses routines and computations derived from IAU SOFA under
 //! license via unmodified sofars 0.6.3. Wanxiang is neither provided nor
 //! endorsed by SOFA. We use its sidereal angle, obliquity, nutation and
-//! geocentric TDB correction with our own time input and horizon geometry.
+//! geocentric TDB correction and atomic time offsets with our own
+//! interpolation of ΔT and horizon geometry.
 //! See bindings/NOTICE-SOFARS.txt for the applicable terms.
 //!
 //! ```
@@ -16,12 +17,71 @@
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 use crate::{DateTime, Error, FixedOffset, solar};
+use chrono::Datelike;
 use sofars::{
     consts::{DAYSEC, DJ00},
     erst::gst06,
     pnp::{nut80, pn06a},
-    ts::dtdb,
+    ts::{dat, dtdb},
 };
+
+mod delta_t;
+
+/// How the automatic clock estimate treats the resolved Greenwich label.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TimeModel {
+    /// Before 1972 the label approximates UT1, including early UTC years.
+    Historical,
+    /// UTC with the known leap schedule and sampled Earth rotation.
+    Estimated,
+    /// From July 2025, allow for predicted rotation and an unchanged leap offset.
+    Projected,
+}
+
+/// Corrections in seconds for [Epoch::new], with their time convention.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TimeEstimate {
+    /// UT1 minus the Greenwich label, zero in the historical model.
+    pub ut1_minus_clock_seconds: f64,
+    /// TT minus UT1 from the offline ΔT table.
+    pub delta_t_seconds: f64,
+    /// Convention selected by the Greenwich date, independent of local offset.
+    pub model: TimeModel,
+}
+
+/// Estimate clock corrections without consulting the system or network.
+/// For observational work supply corrections directly to [Epoch::new].
+pub fn estimate_time(instant: DateTime<FixedOffset>) -> Result<TimeEstimate, Error> {
+    solar::civil_time(instant)?;
+    // The table extends past both year limits to cover every legal offset.
+    let elapsed = instant.timestamp() - delta_t::START;
+    let i = (elapsed / delta_t::STEP) as usize;
+    let fraction = ((elapsed % delta_t::STEP) as f64
+        + f64::from(instant.timestamp_subsec_nanos()) * 1e-9)
+        / delta_t::STEP as f64;
+    let a = delta_t::MILLIS[i];
+    let b = delta_t::MILLIS[i + 1];
+    let delta_t_seconds = (f64::from(a) + fraction * f64::from(b - a)) / 1000.0;
+    // Interpolate the smooth ΔT, then apply any leap at its exact UTC date.
+    let date = instant.naive_utc().date();
+    let (ut1_minus_clock_seconds, model) = if date.year() < 1972 {
+        (0.0, TimeModel::Historical)
+    } else {
+        let tai = dat(date.year(), date.month() as i32, date.day() as i32, 0.0)
+            .map_err(|_| Error::InvalidTimeCorrection)?;
+        let model = if (date.year(), date.month()) >= (2025, 7) {
+            TimeModel::Projected
+        } else {
+            TimeModel::Estimated
+        };
+        (tai + 32.184 - delta_t_seconds, model)
+    };
+    Ok(TimeEstimate {
+        ut1_minus_clock_seconds,
+        delta_t_seconds,
+        model,
+    })
+}
 
 /// One resolved instant with explicit Earth rotation and dynamical time.
 #[derive(Clone, Copy, Debug)]

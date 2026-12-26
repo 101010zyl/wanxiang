@@ -139,6 +139,20 @@ class Viewer(unittest.TestCase):
         p.click("#example")
         self.assertFalse(p.is_visible("[name=lon]"))
 
+    def test_unknown_offset_is_distinct_from_utc(self):
+        for tab in ("chart", "axes"):
+            self.page.click(f"nav [value={tab}]")
+            field = f"#{tab} [name=zone]"
+            for unknown in ("-00:00", "−00:00", "-00:00:00"):
+                self.page.fill(field, unknown)
+                self.submit()
+                self.assertIn("偏移未知", self.text("#status"))
+                self.assertFalse(self.page.is_visible("#report"))
+            for known in ("+00:00", "−00:00:01"):
+                self.page.fill(field, known)
+                self.submit()
+                self.assertIn("UTC" + known, self.text("#subtitle"))
+
     def test_lichun_warning_and_year_change(self):
         # The public 2024 table gives Unix second 1707035228.
         p = self.page
@@ -150,6 +164,57 @@ class Viewer(unittest.TestCase):
             self.assertEqual(self.text(".large strong >> nth=0"), year)
         p.fill("[name=time]", "16:28:09")
         self.submit()
+        self.assertEqual(p.locator(".notice").count(), 0)
+
+    def test_axes(self):
+        p = self.page
+        p.click("nav [value=axes]")
+        self.assertIn("2000-01-01 20:00:00", self.text("#subtitle"))
+        self.assertIn("UTC+08:00", self.text("#subtitle"))
+        # docs/astronomy.md intersections at θ ≈ 280.45856° + 121.5°, φ = 31.2°.
+        # Subtract 23.85322° for Lahiri, then divide each circle into 30° signs.
+        self.assertEqual(p.locator("tbody strong").all_text_contents(),
+                         ["狮子座", "巨蟹座", "水瓶座", "摩羯座", "金牛座", "白羊座", "天蝎座", "天秤座"])
+        self.assertIn("18.962°", self.text("tbody tr:first-child td:first-of-type"))
+        self.assertIn("黄经 115.109°", self.text("tbody tr:first-child td:last-child"))
+        self.assertIn("23.853°", self.text(".origins"))
+        self.assertIn("UT1 − UTC", self.text("#rules"))
+        self.assertIn("ΔT", self.text("#rules"))
+        # The tropical MC crosses 0° where θ = 360°, near longitude 79.54144°.
+        for lon, sign, degrees in (("79.5413", "双鱼座", "29.999°"), ("79.5415", "白羊座", "0.000°")):
+            p.fill("#axes [name=longitude]", lon)
+            self.submit()
+            mc = self.text("tbody tr:has-text('MC') td:first-of-type")
+            self.assertIn(sign, mc)
+            self.assertIn(degrees, mc)
+
+    def test_axes_warnings_and_recovery(self):
+        p = self.page
+        p.click("nav [value=axes]")
+        p.fill("#axes [name=date]", "1900-01-01")
+        p.fill("#axes [name=latitude]", "-66")
+        self.submit()
+        self.assertIn("高纬度", self.text(".notice"))
+        self.assertIn("历史", self.text("#rules"))
+        p.fill("#axes [name=latitude]", "90")
+        self.submit()
+        self.assertIn("两极", self.text("#status"))
+        self.assertEqual(p.locator("#result table").count(), 0)
+        p.fill("#axes [name=latitude]", "31")
+        p.fill("#axes [name=date]", "2052-12-31")
+        self.submit()
+        self.assertIn("闰秒", self.text(".notice"))
+        p.fill("#axes [name=zone]", "America/Chicago")
+        for day, hour, warning in (("03-10", "02:30", "跳过"), ("11-03", "01:30", "两次")):
+            p.fill("#axes [name=date]", "2024-" + day)
+            p.fill("#axes [name=time]", hour)
+            self.submit()
+            self.assertIn(warning, self.text("#status"))
+        p.fill("#axes [name=zone]", "-05:00")
+        self.submit()
+        self.assertIn("UTC−05:00", self.text("#subtitle"))
+        p.click("#example")
+        self.assertIn("东经121.5°", self.text("#subtitle"))
         self.assertEqual(p.locator(".notice").count(), 0)
 
     def test_ziwei(self):
@@ -197,10 +262,11 @@ class Viewer(unittest.TestCase):
         self.assertEqual(p.locator("[data-star]").count(), 28)
 
     def test_widths_and_print(self):
-        for mode in ("chart", "ziwei"):
+        for mode in ("chart", "ziwei", "axes"):
             self.page.click(f"nav [value={mode}]")
-            self.page.click("form:visible [value=female]")
-            self.submit()
+            if mode != "axes":
+                self.page.click("form:visible [value=female]")
+                self.submit()
             for width in (320, 390, 768, 1280):
                 self.page.set_viewport_size({"width": width, "height": 820})
                 self.assertLessEqual(self.page.evaluate("document.body.scrollWidth"), width)
@@ -208,7 +274,7 @@ class Viewer(unittest.TestCase):
             self.assertFalse(self.page.is_visible("aside"))
             self.assertTrue(self.page.is_visible("#report"))
             # Text stays dark on a light background even when printing colors.
-            panel = "thead th:nth-child(4)" if mode == "chart" else ".center"
+            panel = {"chart": "thead th:nth-child(4)", "ziwei": ".center", "axes": "thead"}[mode]
             background = self.page.locator(panel).evaluate("e => getComputedStyle(e).backgroundColor")
             self.assertEqual(background, "rgb(255, 255, 255)")
             self.page.emulate_media(media="screen")

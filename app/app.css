@@ -48,9 +48,9 @@ summary {display:list-item}
 .hint {font-size:12px;margin-top:16px;line-height:1.8}
 #report>.heading {margin:0 0 20px}
 #title {font:700 26px/1.4 var(--serif);letter-spacing:2px}
-#subtitle {margin-top:5px}
+#subtitle {margin-top:5px;word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance}
 #print {gap:6px;font-size:14px;border:1px solid #cfd3ca;border-radius:8px;padding:7px 12px;flex-shrink:0}
-#rules {margin-top:18px}
+#rules {margin-top:18px;text-wrap:balance}
 .notice {margin-bottom:12px;padding:12px;background:#fcf0df;color:#903a1f;border-radius:8px;font-size:14px}
 #status {padding:28px;color:var(--red);background:var(--paper);font-size:15px;border-left:3px solid var(--red)}
 .paper {background:var(--paper);border:1px solid var(--edge);border-radius:14px;overflow:hidden}
@@ -101,6 +101,17 @@ em,i {font:600 12px/1.5 sans-serif;color:white;border-radius:4px;padding:1px 4px
 .center strong {font:700 32px var(--serif);letter-spacing:3px}
 .center ul {margin-top:8px;justify-content:center}
 .center em {background:#f1dfbd;color:#66412a;margin:0}
+.angles thead th {letter-spacing:1px}
+.angles thead th:first-child {width:18%}
+.angles small {display:block;font-size:12px;letter-spacing:0;font-weight:400}
+.angles tbody small {color:var(--muted);margin-top:3px}
+.angles td {padding:13px 0;font-size:17px}
+.angles strong {font:700 21px var(--serif);color:var(--pine);margin-right:6px}
+.angles td:last-child strong {color:var(--red)}
+.origins {display:flex;align-items:center;gap:24px;padding:22px}
+.origins h3 {font-size:17px}
+.origins p {margin-top:6px;font-size:14px}
+.origins svg {flex:none;width:43%;max-width:360px;fill:currentColor;font-size:16px}
 @media(max-width:1080px) {
   main.wrap {gap:20px;grid-template-columns:236px minmax(0,1fr)}
   .luck ol {grid-template-columns:repeat(4,1fr)}
@@ -108,6 +119,10 @@ em,i {font:600 12px/1.5 sans-serif;color:white;border-radius:4px;padding:1px 4px
   .palace {padding:10px}
   .palace h3,.palace b,.palace span {font-size:13px}
   .center ul {display:grid;grid-template-columns:1fr 1fr}
+  .origins {flex-direction:column;gap:16px;padding:16px}
+  .origins svg {width:100%}
+  .angles strong {display:block;margin:0 0 4px;font-size:18px}
+  .angles td {padding:9px 0;font-size:15px}
 }
 @media(max-width:760px) {
   header .wrap {height:60px}
@@ -146,6 +161,12 @@ em,i {font:600 12px/1.5 sans-serif;color:white;border-radius:4px;padding:1px 4px
   .center strong {font-size:23px}
   .center ul {gap:6px}
   em,i {margin-left:2px;font-size:11px}
+}
+@media(max-width:380px) {
+  nav {gap:2px}
+  nav button {font-size:14px;padding:0 4px}
+  input[type=date],input[type=time] {font-size:14px}
+  .angles small {font-size:11px}
 }
 footer {color:var(--muted);padding-bottom:24px}
 footer details {border:none}

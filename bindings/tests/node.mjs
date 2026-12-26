@@ -67,3 +67,7 @@ const angles = ask({ axes:site }).ok;
 assert.ok(Math.abs(angles.tropical.ascendant - 24.29054815) < 1e-8);
 assert.ok(Math.abs(angles.lahiri.ascendant - 0.43732579) < 1e-8);
 assert.deepEqual(ask({ axes:{...site, latitude:90} }), {error:"undefined_axes"});
+const {ut1_minus_clock_seconds, delta_t_seconds, ...autoSite} = site;
+const auto = ask({estimated_axes:autoSite}).ok;
+assert.equal(auto.time_model, "estimated");
+assert.ok(Math.abs(auto.delta_t_seconds + auto.ut1_minus_clock_seconds - 64.184) < 1e-10);

@@ -108,3 +108,49 @@ fn time_and_site_limits() {
         assert_eq!(epoch.axes(lon, lat), Err(Error::InvalidLatitude));
     }
 }
+
+#[test]
+fn estimates_use_the_greenwich_date_and_known_leaps() {
+    use wanxiang::astro::{TimeModel, estimate_time};
+    let at = |s| estimate_time(birth(s)).unwrap();
+    let before = at("1972-01-01T07:59:59+08:00");
+    assert_eq!(before.model, TimeModel::Historical);
+    assert_eq!(before.ut1_minus_clock_seconds, 0.0);
+    let first = at("1971-12-31T19:00:00-05:00");
+    assert_eq!(first.model, TimeModel::Estimated);
+    // IERS schedule, TAI−UTC initially 10 s. Leap insertions change
+    // TT−UTC immediately, leaving interpolated TT−UT1 continuous.
+    assert!((first.ut1_minus_clock_seconds + first.delta_t_seconds - 42.184).abs() < 1e-12);
+    let left = at("2016-12-31T23:59:59.999999999Z");
+    let right = at("2017-01-01T09:00:00+09:00");
+    assert!((left.delta_t_seconds - right.delta_t_seconds).abs() < 1e-10);
+    assert!((right.ut1_minus_clock_seconds - left.ut1_minus_clock_seconds - 1.0).abs() < 1e-10);
+    assert!((right.ut1_minus_clock_seconds + right.delta_t_seconds - 69.184).abs() < 1e-12);
+    assert_eq!(at("2025-07-01T00:00:00+01:00").model, TimeModel::Estimated);
+    assert_eq!(at("2025-06-30T23:00:00-01:00").model, TimeModel::Projected);
+    assert_eq!(
+        estimate_time(birth("2016-12-31T23:59:60Z")),
+        Err(Error::LeapSecond)
+    );
+    assert_eq!(
+        estimate_time(birth("2053-01-01T00:00:00+01:00")),
+        Err(Error::OutOfRange)
+    );
+}
+
+#[test]
+fn estimates_cover_civil_offsets_and_interpolate_delta_t() {
+    use wanxiang::astro::{TimeModel, estimate_time};
+    let at = |s| estimate_time(birth(s)).unwrap();
+    assert_eq!(at("1900-01-01T00:00:00+23:59").model, TimeModel::Historical);
+    assert_eq!(
+        at("2052-12-31T23:59:59.999999999-23:59").model,
+        TimeModel::Projected
+    );
+    // Skyfield 1.55 at 1900-01-01 UT1 gives −1.975434 s and at
+    // 2000-01-01 UTC gives 63.8285221 s before sampling and rounding.
+    assert!((at("1900-01-01T00:00:00Z").delta_t_seconds + 1.975434).abs() < 0.0005);
+    let midnight = at("2000-01-01T00:00:00Z");
+    assert!((midnight.delta_t_seconds - 63.8285221).abs() < 0.01);
+    assert_eq!(at("2000-01-01T08:00:00+08:00"), midnight);
+}

@@ -16,15 +16,16 @@ under `app/` is a template.
 
 The viewer runs in Chinese. It keeps inputs in the page, uses no remote
 services or persistent application storage, and can print the result.
-A saved printout contains the chart and its date. The two tabs have
-independent example inputs. Editing a field clears the last result.
+A saved printout contains the chart, its date and any displayed coordinates.
+The tabs have independent inputs. Editing a field clears the last result.
 Use the green button to calculate again or 载入示例 to restore the example.
 
-## Two input conventions
+## Input conventions
 
 - **四柱八字** accepts a local Gregorian date and time to the second.
   Enter an IANA name or a signed UTC offset such as +08:00 or −04:56:02.
-  Use a known offset to disambiguate a repeated time. The default
+  Use a known offset to disambiguate a repeated time. Enter +00:00 for
+  UTC. The viewer rejects −00:00 because the offset is unknown. The default
   uses civil time, midnight rollover, Earth following Fire, closed
   punishment cycles and 仅四柱 (no periods). Select 男命 or 女命 for
   automatic direction by solar year stem. To choose the direction
@@ -50,7 +51,23 @@ Use the green button to calculate again or 载入示例 to restore the example.
   and 小限 to all twelve palaces. The center gives both directions.
   Each interval uses nominal ages. 小限 shows the first age in each
   palace and repeats every twelve years. The page assigns no switch
-  dates. The two tabs retain their own choices.
+  dates.
+- **双黄道** compares the [four angles](../docs/astronomy.md) in the
+  tropical and Lahiri zodiacs. Use a local date and time, zone or fixed
+  offset as for Four Pillars, and coordinates in degrees east and north
+  (negative west and south). The example shows 20:00 in Shanghai on
+  2000-01-01 at 121.5° E, 31.2° N. The arrows mark one Ascendant on
+  both scales. Each column gives its own sign, degrees into the sign
+  and full longitude. Sign selection uses the unrounded angle. The table
+  truncates readings to 0.001° to keep boundary labels consistent.
+  This display precision does not measure physical accuracy.
+
+  The viewer calls [`estimated_axes`](../bindings/README.md#chart-angles)
+  and prints the estimated time corrections. Before 1972 the Greenwich
+  clock label serves as UT1. Projected dates assume no additional leap
+  seconds. The viewer flags latitudes from 66° north or south because
+  small input changes can swap the horizon intersections near grazing.
+  The poles and degenerate intersections give an error.
 
 The viewer uses the existing Rust operations through the web adapter.
 It displays structural results without interpretations.
@@ -66,6 +83,6 @@ CHROMIUM=/absolute/path/to/chromium python app/test_viewer.py
 
 Omit `CHROMIUM` to use a previously installed Playwright Chromium.
 The [tests](test_viewer.py) load the file in an offline browser context,
-watch for network attempts, exercise both charts, check recovery from
+watch for network attempts, exercise all three tabs, check recovery from
 clock errors, compare two instants one second apart at Lichun and test
-mobile widths and print styles.
+sign boundaries, mobile widths and print styles.

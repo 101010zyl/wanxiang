@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 use wanxiang::{
     Branch, Clock, DateTime, DayBoundary, Element, Error, FixedOffset, Longitude, NaiveDate,
     NaiveDateTime,
-    astro::{Axes, Epoch},
+    astro::{Axes, Epoch, TimeModel, estimate_time},
     clock_time, four_pillars_with_clock,
     luck::{Cycle, Direction, Sex},
     lunisolar::{CalendarError, LunarDate, MonthKind},
@@ -18,6 +18,7 @@ use wanxiang::{
 enum Request {
     Chart(#[serde(deserialize_with = "object")] Chart),
     Axes(#[serde(deserialize_with = "object")] AxisInput),
+    EstimatedAxes(#[serde(deserialize_with = "object")] SiteInput),
     #[serde(rename = "ziwei")]
     ZiWei(#[serde(deserialize_with = "object")] ZiWei),
     ToLunar(String),
@@ -87,6 +88,15 @@ struct AuxiliaryOptions {
 // Omission is allowed. An explicit null does not name a source.
 fn some_string<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<String>, D::Error> {
     String::deserialize(d).map(Some)
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SiteInput {
+    local: String,
+    zone: Zone,
+    longitude: f64,
+    latitude: f64,
 }
 
 #[derive(Deserialize)]
@@ -241,6 +251,31 @@ fn axes(input: AxisInput) -> Result<Value, Code> {
     let birth = resolve(local_time(&input.local)?, input.zone)?;
     let epoch =
         Epoch::new(birth, input.ut1_minus_clock_seconds, input.delta_t_seconds).map_err(error)?;
+    axis_result(birth, epoch, input.longitude, input.latitude)
+}
+
+fn estimated_axes(input: SiteInput) -> Result<Value, Code> {
+    let birth = resolve(local_time(&input.local)?, input.zone)?;
+    let time = estimate_time(birth).map_err(error)?;
+    let epoch =
+        Epoch::new(birth, time.ut1_minus_clock_seconds, time.delta_t_seconds).map_err(error)?;
+    let mut result = axis_result(birth, epoch, input.longitude, input.latitude)?;
+    result["time_model"] = json!(match time.model {
+        TimeModel::Historical => "historical",
+        TimeModel::Estimated => "estimated",
+        TimeModel::Projected => "projected",
+    });
+    result["ut1_minus_clock_seconds"] = json!(time.ut1_minus_clock_seconds);
+    result["delta_t_seconds"] = json!(time.delta_t_seconds);
+    Ok(result)
+}
+
+fn axis_result(
+    birth: DateTime<FixedOffset>,
+    epoch: Epoch,
+    lon: f64,
+    lat: f64,
+) -> Result<Value, Code> {
     let angles = |v: Axes| {
         json!({
             "ascendant":v.ascendant, "midheaven":v.midheaven,
@@ -252,8 +287,8 @@ fn axes(input: AxisInput) -> Result<Value, Code> {
         "offset_seconds":birth.offset().local_minus_utc(),
         "gast_deg":epoch.gast_deg(), "obliquity_deg":epoch.obliquity_deg(),
         "tdb_seconds":epoch.tdb_seconds(), "lahiri_deg":epoch.lahiri_deg(),
-        "tropical":angles(epoch.axes(input.longitude, input.latitude).map_err(error)?),
-        "lahiri":angles(epoch.lahiri_axes(input.longitude, input.latitude).map_err(error)?)
+        "tropical":angles(epoch.axes(lon, lat).map_err(error)?),
+        "lahiri":angles(epoch.lahiri_axes(lon, lat).map_err(error)?)
     }))
 }
 
@@ -416,6 +451,7 @@ fn run(request: Request) -> Result<Value, Code> {
     match request {
         Request::Chart(input) => chart(input),
         Request::Axes(input) => axes(input),
+        Request::EstimatedAxes(input) => estimated_axes(input),
         Request::ZiWei(input) => natal(input),
         Request::ToLunar(s) => {
             let date: NaiveDate = s.parse().map_err(|_| "invalid_date")?;

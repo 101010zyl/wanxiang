@@ -2,20 +2,22 @@
 
 Wanxiang is a Rust library for the Four Pillars (BaZi), [stem and branch
 relationships](#stems-and-branches), [modern Chinese calendar
-conversion](#calendar-conversion), [Zi Wei Dou Shu](#zi-wei-dou-shu)
-and [six-line figures](#six-line-figures).
+conversion](#calendar-conversion), [Zi Wei Dou Shu](#zi-wei-dou-shu),
+[six-line figures](#six-line-figures) and [chart angles](#chart-angles).
 Calculations use the inputs you supply and embedded tables. They read
 no system clock, local time zone, files or network.
 
 For [Python, browser and Node callers](bindings/README.md), build the
 optional adapter from source. It exposes four pillars and ten-year
 periods, annotated charts, solar terms, calendar conversion and Zi Wei
-positions with optional birth-year transformations and age labels through JSON.
+positions with optional birth-year transformations and age labels. Its JSON
+API also compares the tropical and Lahiri zodiacs.
 
 For an offline Chinese interface, [build the chart viewer](app/README.md).
 Open the generated HTML file directly in a browser. The viewer accepts
 civil birth details for Four Pillars and a separate +08 calendar date
-and hour branch for Zi Wei Dou Shu.
+and hour branch for Zi Wei Dou Shu. Use the third tab to compare chart
+angles for one civil time and location.
 
 ## Quick start
 
@@ -235,7 +237,8 @@ assert_eq!(cast.mutual(MutualRule::InnerLines).name(), "姤");
 
 Enable `astro` for the [four chart angles](docs/astronomy.md) in
 the tropical and Lahiri zodiacs. The [bindings](bindings/README.md#chart-angles)
-include this feature. Both take explicit time corrections. For example,
+include this feature. Use `astro::estimate_time` or supply both corrections.
+For example,
 at longitude 0°, latitude 51.5° N use these illustrative corrections.
 
 ```rust

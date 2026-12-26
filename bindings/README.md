@@ -64,7 +64,7 @@ console.log(result.ok); // {day: 1, leap: true, month: 11, year: 2033}
 ```
 
 For Node, use an ES module and pass the bytes to the same initializer.
-The [Node check](tests/node.mjs) exercises all six operations.
+The [Node check](tests/node.mjs) exercises each operation.
 
 ```sh
 printf '{"type":"module"}\n' > target/web/package.json
@@ -80,6 +80,7 @@ Do not send positional arrays, duplicate keys or host date objects.
 | Operation | Input value | Result |
 | --- | --- | --- |
 | `chart` | Birth object as above | Resolved instant, selected clock label and year, month, day and hour in order. Optional start age and first eight periods. |
+| `estimated_axes` | Civil input and site | The same angles as `axes`, plus estimated corrections and model |
 | `axes` | Resolved civil input, site and time corrections | Tropical and Lahiri angles, Earth rotation and dynamical time |
 | `to_lunar` | Gregorian `YYYY-MM-DD` | Integer `year`, `month`, `day` and boolean `leap` |
 | `to_gregorian` | The four fields returned by `to_lunar` | Gregorian `YYYY-MM-DD` |
@@ -139,6 +140,21 @@ then a self-punishment pairs Day with Hour. In directed punishments the
 source always comes first. See the [request tests](tests/requests.rs).
 
 ### Chart angles
+
+For the viewer's automatic time model use
+
+```json
+{"estimated_axes":{"local":"2000-01-01T20:00:00","zone":{"iana":"Asia/Shanghai"},"longitude":121.5,"latitude":31.2}}
+```
+
+This returns the same fields as `axes` below plus `ut1_minus_clock_seconds`,
+`delta_t_seconds` and [`time_model`](../docs/astronomy.md#estimate-both-offline)
+(`historical`, `estimated` or `projected`). The approximate Ascendants
+are 138.962484° and 115.109261°. To replay the result use the two
+returned corrections in an explicit request for that same instant
+and site. The automatic operation rejects supplied corrections.
+
+For explicit corrections use
 
 ```json
 {"axes":{"local":"2000-01-01T12:00:00","zone":{"offset_seconds":0},"longitude":0,"latitude":51.5,"ut1_minus_clock_seconds":0.355,"delta_t_seconds":63.829}}

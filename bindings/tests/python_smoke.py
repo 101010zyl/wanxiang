@@ -57,3 +57,7 @@ angles = ask(axes=site)["ok"]
 assert abs(angles["tropical"]["ascendant"] - 24.29054815) < 1e-8
 assert abs(angles["lahiri"]["ascendant"] - 0.43732579) < 1e-8
 assert ask(axes=dict(site, latitude=90)) == {"error": "undefined_axes"}
+del site["ut1_minus_clock_seconds"], site["delta_t_seconds"]
+auto = ask(estimated_axes=site)["ok"]
+assert auto["time_model"] == "estimated"
+assert abs(auto["delta_t_seconds"] + auto["ut1_minus_clock_seconds"] - 64.184) < 1e-10

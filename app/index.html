@@ -16,6 +16,7 @@
   <nav aria-label="排盘类型">
     <button type="button" value="chart" aria-pressed="true">四柱八字</button>
     <button type="button" value="ziwei" aria-pressed="false">紫微斗数</button>
+    <button type="button" value="axes" aria-pressed="false">双黄道</button>
   </nav>
   <span class="local">本地计算</span>
 </div></header>
@@ -73,6 +74,14 @@
       </fieldset>
       <p class="hint">按所选日期转农历，用农历年干定四化。请先确定换日后的日期和时辰，此处不做时区换算。</p>
       <button class="submit" type="submit" disabled>排紫微</button>
+    </form>
+    <form id="axes" autocomplete="off" hidden>
+      <label>公历日期<input type="date" name="date" required min="1900-01-01" max="2052-12-31" value="2000-01-01"></label>
+      <label>当地时间<input type="time" name="time" required step="1" value="20:00:00"></label>
+      <label>时区或 UTC 偏移<input name="zone" required value="Asia/Shanghai" spellcheck="false" placeholder="Asia/Shanghai 或 +08:00"></label>
+      <label>经度（东正西负）<input type="number" name="longitude" min="-180" max="180" step="any" value="121.5" required></label>
+      <label>纬度（北正南负）<input type="number" name="latitude" min="-90" max="90" step="any" value="31.2" required></label>
+      <button class="submit" type="submit" disabled>对照四轴</button>
     </form>
     <p class="hint">支持 1900 – 2052 年。页面在本地计算，不上传或存储输入。</p>
   </aside>

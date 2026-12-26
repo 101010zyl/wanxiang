@@ -55,7 +55,7 @@ bindings target directory.
 
 ## Regenerate the tables
 
-Never hand-edit the three generated Rust files. To check reproducibility,
+Never hand-edit the generated Rust files. To check reproducibility,
 start with a clean checkout and Python 3.12. After dependency installation
 the generators run offline. Generate terms first because the calendar
 generator checks their stored dates.
@@ -67,9 +67,10 @@ python -m pip install -r tools/requirements.txt
 export OPENBLAS_NUM_THREADS=1
 python tools/generate_terms.py
 python tools/generate_eot.py
+python tools/generate_delta_t.py
 python tools/generate_lunisolar.py --audit target/calendar
 python -m unittest discover -s tools
-git diff --exit-code -- src/terms.rs src/eot.rs src/lunisolar/data.rs
+git diff --exit-code -- src/terms.rs src/eot.rs src/astro/delta_t.rs src/lunisolar/data.rs
 ```
 
 For intentional updates, preserve the previous audit before regenerating.

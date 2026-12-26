@@ -12,10 +12,12 @@ const pillars = { year:"年", month:"月", day:"日", hour:"时" };
 const matches = { stem_combination:"天干五合", branch_combination:"六合", clash:"六冲", harm:"六害",
   break:"六破", punishment:"刑", self_punishment:"自刑", three_harmony:"三合", seasonal_meeting:"三会" };
 const errors = {
-  invalid_time:"请检查出生日期与时分秒。", invalid_date:"请检查公历日期。",
+  invalid_time:"请检查日期与时分秒。", invalid_date:"请检查公历日期。",
   out_of_range:"请选择 1900 至 2052 年内的日期。", invalid_offset:"请检查 UTC 偏移。",
   unknown_zone:"未找到时区。可输入 Asia/Shanghai 或 +08:00。", invalid_longitude:"经度须在 −180° 到 180° 之间。",
-  nonexistent_time:"该时区因调钟跳过了这个时间，请核对当地出生时间。",
+  invalid_latitude:"纬度须在 −90° 到 90° 之间。",
+  undefined_axes:"此时此地无法确定上升点。请核对时间与经纬度，地理两极无法排出四轴。",
+  nonexistent_time:"该时区因调钟跳过了这个时间，请核对当地时间。",
   ambiguous_time:"该时区在这一天有两次这个时间。请将时区换成当时的 UTC 偏移，例如 −05:00 或 −06:00。"
 };
 const stars = { zi_wei:"紫微", tian_ji:"天机", tai_yang:"太阳", wu_qu:"武曲", tian_tong:"天同",
@@ -45,14 +47,20 @@ function zone(text) {
   const parts = /^([+-])([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?$/.exec(s);
   if (!parts) throw new Error("请按 +08:00 或 −05:00 的格式填写偏移。");
   const seconds = Number(parts[2])*3600 + Number(parts[3])*60 + Number(parts[4] || 0);
+  if (parts[1] === "-" && !seconds) throw new Error("−00:00 表示偏移未知。请填入已知偏移，若为 UTC 请填 +00:00。");
   return { offset_seconds: parts[1] === "-" ? -seconds : seconds };
 }
 
-function offset(seconds) {
+function civilInput(data) {
+  const time = data.time.length === 5 ? data.time + ":00" : data.time;
+  return { local:data.date + "T" + time, zone:zone(data.zone) };
+}
+
+function offset(seconds, base="UTC") {
   const n = Math.abs(seconds);
   const parts = [Math.floor(n/3600), Math.floor(n/60)%60];
   if (n%60) parts.push(n%60);
-  return "UTC" + (seconds < 0 ? "−" : "+") + parts.map(x => String(x).padStart(2,"0")).join(":");
+  return base + (seconds < 0 ? "−" : "+") + parts.map(x => String(x).padStart(2,"0")).join(":");
 }
 
 // Only the module's finite labels and numeric fields enter table markup.
@@ -94,9 +102,8 @@ function periods(luck, utc, mode) {
 }
 
 function four(data) {
-  const time = data.time.length === 5 ? data.time + ":00" : data.time;
   const clock = data.clock === "civil" ? "civil" : { [data.clock]:Number(data.lon) };
-  const chart = { local:data.date + "T" + time, zone:zone(data.zone), clock, boundary:data.boundary,
+  const chart = { ...civilInput(data), clock, boundary:data.boundary,
     details:{ earth_growth:data.earth_growth, punishment:data.punishment } };
   if (data.luck) chart.luck = data.luck === "manual" ? data.direction : data.luck;
   const result = ask({chart});
@@ -157,6 +164,63 @@ function natal(data) {
     <p>命宫 ${chart.palaces.life}　身宫 ${chart.body}</p><ul>${summary}</ul>${direction}</div></section>`;
 }
 
+const signs = ["白羊","金牛","双子","巨蟹","狮子","处女","天秤","天蝎","射手","摩羯","水瓶","双鱼"];
+
+function position(angle) {
+  const sign = signs[Math.floor(angle/30)];
+  // Truncate both readings so a point just inside a sign never displays 30°.
+  const thousandths = Math.floor(angle*1000);
+  const within = ((thousandths%30000)/1000).toFixed(3);
+  return `<td><strong>${sign}座</strong> ${within}°<small>黄经 ${(thousandths/1000).toFixed(3)}°</small></td>`;
+}
+
+function ascendantScale(asc, shift) {
+  // One sign spans 120 units. Keep the same point fixed on both scales.
+  const i = Math.floor(asc/30);
+  const x = 86 + 4*(asc%30);
+  const scale = (start, y, label, a, b) => `<g transform="translate(${start},${y})">
+    <path d="M0 -5V5M0 0H240M120 -5V5M240 -5V5" stroke="currentColor"/>
+    <text x="60" y="${label}">${a}座</text><text x="180" y="${label}">${b}座</text></g>`;
+  return `<svg viewBox="0 0 340 112" aria-hidden="true" text-anchor="middle">
+    <text x="21" y="36">回归</text>${scale(86,31,-12,signs[i],signs[(i+1)%12])}
+    <text x="21" y="86">恒星</text>${scale(86+4*shift-120,81,25,signs[(i+11)%12],signs[i])}
+    <g transform="translate(${x},0)" fill="var(--red)">
+      <path d="M0 31l-5 10h10zM0 81l-5 -10h10z"/><text y="61">上升点</text>
+    </g></svg>`;
+}
+
+function axes(data) {
+  const site = { ...civilInput(data), longitude:Number(data.longitude), latitude:Number(data.latitude) };
+  const a = ask({estimated_axes:site});
+  const row = (key, name, code) => `<tr><th scope="row">${name}<small>${code}</small></th>
+    ${position(a.tropical[key])}${position(a.lahiri[key])}</tr>`;
+  const history = a.time_model === "historical";
+  const shift = offset(a.offset_seconds, history ? "UT1" : "UTC");
+  const place = (n, plus, minus) => (n < 0 ? minus : plus) + Math.abs(n) + "°";
+  const lon = place(site.longitude,"东经","西经");
+  const lat = place(site.latitude,"北纬","南纬");
+  el("title").textContent = "四轴黄经对照";
+  el("subtitle").textContent = [pretty(site.local), site.zone.iana, shift, lon, lat].filter(Boolean).join("  ·  ");
+  const time = history ? "历史换算 · 扣除时区偏移后按 UT1 计（修正 0 秒）"
+    : `UT1 − UTC ≈ ${a.ut1_minus_clock_seconds.toFixed(3)} 秒`;
+  el("rules").textContent = `${time}  ·  ΔT（TT − UT1）≈ ${a.delta_t_seconds.toFixed(3)} 秒  ·  按 Skyfield 采样表估算`;
+  const polar = Math.abs(site.latitude) >= 66
+    ? '<p class="notice">在高纬度地区，时间或位置的微小误差可能使上升点和下降点互换。</p>' : "";
+  const forecast = a.time_model === "projected"
+    ? '<p class="notice">此日期使用推算的地球自转数据，假设不再增加闰秒。实际时差可能改变结果。</p>' : "";
+  el("result").innerHTML = polar + forecast + `<section class="paper angles">
+    <table aria-label="四轴黄经对照"><thead><tr><th scope="col">四轴</th>
+      <th scope="col">回归黄道<small>西洋 · Tropical</small></th><th scope="col">恒星黄道<small>印度 · Lahiri</small></th>
+    </tr></thead><tbody>
+      ${row("ascendant","上升","ASC")}${row("descendant","下降","DSC")}
+      ${row("midheaven","天顶","MC")}${row("imum_coeli","天底","IC")}
+    </tbody></table>
+    <div class="origins"><div><h3>黄道起点相差 ${a.lahiri_deg.toFixed(3)}°</h3>
+      <p>回归黄道以春分点为起点。用回归黄经减去此时的 Lahiri 岁差值，若为负数再加 360°，就得到恒星黄经。</p>
+      <p>每个星座占 30°。两支箭头指向同一个上升点，星座分界随起点移动。</p></div>
+      ${ascendantScale(a.tropical.ascendant, a.lahiri_deg)}</div></section>`;
+}
+
 function message(text) {
   el("report").hidden = true;
   el("subtitle").textContent = "";
@@ -171,7 +235,8 @@ function draw() {
   try {
     const data = Object.fromEntries(new FormData(form));
     if (active === "chart") four(data);
-    else natal(data);
+    else if (active === "ziwei") natal(data);
+    else axes(data);
     el("status").hidden = true;
     el("report").hidden = false;
   } catch (error) {
