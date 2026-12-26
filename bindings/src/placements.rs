@@ -1,5 +1,5 @@
 use super::*;
-use wanxiang::astro::{AspectPhase, HouseSystem, major_aspect, zodiac_sign};
+use wanxiang::astro::{AspectPhase, ChangeKind, HouseSystem, major_aspect, zodiac_sign};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -72,15 +72,59 @@ fn aspects(planets: &[Planet], orb: f64) -> Result<Value, Code> {
     Ok(Value::Array(hits))
 }
 
+impl System {
+    fn resolve(self) -> (&'static str, HouseSystem) {
+        match self {
+            System::WholeSign => ("whole_sign", HouseSystem::WholeSign),
+            System::Equal => ("equal", HouseSystem::Equal),
+            System::Placidus => ("placidus", HouseSystem::Placidus),
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct BirthChanges {
+    start_tt_seconds: f64,
+    end_tt_seconds: f64,
+    longitude: f64,
+    latitude: f64,
+    house_system: System,
+}
+
+impl BirthChanges {
+    pub(super) fn calculate(self, kernel: &De440s<'_>) -> Result<Value, Code> {
+        let (name, system) = self.house_system.resolve();
+        let rows = kernel
+            .birth_changes(
+                self.start_tt_seconds,
+                self.end_tt_seconds,
+                self.longitude,
+                self.latitude,
+                system,
+            )
+            .map_err(error)?;
+        let changes: Vec<_> = rows
+            .into_iter()
+            .map(|c| {
+                let kind = match c.kind {
+                    ChangeKind::TropicalSign => "tropical_sign",
+                    ChangeKind::LahiriPada => "lahiri_pada",
+                    ChangeKind::House => "house",
+                };
+                json!({"tt_seconds":c.tt_seconds, "naif":c.body.map(|b| b as i32), "kind":kind,
+                "before":c.before,"after":c.after,"grazing":c.grazing})
+            })
+            .collect();
+        Ok(json!({"ephemeris":"de440s","house_system":name,"changes":changes}))
+    }
+}
+
 impl Western {
     pub(super) fn calculate(self, kernel: &De440s<'_>) -> Result<Value, Code> {
         let (epoch, mut result) = sky_epoch(self.birth)?;
         let axes = epoch.axes(self.longitude, self.latitude).map_err(error)?;
-        let (name, system) = match self.house_system {
-            System::WholeSign => ("whole_sign", HouseSystem::WholeSign),
-            System::Equal => ("equal", HouseSystem::Equal),
-            System::Placidus => ("placidus", HouseSystem::Placidus),
-        };
+        let (name, system) = self.house_system.resolve();
         let houses = epoch
             .houses(self.longitude, self.latitude, system)
             .map_err(error)?;

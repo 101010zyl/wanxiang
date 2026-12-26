@@ -108,7 +108,80 @@ bodies form the planetary set in the [Indian natal calculation](nakshatra.md).
 The node models are outside this search. For mansion boundaries use
 `lahiri_events` with the 27 targets `k * 40.0 / 3.0` for `k` from 0 to 26.
 
+## Birth-time windows
+
+Use `kernel.birth_changes(start, end, east, latitude, system)` to vary
+the birth instant at one site. Resolve both endpoints on the
+[automatic clock](astronomy.md#event-time). Use the same TT limits as
+above and **at most 86,400 TT seconds**. Split longer intervals, including
+civil days with a clock rollback. The search uses east longitude ±180°
+and geodetic latitude ±66°. Beyond this latitude the scan lacks the
+rate margin below, so it returns `Error::UnsupportedLatitude`. The
+[single-epoch house rules](houses.md) still apply to natal charts.
+
+Each `BirthChange` gives `tt_seconds`, `body` (None for the ascendant),
+`kind` and one-based `before` and `after` labels on either side.
+Rows use [start, end) on the returned times. Split at the exact returned
+TT to put an entire simultaneous group in the second interval.
+
+| Kind | Targets | Labels |
+| --- | --- | --- |
+| `TropicalSign` | Ascendant and ten bodies | Aries 1 through Pisces 12 |
+| `House` | Ten bodies | Tropical 1–12, using whole sign, Equal or Placidus |
+| `LahiriPada` | Ascendant and seven classical bodies | Quarter 1–108 from Ashwini through Revati |
+
+For a quarter q set i = q − 1. Using integer division, the mansion is
+i / 4 + 1, its pada is i % 4 + 1, the D1 sign is i / 9 + 1 and D9
+is i % 12 + 1. Thus 90 → 91 gives D1 10 → 11 and D9 6 → 7. Compute
+[D1 and D9 houses](nakshatra.md#d1-and-d9-placements) from the respective
+rising signs. Node changes and aspects are outside this search.
+
+Body contacts use the station search above. With `grazing` true the
+labels give adjacent candidates in increasing longitude order. The
+number of crossings is uncertain. For whole signs merge the rising
+and body sign streams in time order. Apply exact ties together.
+Treat the order of contacts less than 1 ms apart and any intervening
+placement as unresolved. The automatic clock also has
+[model uncertainty](astronomy.md). A narrow numerical bracket cannot
+resolve uncertainty in Earth rotation or in the input birth time.
+
+### Moving boundaries
+
+Sample the ascendant and moving cusps on a 120 s TT grid anchored to
+J2000. Compute UT1 as TT minus interpolated ΔT. During a leap second
+or the 1972 gap, hold ΔT at the next midnight value while TT advances.
+Check every rising boundary, including multiple quarters within one
+step. For Equal and Placidus, refine each changed house at the instant
+its starting cusp overtakes the body. Use the same bisection as above.
+
+Here is the rate estimate behind the grid. Assume sidereal rotation of
+360–362° per day, true obliquity ε ≤ 23.5° with drift below 0.01° per day,
+and body speeds below 20° per day. At latitude φ let k = |tan φ tan ε|
+≤ 0.97661. The diurnal semi-arc D obeys cos D = −tan φ tan ε sin α,
+so |∂D/∂α| ≤ k at right ascension α.
+
+- At rising, local sidereal angle θ = α − D. Its derivative with respect
+  to ecliptic longitude lies between (1−k) cos ε and (1+k) / cos ε.
+  Equal cusps gain about 0.20–23.48° on a body per step, below 30°.
+- At a Placidus crossing, use each body's ecliptic longitude at zero
+  latitude. Its [semi-arc offsets](houses.md) from the meridian are
+  separated by at least arccos(k) / 3 > 4.13°. The difference between
+  sidereal angle and the required angle advances about 0.44–0.57° per step.
+
+Both estimates allow 0.14° per day for tilt drift in the required angle.
+At fixed longitude |∂α/∂ε| ≤ sin ε / (2 cos² ε), and at fixed α
+|∂D/∂ε| ≤ tan(66°) / (cos² ε √(1−k²)). These are conditional estimates,
+not a proof of the speed limits for every instant.
+
 ## Reproduction
+
+For a whole-sign example, vary the birth time from 03:06 to 03:08 TT
+on 2024-03-20 (764,175,960 to 764,176,080 TT seconds) at latitude
+66° N. At 45.23744609° E the Sun enters Aries about four seconds
+before the ascendant. Its house changes 1 → 2 → 1. Move east to
+45.27087068° to reverse the order and get 1 → 12 → 1. To reproduce,
+compare `Epoch::axes` and `Epoch::planets` on either side of 03:07:33 TT,
+when the Sun crosses 0°, using one-second steps and automatic ΔT.
 
 For Mercury at 765,281,739 TT seconds (2024-04-01 22:15:39 TT),
 search ten minutes on either side for 27.2186187°. There are two
@@ -132,5 +205,5 @@ These windows can be located by stepping the same unrounded
 sign change. All dates and times in these checks use TT.
 
 ```sh
-DE440S=/path/to/de440s.bsp cargo test --locked --features astro --test events -- --include-ignored
+DE440S=/path/to/de440s.bsp cargo test --release --locked --features astro --test events -- --include-ignored
 ```

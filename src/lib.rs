@@ -80,6 +80,8 @@ pub enum Error {
     InvalidLongitude,
     /// Geographic latitude must be finite and within ±90 degrees.
     InvalidLatitude,
+    /// Birth windows require a latitude between −66 and +66 degrees.
+    UnsupportedLatitude,
     /// A time correction was nonfinite or at least a day in magnitude.
     InvalidTimeCorrection,
     /// The site or geometry admits no unique eastern intersection.
@@ -114,6 +116,7 @@ impl std::fmt::Display for Error {
             Self::InvalidLatitude => "expected a finite latitude from -90 to 90 degrees",
             Self::InvalidTimeCorrection => "expected finite time corrections smaller than one day",
             Self::UndefinedAxes => "no unique local axes at this site and time",
+            Self::UnsupportedLatitude => "birth windows require latitude within ±66 degrees",
             Self::UndefinedHouses => "Placidus houses are undefined at this site and time",
             Self::InvalidAspect => "invalid aspect longitude, speed or orb",
             Self::InvalidEventSearch => "invalid TT interval or longitude targets",

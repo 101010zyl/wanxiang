@@ -91,6 +91,9 @@ const mean = ask({mean_nodes:epoch}).ok;
 assert.equal(mean.node_model, "mean_iers_2003");
 assert.ok(Math.abs(mean.ascending.tropical_deg - 125.0406850092) < 1e-8);
 assert.equal(ask({true_nodes:epoch}).error, "ephemeris_required");
+const span = {start_tt_seconds:0,end_tt_seconds:800,longitude:0,latitude:51.5,house_system:"whole_sign"};
+assert.equal(ask({birth_changes:span}).error, "ephemeris_required");
+assert.equal(ask({birth_changes:{...span,house_system:null}}).error, "invalid_request");
 if (process.env.DE440S) {
   const kernel = load_de440s(await readFile(process.env.DE440S));
   const run = q => JSON.parse(kernel.calculate(JSON.stringify(q))).ok;
@@ -152,5 +155,11 @@ if (process.env.DE440S) {
   const crossing = {birth:epoch, naif:199, start_tt_seconds:765951140, end_tt_seconds:765951150};
   const entry = run({indian_transits:crossing}).events;
   assert.deepEqual(entry.map(e => [e.kind,e.sign,e.from_moon]), [["retrograde",12,6]]);
+  const changes = run({birth_changes:span}).changes;
+  const asc = changes.find(c => c.kind === "tropical_sign");
+  assert.equal(asc.naif, null);
+  assert.equal(changes.filter(c => c.tt_seconds === asc.tt_seconds).length, 11);
+  assert.deepEqual(run({birth_changes:{...span,start_tt_seconds:asc.tt_seconds}}).changes,
+                   changes.filter(c => c.tt_seconds >= asc.tt_seconds));
   kernel.free();
 }

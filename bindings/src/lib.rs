@@ -30,6 +30,7 @@ enum Request {
     Planets(#[serde(deserialize_with = "object")] SkyInput),
     MeanNodes(#[serde(deserialize_with = "object")] SkyInput),
     TrueNodes(#[serde(deserialize_with = "object")] SkyInput),
+    BirthChanges(#[serde(deserialize_with = "object")] placements::BirthChanges),
     WesternNatal(#[serde(deserialize_with = "object")] placements::Western),
     IndianNatal(#[serde(deserialize_with = "object")] placements::Indian),
     Vimshottari(#[serde(deserialize_with = "object")] timeline::Vimshottari),
@@ -203,6 +204,7 @@ fn error(e: Error) -> Code {
     match e {
         Error::OutOfRange => "out_of_range",
         Error::InvalidLongitude => "invalid_longitude",
+        Error::UnsupportedLatitude => "unsupported_latitude",
         Error::InvalidLatitude => "invalid_latitude",
         Error::InvalidTimeCorrection => "invalid_time_correction",
         Error::UndefinedAxes => "undefined_axes",
@@ -651,6 +653,7 @@ fn run(request: Request) -> Result<Value, Code> {
         Request::MeanNodes(input) => nodes(input, None),
         Request::Planets(_)
         | Request::TrueNodes(_)
+        | Request::BirthChanges(_)
         | Request::WesternNatal(_)
         | Request::Vimshottari(_)
         | Request::TropicalEvents(_)
@@ -711,6 +714,7 @@ impl Ephemeris {
             Ok(q @ (Request::ToTt(_) | Request::FromTt(_))) => run(q),
             Ok(Request::Luminaries(input)) => luminaries(input, Some(&self.0)),
             Ok(Request::Planets(input)) => planets(input, &self.0),
+            Ok(Request::BirthChanges(input)) => input.calculate(&self.0),
             Ok(Request::WesternNatal(input)) => input.calculate(&self.0),
             Ok(Request::IndianNatal(input)) => input.calculate(&self.0),
             Ok(Request::Vimshottari(input)) => input.calculate(&self.0),

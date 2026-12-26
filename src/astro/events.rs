@@ -32,12 +32,12 @@ const STEP: f64 = DAYSEC / 2.;
 const CONTACT: f64 = 1e-9;
 
 // Short signed arc, without adding a half turn to small differences.
-fn distance(longitude: f64, target: f64) -> f64 {
+pub(super) fn distance(longitude: f64, target: f64) -> f64 {
     let d = longitude - target;
     d - 360.0 * (d / 360.0).round()
 }
 
-fn bisect(
+pub(super) fn bisect(
     mut left: f64,
     mut right: f64,
     negative_left: bool,

@@ -91,6 +91,7 @@ Do not send positional arrays, duplicate keys or host date objects.
 | `planets` | Same input as `luminaries`, verified handle required | Ten directions, rates and motions, lunar mansion and quarter |
 | `western_natal` | Birth, site, house system and verified handle | Tropical angles, cusps, ten signs and houses |
 | `indian_natal` | Birth, site, node model and verified handle | Lahiri angles, D1 and D9 for seven bodies, Rahu, Ketu and Ascendant |
+| `birth_changes` | Site, house system, TT interval and verified handle | Tropical signs, houses and Lahiri quarter changes |
 | `tropical_events`, `lahiri_events` | Body ID, TT interval, target degrees and verified handle | Stations, crossings and possible tangencies in the selected zodiac |
 | `western_transits` | Birth, moving ID, TT interval and verified handle | Major aspects to ten tropical natal positions |
 | `solar_returns` | Birth, TT interval and verified handle | Tropical Sun contacts with the natal Sun |
@@ -350,6 +351,27 @@ the TT search dates and the resulting local year. Near either end a
 valid civil input may give a TT value outside the search. The inverse
 returns `clock_gap` at the 1972 model gap and `leap_second` in a positive
 leap second. Keep the TT value even when the local label is unavailable.
+
+### Birth-time windows
+
+Pass the two resolved TT times and the site to the DE440s handle.
+The plain calculator reports `ephemeris_required`.
+
+```json
+{"birth_changes":{"start_tt_seconds":0,"end_tt_seconds":800,"longitude":0,"latitude":51.5,"house_system":"whole_sign"}}
+```
+
+Choose `whole_sign`, `equal` or `placidus`. Use at most 86,400 TT
+seconds. A longer or invalid interval gives `invalid_event_search`.
+Valid geographic latitudes outside ±66° give `unsupported_latitude`.
+
+The result contains `ephemeris`, `house_system` and time-ordered
+`changes`. Each row gives `tt_seconds`, `naif` (null for the ascendant),
+`kind` (`tropical_sign`, `house` or `lahiri_pada`), one-based
+`before` and `after`, and `grazing`. If grazing is true, treat the two
+labels as candidates. See [D1/D9 decoding and timing limits](../docs/events.md#birth-time-windows).
+In this example the rising sign changes near 703.655 TT seconds.
+All ten whole-sign house changes share its time.
 
 ### Timelines
 

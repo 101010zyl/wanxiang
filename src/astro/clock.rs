@@ -1,4 +1,4 @@
-use super::{DateTime, Error, FixedOffset, delta_t_seconds, tt_minus_utc};
+use super::{DAYSEC, DJ00, DateTime, Epoch, Error, FixedOffset, delta_t_seconds, tt_minus_utc};
 
 pub(super) const TT_RANGE: std::ops::Range<f64> = -3_155_716_800.0..1_672_574_400.0;
 const J2000: i64 = 946_728_000;
@@ -29,6 +29,22 @@ pub fn clock_from_tt(tt_seconds: f64) -> Result<DateTime<FixedOffset>, Error> {
     if !TT_RANGE.contains(&tt_seconds) {
         return Err(Error::OutOfRange);
     }
+    let (lo, fraction) = clock_parts(tt_seconds)?;
+    if fraction == 1. {
+        return Err(if lo + 1 == UTC_START {
+            Error::ClockGap
+        } else {
+            Error::LeapSecond
+        });
+    }
+    let nanos = (fraction * 1e9).round().min(999_999_999.) as u32;
+    DateTime::from_timestamp(lo, nanos)
+        .map(|utc| utc.fixed_offset())
+        .ok_or(Error::OutOfRange)
+}
+
+// The endpoint fraction 1 denotes a gap in the civil labels.
+fn clock_parts(tt_seconds: f64) -> Result<(i64, f64), Error> {
     // The correction is negative at the lower bound and positive at the
     // upper one. Search the increasing TT values of whole clock seconds.
     let mut lo = J2000 + TT_RANGE.start as i64;
@@ -50,20 +66,23 @@ pub fn clock_from_tt(tt_seconds: f64) -> Result<DateTime<FixedOffset>, Error> {
     } else {
         start
     };
-    if tt_seconds >= whole + 1. + end {
-        return Err(if hi == UTC_START {
-            Error::ClockGap
-        } else {
-            Error::LeapSecond
-        });
-    }
-    let nanos = if tt_seconds == whole + start {
-        0
+    let fraction = if tt_seconds >= whole + 1. + end {
+        1.
+    } else if tt_seconds == whole + start {
+        0.
     } else {
-        let f = ((tt_seconds - whole) - start) / (1. + (end - start));
-        (f * 1e9).round().clamp(0., 999_999_999.) as u32
+        (((tt_seconds - whole) - start) / (1. + (end - start))).clamp(0., 1_f64.next_down())
     };
-    DateTime::from_timestamp(lo, nanos)
-        .map(|utc| utc.fixed_offset())
-        .ok_or(Error::OutOfRange)
+    Ok((lo, fraction))
+}
+
+// The closed grid includes the exclusive upper limit. During a gap,
+// advance TT and UT1 with ΔT held at the following midnight.
+pub(super) fn epoch_at(t: f64) -> Result<Epoch, Error> {
+    let (lo, f) = clock_parts(t)?;
+    let a = delta_t_seconds(lo, 0);
+    let dt = a + f * (delta_t_seconds(lo + 1, 0) - a);
+    let day = (t / DAYSEC).floor();
+    let tt = (t - day * DAYSEC) / DAYSEC;
+    Ok(Epoch::from_days(DJ00 + day, tt - dt / DAYSEC, tt, t))
 }

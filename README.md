@@ -274,6 +274,11 @@ Lahiri Ascendant and each sidereal position with `Nakshatra`. Use
 The [natal requests](bindings/README.md#natal-placements) combine
 these calculations with the local kernel in Python and WebAssembly.
 
+When the birth time is uncertain, search [a window of up to 24 hours](docs/events.md#birth-time-windows)
+with `kernel.birth_changes(start, end, east, latitude, system)`.
+This reports repeated sign, house and Lahiri quarter changes even
+when the placements at the two ends agree.
+
 For [turns and crossings](docs/events.md) pass the body's
 `Body` value, a TT interval and fixed longitude targets to
 `kernel.tropical_events` or `kernel.lahiri_events`. With a birth epoch,

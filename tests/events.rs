@@ -193,3 +193,46 @@ fn j2000_transits_and_returns() {
         assert_eq!((row.sign, row.from_moon), (Some(sign), Some(count)));
     }
 }
+
+#[test]
+#[ignore = "supply the original DE440s file via DE440S"]
+fn short_whole_sign_excursion_and_split() {
+    use wanxiang::astro::{ChangeKind, HouseSystem};
+    let bytes = std::fs::read(std::env::var_os("DE440S").unwrap()).unwrap();
+    let kernel = De440s::new(&bytes).unwrap();
+    let search = |a, b, lon| {
+        kernel
+            .birth_changes(a, b, lon, 66., HouseSystem::WholeSign)
+            .unwrap()
+    };
+    let (start, end) = (764_175_960., 764_176_080.);
+    // At the March equinox the Sun reaches Aries within four seconds
+    // of the ascendant. Changing site reverses their order.
+    for (lon, middle) in [(45.23744609, 2), (45.27087068, 12)] {
+        let rows = search(start, end, lon);
+        let sun: Vec<_> = rows
+            .iter()
+            .filter(|c| c.kind == ChangeKind::House && c.body == Some(Body::Sun))
+            .collect();
+        assert_eq!(sun.len(), 2);
+        assert_eq!(
+            (sun[0].before, sun[0].after, sun[1].before, sun[1].after),
+            (1, middle, middle, 1)
+        );
+        assert!((sun[1].tt_seconds - sun[0].tt_seconds - 4.).abs() < 0.002);
+        let split = sun[1].tt_seconds;
+        let mut left = search(start, split, lon);
+        left.extend(search(split, end, lon));
+        assert_eq!(left, rows);
+    }
+    for (a, b, lat, err) in [
+        (0., 86_401., 0., Error::InvalidEventSearch),
+        (0., 1., 90., Error::UnsupportedLatitude),
+        (0., 1., 91., Error::InvalidLatitude),
+    ] {
+        assert_eq!(
+            kernel.birth_changes(a, b, 0., lat, HouseSystem::Equal),
+            Err(err)
+        );
+    }
+}

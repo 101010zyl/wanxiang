@@ -83,6 +83,9 @@ mean = ask(mean_nodes=epoch)["ok"]
 assert mean["node_model"] == "mean_iers_2003"
 assert abs(mean["ascending"]["tropical_deg"] - 125.0406850092) < 1e-8
 assert ask(true_nodes=epoch) == {"error": "ephemeris_required"}
+span = dict(start_tt_seconds=0, end_tt_seconds=800, longitude=0, latitude=51.5, house_system="whole_sign")
+assert ask(birth_changes=span) == {"error": "ephemeris_required"}
+assert ask(birth_changes=dict(span, node_model="mean")) == {"error": "invalid_request"}
 if "DE440S" in os.environ:
     kernel = load_de440s(Path(os.environ["DE440S"]).read_bytes())
     sky = json.loads(kernel.calculate(json.dumps({"planets": planets})))["ok"]
@@ -141,3 +144,9 @@ if "DE440S" in os.environ:
     crossing = dict(birth=epoch, naif=199, start_tt_seconds=765951140, end_tt_seconds=765951150)
     entry, = natal(indian_transits=crossing)["ok"]["events"]
     assert (entry["kind"], entry["sign"], entry["from_moon"]) == ("retrograde", 12, 6)
+
+    changes = natal(birth_changes=span)["ok"]["changes"]
+    assert [c["naif"] for c in changes if c["kind"] == "tropical_sign"] == [None]
+    assert [(c["before"], c["after"]) for c in changes if c["kind"] == "lahiri_pada"][0] == (108, 1)
+    assert sum(c["kind"] == "house" for c in changes) == 10
+    assert natal(birth_changes=dict(span, latitude=67)) == {"error": "unsupported_latitude"}
