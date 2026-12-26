@@ -14,6 +14,7 @@ of date conversion from birth times.
 | Mean and apparent clocks | [Solar time](docs/solar-time.md) | `cargo test --locked --all-features --test solar` |
 | Calendar dates | [Lunisolar rules](docs/lunisolar.md) | `cargo test --locked --test lunisolar` |
 | Start ages, decades and solar periods | [Luck calculation](docs/luck.md) | `cargo test --locked --test luck` |
+| Six-line figures and calendar casts | [Yi rules](docs/yi.md) | `cargo test --locked --test yi` |
 | Zi Wei natal placements | [Palaces and stars](docs/ziwei.md) | `cargo test --locked --test ziwei` and `cargo run --locked --example ziwei` |
 | Structural pairs and triples | [Interactions](docs/interactions.md) | `cargo test --locked --test interactions` and `cargo run --locked --example interactions` |
 | Cycles and relationships | [Stems and branches](docs/ganzhi.md) | `cargo test --locked --test fundamentals` and `cargo run --locked --example fundamentals` |

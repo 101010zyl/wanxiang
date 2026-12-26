@@ -2,7 +2,8 @@
 
 Wanxiang is a Rust library for the Four Pillars (BaZi), [stem and branch
 relationships](#stems-and-branches), [modern Chinese calendar
-conversion](#calendar-conversion) and [Zi Wei Dou Shu](#zi-wei-dou-shu).
+conversion](#calendar-conversion), [Zi Wei Dou Shu](#zi-wei-dou-shu)
+and [six-line figures](#six-line-figures).
 Calculations use the inputs you supply and embedded tables. They read
 no system clock, local time zone, files or network.
 
@@ -215,6 +216,20 @@ the [decade interval and first minor age](docs/ziwei.md#palace-age-labels)
 in Life. Changing the direction rule leaves the natal placements fixed.
 Use `chart.position(chart.transformations(table).ke)` for the branch of
 the star assigned to 化科.
+
+## Six-line figures
+
+Use the Rust [Yi module](docs/yi.md) with six values from bottom to
+top, or call `yi::Meihua::calendar` with a lunar date, hour branch and
+leap-month choice. Both paths produce the same type of cast.
+
+```rust
+use wanxiang::yi::{Cast, Line, MutualRule};
+let cast = Cast { lines: [9, 8, 7, 7, 7, 8].map(|n| Line::from_number(n).unwrap()) };
+assert_eq!(cast.original().name(), "革");
+assert_eq!(cast.changed().name(), "咸");
+assert_eq!(cast.mutual(MutualRule::InnerLines).name(), "姤");
+```
 
 ## Scope and limits
 
