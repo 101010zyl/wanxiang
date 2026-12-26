@@ -107,6 +107,14 @@ Run `cargo run --locked --example fundamentals` to see the four pillars, hidden
 stems, ten gods, NaYin, xun and both ways to choose a reference stem
 for the growth stages. A renderer can choose how to label the day stem.
 
+[Structural matches](docs/interactions.md) include 五合, 六合, 冲, 害, 破,
+directed 刑, 三合 and 三会. The [example](examples/interactions.rs) checks
+distinct positions, retaining overlaps and repeated branches.
+
+```sh
+cargo run --locked --example interactions
+```
+
 ## Calendar conversion
 
 Date conversion uses fixed +08 calendar days and the [modern month rules](docs/lunisolar.md).

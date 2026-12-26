@@ -24,6 +24,7 @@ supplies Gregorian dates, times and offsets with its system clock disabled.
 | Which solar year and month have started? | [lib.rs](../src/lib.rs) | Compare the original timestamp with the stored [solar terms](ephemeris.md). |
 | Which day and double hour apply? | [solar.rs](../src/solar.rs) and [lib.rs](../src/lib.rs) | Read the [selected clock](solar-time.md), then apply [DayBoundary](calculation.md). Only apparent time needs the equation of time. |
 | What can be derived from a pair? | [ganzhi.rs](../src/ganzhi.rs), [relations.rs](../src/relations.rs), [nayin.rs](../src/nayin.rs) | Checked cycles and xun, polarity, elements, ten gods, hidden stems, growth stages and Na Yin use [finite rules](ganzhi.md). They also work without a chart. |
+| Which patterns occur across pillars? | [interactions.rs](../src/interactions.rs) | [Pairs and triples](interactions.md) test structural membership, with explicit direction and choice of 刑 convention. |
 | Which lunar date corresponds to a Gregorian date? | [lunisolar/mod.rs](../src/lunisolar/mod.rs) | Search the month starts or use the year index for reverse conversion. Both directions share [one calendar table](lunisolar.md). |
 
 ## Keep three time decisions separate
@@ -84,3 +85,24 @@ rotation and future time-scale decisions limit accuracy near boundaries.
 A finer numerical grid can prevent clock reversals without improving
 physical accuracy. See [time scales](ephemeris.md#time-scales-and-accuracy)
 and [adjacent ticks](solar-time.md#adjacent-ticks).
+
+## Boundary decisions for the current API
+
+- Keep the same civil input gate for the existing EoT, clock and chart functions.
+  A standalone, instant-based [equation of time](spec/time.md#open-option-for-standalone-eot)
+  could cover the union of valid instants. Changing the existing gate would
+  make EoT succeed for some timestamps that cannot make a chart. Keep the
+  distinction explicit if an independent ephemeris API needs that domain.
+- Preserve the [observed lunar diagnostics](spec/lunar.md#compatibility-observations)
+  for existing callers. The proposed change to 257 rejected calls would
+  alter error handling without recovering any dates. A UI can ask for
+  a complete lunar year before offering a leap-month selector.
+- Keep the fixed [hidden stem slots](spec/relations.md). An application can
+  render another order. A seasonal calculation needs its own rule and
+  inputs and cannot infer weights from these positions.
+- The public signatures already use Chrono dates and offsets. Replacing
+  them would change caller types, leap-second validation and representable
+  offsets. Retain the clock-free dependency while these operations fit its
+  domain. The three generators stay separate from runtime calculations.
+  Require a table rebuild and an event-level comparison before changing
+  their time data or ephemeris.

@@ -15,6 +15,7 @@
 
 mod eot;
 mod ganzhi;
+mod interactions;
 pub mod lunisolar;
 mod nayin;
 mod relations;
@@ -27,6 +28,7 @@ pub use solar::{Clock, Longitude, clock_time, equation_of_time};
 #[cfg(feature = "iana")]
 mod zone;
 pub use ganzhi::{Branch, GanZhi, Stem, Xun};
+pub use interactions::PunishmentRule;
 pub use nayin::NaYin;
 pub use relations::{
     EarthGrowth, Element, ElementRelation, GrowthStage, HiddenStems, TenGod, YinYang,
