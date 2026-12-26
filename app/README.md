@@ -16,6 +16,9 @@ the local build. Keep the Cargo cache available until the build finishes.
 Rebuild the bindings first whenever the Rust code changes. The HTML
 under `app/` is a template.
 
+For byte comparisons across checkout paths use the
+[reference build](#reference-build) below.
+
 The viewer runs in Chinese. Calculation uses no network or persistent
 application storage. An optional link opens JPL's download in a new tab.
 Printouts and natal JSON exports include the birth time and any supplied
@@ -142,6 +145,46 @@ with the original DE440s. Compare the parsed response's `ok` value
 with `result`. Keep the matching program build for exact reproduction.
 The layout, selected object, local file path and kernel bytes stay out
 of the export.
+
+### Reference build
+
+The regular build can produce different WASM bytes in different directories.
+Cargo includes the location of the parent crate in the compiler's metadata
+when that dependency lies outside the bindings workspace. Path remapping
+alone leaves those identifiers in the binary.
+
+For stable digests, start at the repository root with a trusted commit
+checked out. Use the same OS, toolchain, Cargo cache layout and locked
+dependencies. The following Bash commands build `HEAD` offline in a new
+directory, leaving uncommitted edits out. Tested on Linux x86-64 with
+Rust and Cargo 1.100.1, wasm-bindgen CLI 0.2.131 and Python 3.12.
+Install the [web prerequisites](../bindings/README.md#browser-and-node)
+and cache the locked dependencies first. Use paths without spaces.
+
+```sh
+(
+  set -euo pipefail
+  work=$(mktemp -d)
+  mkdir "$work/source"
+  git archive HEAD | tar -xf - -C "$work/source"
+  cd "$work"
+  cp source/bindings/Cargo.lock .
+  printf '%s\n' '[workspace]' 'members = ["source/bindings"]' 'exclude = ["source"]' 'resolver = "3"' > Cargo.toml
+  sed -n '/^\[profile.release\]/,$p' source/bindings/Cargo.toml >> Cargo.toml
+  cd source/bindings
+  export CARGO_TARGET_DIR="$PWD/target"
+  export RUSTFLAGS="--remap-path-prefix=$(dirname "$PWD")=wanxiang --remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=cargo"
+  cargo build --locked --offline --release --target wasm32-unknown-unknown
+  wasm-bindgen --target web --out-dir target/web target/wasm32-unknown-unknown/release/wanxiang_bindings.wasm
+  python3 ../app/build.py
+  sha256sum target/web/wanxiang_bindings_bg.wasm target/Wanxiang.html
+)
+```
+
+Cargo warns that it uses the workspace's release profile. The commands
+copy that profile from the bindings and keep both crates under the
+workspace directory. Save the printed HTML file before removing the
+temporary directory. Compare digests between builds made by this method.
 
 ## Ephemeris and motion
 
