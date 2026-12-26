@@ -80,13 +80,28 @@
         <option value="compare">双黄道对照</option>
         <option value="western">西洋本命盘</option>
         <option value="indian">印度本命盘 · D1 与 D9</option>
+        <option value="timeline">行运与大运时间轴</option>
+        <option value="sensitivity">出生时间敏感性</option>
       </select></label>
-      <label>公历日期<input type="date" name="date" required min="1900-01-01" max="2052-12-31" value="2000-01-01"></label>
-      <label>当地时间<input type="time" name="time" required step="1" value="20:00:00"></label>
+      <label>公历出生日期<input type="date" name="date" required min="1900-01-01" max="2052-12-31" value="2000-01-01"></label>
+      <label>当地出生时间<input type="time" name="time" required step="1" value="20:00:00"></label>
       <label>时区或 UTC 偏移<input name="zone" required value="Asia/Shanghai" spellcheck="false" placeholder="Asia/Shanghai 或 +08:00"></label>
       <label>经度（东正西负）<input type="number" name="longitude" min="-180" max="180" step="any" value="121.5"></label>
       <label>纬度（北正南负）<input type="number" name="latitude" min="-90" max="90" step="any" value="31.2"></label>
       <p class="hint" id="coordinates">对照时可留空经纬度，略过四轴。本命盘需要两项坐标。</p>
+      <fieldset id="window-options" hidden disabled>
+        <legend>当地时间区间 · 含起点，不含终点</legend>
+        <label>起点<input name="start" type="datetime-local" required step="1" min="1900-01-01T00:00" max="2052-12-31T23:59:59"></label>
+        <label>终点<input name="end" type="datetime-local" required step="1" min="1900-01-01T00:00" max="2052-12-31T23:59:59"></label>
+        <p class="hint" id="window-hint"></p>
+      </fieldset>
+      <fieldset id="timeline-options" hidden disabled>
+        <legend>行运与大运</legend>
+        <label>行运天体<select name="moving"><option value="all">全部 · 西洋十星与印度七曜</option></select></label>
+        <label>大运计年<select name="year">
+          <option value="gregorian">365.2425 天</option><option value="days_360">360 天</option>
+        </select></label>
+      </fieldset>
       <fieldset id="western-options" hidden disabled>
         <legend>回归黄道</legend>
         <label>宫制<select name="house_system">
@@ -110,9 +125,10 @@
       </select></label>
       <div id="kernel" hidden>
         <label>选择 de440s.bsp<input type="file" name="kernel" accept=".bsp" disabled></label>
-        <p class="hint">本命盘使用 JPL 原版星历（32,726,016 字节）。本地校验后可在各盘间复用。<a href="https://ssd.jpl.nasa.gov/ftp/eph/planets/bsp/de440s.bsp" target="_blank" rel="noreferrer noopener">从 JPL 下载（需联网）</a></p>
+        <p class="hint">使用 JPL 原版星历（32,726,016 字节）。文件只在本地读取与校验。<a href="https://ssd.jpl.nasa.gov/ftp/eph/planets/bsp/de440s.bsp" target="_blank" rel="noreferrer noopener">从 JPL 下载（需联网）</a></p>
       </div>
       <button class="submit" type="submit" disabled>对照黄经</button>
+      <button id="stop" type="button" hidden>取消计算</button>
     </form>
     <p class="hint">支持 1900 – 2052 年。页面在本地计算，不上传或存储输入。</p>
   </aside>

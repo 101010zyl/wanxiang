@@ -19,6 +19,9 @@ const errors = {
   undefined_axes:"此时此地无法确定上升点。请核对时间与经纬度，地理两极无法排出四轴。",
   undefined_houses:"此时此地无法计算 Placidus 宫头。可手动改选整宫制或等宫制。",
   invalid_aspect:"请输入 0° 至 10° 的相位容许度。",
+  invalid_event_search:"查询时段超出可计算范围，请核对起点和终点。",
+  unsupported_latitude:"出生时间扫描只支持南纬 66° 到北纬 66° 之间的地点。",
+  unreadable:"无法读取星历文件，请重新选择。",
   invalid_ephemeris:"星历文件校验失败。请选择完整的 JPL 原版 de440s.bsp。",
   outside_ephemeris:"此时刻超出日月星历的覆盖范围。请改用 JPL DE440s 或核对日期与时区。",
   nonexistent_time:"该时区因调钟跳过了这个时间，请核对当地时间。",
@@ -41,7 +44,7 @@ let active = "chart";
 function ask(request, kernel) {
   const text = JSON.stringify(request);
   const result = JSON.parse(kernel ? kernel.calculate(text) : calculate(text));
-  if (result.error) throw new Error(errors[result.error] || "计算失败，请检查输入。");
+  if (result.error) throw new Error(errors[result.error] || "计算失败，请检查输入。", {cause:result.error});
   return result.ok;
 }
 
@@ -316,15 +319,23 @@ function message(text) {
   el("status").textContent = text;
   el("status").hidden = false;
 }
-// A later edit, tab change or reset supersedes a pending file read.
+// A later edit, tab change or reset supersedes a pending read or search.
 let revision = 0;
-let loaded;
+let loaded, wasmModule;
 function discardKernel() {
-  loaded?.handle.free();
+  loaded?.handle?.free();
+  loaded?.worker?.terminate();
+  loaded?.cancel?.();
   loaded = undefined;
 }
+function cancelPending() {
+  ++revision;
+  if (loaded?.cancel) discardKernel();
+  el("stop").hidden = true;
+}
 async function draw() {
-  const current = ++revision;
+  cancelPending();
+  const current = revision;
   const form = el(active);
   el("save").hidden = true;
   el("save").onclick = null;
@@ -336,24 +347,59 @@ async function draw() {
     else if (data.mode !== "compare" || data.ephemeris === "de440s") {
       const file = form.elements.kernel.files[0];
       if (!file) throw new Error("请先选择本地 de440s.bsp 文件。仅对照日月时可切换到内置星历。");
-      if (!loaded) {
-        if (file.size !== 32726016) throw new Error(errors.invalid_ephemeris);
-        message("正在读取并校验本地星历…");
-        const bytes = await file.arrayBuffer().catch(() => null);
+      if (file.size !== 32726016) throw new Error(errors.invalid_ephemeris);
+      const search = data.mode === "timeline" || data.mode === "sensitivity";
+      if (loaded && (loaded.file !== file || Boolean(loaded.worker) !== search)) discardKernel();
+      if (search) {
+        const query = searchRequests(data);
+        message("正在计算，修改输入或切换页面可中止查询。");
+        el("stop").hidden = false;
+        const results = await searchEvents(file, query.requests);
         if (current !== revision) return;
-        if (!bytes) throw new Error("无法读取星历文件，请重新选择。");
-        const handle = load_de440s(new Uint8Array(bytes));
-        if (!handle) throw new Error(errors.invalid_ephemeris);
-        loaded = {file, handle};
+        timeReport(data, query, results);
+      } else {
+        if (!loaded) {
+          message("正在读取并校验本地星历…");
+          const bytes = await file.arrayBuffer().catch(() => null);
+          if (current !== revision) return;
+          if (!bytes) throw new Error(errors.unreadable);
+          const handle = load_de440s(new Uint8Array(bytes));
+          if (!handle) throw new Error(errors.invalid_ephemeris);
+          loaded = {file, handle};
+        }
+        axes(data, loaded.handle);
       }
-      axes(data, loaded.handle);
     } else axes(data);
     el("status").hidden = true;
     el("report").hidden = false;
     return true;
   } catch (error) {
-    message(error.message);
+    if (current === revision) message(error.message);
+  } finally {
+    if (current === revision) el("stop").hidden = true;
   }
+}
+const movingBodies = [10,301,199,299,4,5,6,7,8,9];
+const searchFields = el("axes").elements;
+for (const id of movingBodies) searchFields.moving.add(new Option(bodyNames[id], id, id === 199, id === 199));
+let previousMode;
+const exampleWindow = ["2024-03-01T00:00","2024-06-01T00:00"];
+const windows = {timeline:exampleWindow};
+function adjustWindow(mode) {
+  const {start,end,date,time} = searchFields;
+  if (previousMode === mode) return;
+  if (previousMode === "timeline" || previousMode === "sensitivity") windows[previousMode] = [start.value,end.value];
+  previousMode = mode;
+  if (mode === "sensitivity" && !windows.sensitivity) {
+    // Suggest a pair of wall-clock labels. Resolve each in the chosen zone at submission.
+    const center = Date.parse(date.value + "T" + time.value + "Z");
+    windows.sensitivity = [-1,1].map(sign => {
+      if (!Number.isFinite(center)) return "";
+      const label = new Date(center + sign*1800000).toISOString().slice(0,19);
+      return label < start.min ? start.min : label > end.max ? end.max : label;
+    });
+  }
+  if (windows[mode]) [start.value,end.value] = windows[mode];
 }
 function adjust() {
   const fields = el("chart").elements;
@@ -364,32 +410,44 @@ function adjust() {
   const civil = fields.clock.value === "civil";
   el("longitude").hidden = civil;
   el("chart").elements.lon.disabled = civil;
-  const {mode, ephemeris, kernel, longitude, latitude} = el("axes").elements;
+  const {mode, ephemeris, kernel, longitude, latitude, date, time, aspect_orb_deg} = searchFields;
   const compare = mode.value === "compare";
-  for (const name of ["western", "indian"]) {
+  const timeline = mode.value === "timeline";
+  const sensitivity = mode.value === "sensitivity";
+  adjustWindow(mode.value);
+  for (const [name, show] of [["western",mode.value === "western" || sensitivity],
+       ["indian",mode.value === "indian"], ["window",timeline || sensitivity], ["timeline",timeline]]) {
     const group = el(name + "-options");
-    group.disabled = group.hidden = mode.value !== name;
+    group.disabled = group.hidden = !show;
   }
+  for (const field of [date,time,aspect_orb_deg]) field.disabled = field.parentElement.hidden = sensitivity;
+  for (const field of [longitude,latitude]) field.disabled = field.parentElement.hidden = timeline;
+  el("window-hint").textContent = sensitivity
+    ? "输入可能的出生时间范围。最长 24 小时，限南北纬 66° 以内。"
+    : "与出生时间共用时区。最长 366 天。始终查询太阳返照和印度大运。";
   el("coordinates").hidden = !compare;
-  longitude.required = latitude.required = !compare;
+  longitude.required = latitude.required = !compare && !timeline;
   el("source").hidden = ephemeris.disabled = !compare;
   if (!compare && kernel.files.length) ephemeris.value = "de440s";
-  el("axes").querySelector(".submit").textContent = compare ? "对照黄经" : "排本命盘";
+  el("axes").querySelector(".submit").textContent = timeline ? "查询行运" : sensitivity ? "查找分界" : compare ? "对照黄经" : "排本命盘";
   el("kernel").hidden = kernel.disabled = compare && ephemeris.value === "builtin";
   if (kernel.disabled) kernel.value = "";
   if (loaded && loaded.file !== kernel.files[0]) discardKernel();
 }
 
 try {
-  initSync({module:Uint8Array.from(atob("@module"), c => c.charCodeAt(0))});
-  window.addEventListener("pagehide", () => { ++revision; discardKernel(); });
+  wasmModule = new WebAssembly.Module(Uint8Array.from(atob("@module"), c => c.charCodeAt(0)));
+  initSync({module:wasmModule});
+  window.addEventListener("pagehide", () => { cancelPending(); discardKernel(); });
+  el("stop").onclick = () => { cancelPending(); message("已取消计算。"); };
   for (const form of document.forms) {
     form.addEventListener("submit", async event => {
       event.preventDefault();
       if (await draw() && matchMedia("(max-width:760px)").matches) el("view").scrollIntoView();
     });
-    form.addEventListener("input", () => {
-      ++revision;
+    form.addEventListener("input", event => {
+      cancelPending();
+      if (form.id === "axes" && ["date","time"].includes(event.target.name)) delete windows.sensitivity;
       adjust();
       message("设置已更改，请重新排盘。");
     });
@@ -403,7 +461,14 @@ try {
     adjust();
     draw();
   };
-  el("example").onclick = () => { el(active).reset(); adjust(); draw(); };
+  el("example").onclick = () => {
+    if (active === "axes") {
+      previousMode = undefined;
+      delete windows.sensitivity;
+      windows.timeline = exampleWindow;
+    }
+    el(active).reset(); adjust(); draw();
+  };
   el("print").onclick = () => window.print();
   adjust();
   draw();

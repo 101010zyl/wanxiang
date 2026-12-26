@@ -352,6 +352,168 @@ class Viewer(unittest.TestCase):
         self.submit()
         self.assertIn("Moon98", self.text(".ephemeris"))
 
+    def test_search_fields_and_limits(self):
+        p = self.page
+        p.click("nav [value=axes]")
+        mode = "#axes [name=mode]"
+        p.fill("#axes [name=time]", "00:10")
+        p.select_option(mode, "sensitivity")
+        self.assertEqual(p.input_value("[name=start]"), "1999-12-31T23:40")
+        for day, time, key in [("1900-01-01","00:00","start"), ("2052-12-31","23:59:59","end")]:
+            p.select_option(mode, "compare")
+            p.fill("#axes [name=date]", day)
+            p.fill("#axes [name=time]", time)
+            p.select_option(mode, "sensitivity")
+            self.assertEqual(p.input_value(f"[name={key}]"), day + "T" + time)
+            self.assertTrue(p.locator("#axes").evaluate("f => f.checkValidity()"))
+        p.click("#example")
+        p.select_option(mode, "sensitivity")
+        self.assertTrue(p.is_disabled("#axes [name=time]"))
+        self.assertTrue(p.is_disabled("[name=aspect_orb_deg]"))
+        p.select_option(mode, "timeline")
+        self.assertTrue(p.is_disabled("#axes [name=latitude]"))
+        self.assertTrue(p.is_disabled("[name=house_system]"))
+        self.assertEqual(p.input_value("[name=moving]"), "199")
+        self.submit()
+        self.assertIn("请先选择", self.text("#status"))
+        # Validate the clock and interval before handing any work to WASM.
+        p.locator("#axes [name=kernel]").evaluate("""field => {
+            const files = new DataTransfer();
+            files.items.add(new File([new ArrayBuffer(32726016)], 'test.bsp'));
+            field.files = files.files;
+        }""")
+        p.fill("#axes [name=zone]", "America/New_York")
+        for start, error in [("2024-03-10T02:30", "跳过"), ("2024-11-03T01:30", "两次"),
+                             ("2024-06-01T00:00", "晚于"), ("2022-01-01T00:00", "366 天")]:
+            p.fill("[name=start]", start)
+            self.submit()
+            self.assertIn(error, self.text("#status"))
+            if error == "两次":
+                self.assertIn("出生时间和两个端点", self.text("#status"))
+        p.select_option(mode, "sensitivity")
+        p.fill("#axes [name=latitude]", "66.001")
+        self.submit()
+        self.assertIn("66°", self.text("#status"))
+        p.fill("[name=end]", "2000-01-02T19:31")
+        self.submit()
+        self.assertIn("24 小时", self.text("#status"))
+        p.select_option(mode, "timeline")
+        self.assertEqual(p.input_value("[name=start]"), "2022-01-01T00:00")
+        p.click("#example")
+        p.select_option(mode, "timeline")
+        self.assertEqual(p.input_value("[name=start]"), "2024-03-01T00:00")
+
+    def search(self, mode, **fields):
+        p = self.page
+        if not p.is_visible("#axes"):
+            p.click("nav [value=axes]")
+        p.select_option("#axes [name=mode]", mode)
+        for name, value in fields.items():
+            field = p.locator(f"#axes [name={name}]")
+            if name in ("moving", "year", "house_system"):
+                field.select_option(value)
+            else:
+                field.fill(value)
+        if not p.input_value("#axes [name=kernel]"):
+            p.set_input_files("#axes [name=kernel]", os.environ["DE440S"])
+        self.submit()
+        p.locator("#events").wait_for(timeout=30000)
+        times = p.locator("#events tbody tr").evaluate_all("rows => rows.map(r => +r.dataset.tt)")
+        self.assertEqual(times, sorted(times))
+        return times
+
+    def download_search(self, mode):
+        with self.page.expect_download() as event:
+            self.page.click("#save")
+        saved = json.loads(event.value.path().read_bytes())
+        self.assertEqual(set(saved), {"schema", "wasm_sha256", "calculations"})
+        self.assertEqual(saved["schema"], f"wanxiang.{mode}.v1")
+        wasm = FILE.parent / "web/wanxiang_bindings_bg.wasm"
+        self.assertEqual(saved["wasm_sha256"], sha256(wasm.read_bytes()).hexdigest())
+        return {next(iter(c["request"])):c["result"] for c in saved["calculations"]}
+
+    @unittest.skipUnless(os.environ.get("DE440S"), "set DE440S to the local JPL kernel")
+    def test_mercury_passes_and_periods(self):
+        p = self.page
+        self.search("timeline")
+        p.click('[data-filter="indian"]')
+        rows = p.locator("#events tbody tr:visible").all_inner_texts()
+        # A passage at 0° enters Aries in increasing longitude and Pisces on the return.
+        passes = [r for r in rows if "进入" in r]
+        self.assertEqual([r.split("进入")[1][:2] for r in passes], ["双鱼","白羊","双鱼","白羊","金牛"])
+        self.assertIn("逆行", passes[2])
+        self.assertEqual(len([r for r in rows if "驻点" in r]), 2)
+        p.click('[data-filter="return"]')
+        self.assertTrue(p.is_visible("#empty-events"))
+        result = self.download_search("timeline")
+        self.assertGreater(len(result["western_transits"]["events"]), 0)
+        self.assertEqual(p.locator(".periods details").count(), 9)
+        self.assertEqual(p.locator(".periods tr:has(td)").count(), 81)
+        self.assertIn("超出日期范围", p.locator(".periods").text_content())
+        # The first change is the end of the remaining Rahu period, determined
+        # by the fraction of Swati left at birth. Compare with the raw offsets.
+        for year in ("gregorian", "days_360"):
+            self.search("timeline", start="2000-09-01T00:00", end="2000-10-01T00:00", year=year)
+            result = self.download_search("timeline")
+            change = p.locator('#events [data-group=dasha]')
+            self.assertEqual(change.count(), 1)
+            self.assertIn("木星大运 · 木星分运", change.inner_text())
+            first = result["vimshottari"]["mahadashas"][0]
+            self.assertEqual(float(change.get_attribute("data-tt")), 64.184 + first["end_us"]/1e6)
+            self.assertIn("09-18" if year == "gregorian" else "09-15", change.inner_text())
+        for width in (320, 390, 768, 1280):
+            p.set_viewport_size({"width":width, "height":820})
+            self.assertLessEqual(p.evaluate("document.body.scrollWidth"), width)
+        p.emulate_media(media="print")
+        self.assertEqual(p.locator(".event-scroll").evaluate("e => getComputedStyle(e).maxHeight"), "none")
+
+    @unittest.skipUnless(os.environ.get("DE440S"), "set DE440S to the local JPL kernel")
+    def test_returns_fold_and_cancel(self):
+        p = self.page
+        times = self.search("timeline", zone="+00:00", time="12:00", moving="10",
+                            start="2024-01-01T00:00", end="2025-01-01T00:00")
+        result = self.download_search("timeline")
+        # Return times coincide with moving Sun conjunct natal Sun.
+        returns = [r["tt_seconds"] for r in result["solar_returns"]["events"]]
+        self.assertEqual(len(returns), 2)
+        self.assertEqual([times.count(t) for t in returns], [1,1])
+        self.assertEqual(p.locator('#events [data-group="return"]').count(), 2)
+        p.select_option("[name=moving]", "all")
+        self.submit()
+        p.click("#stop")
+        self.assertIn("取消", self.text("#status"))
+        self.assertFalse(p.is_visible("#save"))
+        # The second 01:00 is later in TT even with a smaller seconds field.
+        self.search("timeline", date="2000-08-07", time="06:22", zone="America/New_York", moving="301",
+                    start="2024-11-03T00:00", end="2024-11-03T02:00")
+        rows = p.locator('#events [data-group="western"]').all_inner_texts()
+        self.assertEqual(len(rows), 3)
+        self.assertIn("01:00:48", rows[0])
+        self.assertIn("UTC−04:00", rows[0])
+        self.assertIn("月亮进入射手座", rows[1])
+        self.assertIn("01:00:19", rows[2])
+        self.assertIn("UTC−05:00", rows[2])
+
+    @unittest.skipUnless(os.environ.get("DE440S"), "set DE440S to the local JPL kernel")
+    def test_short_house_reversal_and_clipping(self):
+        p = self.page
+        # At the equinox the Sun enters Aries just before the ascendant.
+        # Moving only the Sun advances its whole-sign house, then the horizon catches up.
+        times = self.search("sensitivity", zone="+00:00", longitude="45.23744609", latitude="66",
+                            start="2024-03-20T03:06", end="2024-03-20T03:07")
+        changes = self.download_search("sensitivity")["birth_changes"]["changes"]
+        self.assertEqual(times, [c["tt_seconds"] for c in changes])
+        houses = [c for c in changes if c["naif"] == 10 and c["kind"] == "house"]
+        self.assertEqual([(c["before"],c["after"]) for c in houses], [(1,2),(2,1)])
+        self.assertAlmostEqual(houses[1]["tt_seconds"] - houses[0]["tt_seconds"], 4, delta=0.01)
+        self.assertEqual(times.count(houses[1]["tt_seconds"]), 11)
+        self.search("sensitivity", zone="+14:00", start="1900-01-01T13:58", end="1900-01-01T14:02")
+        self.assertIn("超出部分", self.text("#result"))
+        p.fill("#axes [name=end]", "1900-01-01T13:59")
+        self.submit()
+        self.assertIn("整个区间", self.text("#status"))
+        self.assertFalse(p.is_visible("#save"))
+
     def test_natal_inputs_and_reset(self):
         p = self.page
         p.click("nav [value=axes]")

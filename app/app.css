@@ -128,6 +128,35 @@ em,i {font:600 12px/1.5 sans-serif;color:white;border-radius:4px;padding:1px 4px
 #axes fieldset {border-top:1px solid var(--edge)}
 #axes legend {color:var(--pine);font-weight:600;padding-right:6px}
 #axes fieldset label {margin-top:8px}
+#stop {width:100%;grid-column:1/-1;color:var(--red);margin-top:8px;padding:5px}
+#window-options input {font-size:13px;padding:0 4px}
+.event-tabs {display:flex;flex-wrap:wrap;gap:6px;padding:12px}
+.event-tabs button {padding:6px 10px;border-radius:6px;font-size:14px;color:var(--pine)}
+.event-tabs [aria-pressed=true] {background:#e6efe8;font-weight:700}
+.event-tabs button:hover {color:var(--red)}
+.event-scroll {max-height:58vh;overflow:auto;overscroll-behavior:contain}
+.event-scroll:focus-visible {outline-offset:-3px}
+.timeline thead th {letter-spacing:1px}
+.timeline :is(td,th) {padding:8px;overflow-wrap:anywhere;font-size:14px}
+.timeline small {color:var(--muted);font-size:12px;font-weight:400}
+.timeline tbody tr:nth-child(even) {background:#f8f8f3}
+.timeline tbody tr:hover {background:#f4efe3}
+#events thead {position:sticky;top:0}
+#events thead th:first-child {width:36%}
+#events thead th:nth-child(2) {width:14%}
+#events td:last-child {text-align:left;padding-left:16px}
+#events tbody th {font-weight:600;color:var(--pine)}
+#events [data-group=indian] th,#events [data-group=dasha] th {color:var(--red)}
+#empty-events {padding:24px;text-align:center;color:var(--muted)}
+.periods {padding:18px 22px;margin-top:18px}
+.periods p {margin-top:8px;color:var(--muted);font-size:14px}
+.periods details {margin-top:0}
+.periods details:first-of-type {margin-top:14px}
+.periods summary {margin:0;padding:12px 0}
+.periods summary strong {font-size:15px;color:var(--pine)}
+.periods thead th:first-child {width:22%}
+.periods em {display:inline-block}
+.periods table {margin-bottom:15px}
 .natal {display:flex;flex-direction:column;gap:18px}
 .natal section {padding:18px 22px}
 .natal h3,.natal figcaption,.inspect label {font-size:17px;font-weight:700}
@@ -250,6 +279,13 @@ em,i {font:600 12px/1.5 sans-serif;color:white;border-radius:4px;padding:1px 4px
   em,i {margin-left:2px;font-size:11px}
 }
 @media(max-width:580px),(min-width:761px) and (max-width:844px) {
+  .periods {padding:12px}
+  .event-tabs {padding:8px;gap:2px}
+  .event-tabs button {padding:6px 5px;font-size:12px}
+  .timeline :is(td,th),#events td:last-child {font-size:12px;padding:6px 3px}
+  .timeline td small,.periods h3 small {display:block}
+  .timeline td small {font-size:11px}
+  .timeline td time {display:block}
   .natal section:not(.placements) {padding:12px}
   .natal .natal-wheel>div:first-child {margin:-7px}
   .natal h3,.natal figcaption,.inspect label {font-size:16px}
@@ -284,6 +320,13 @@ footer pre {white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}
   .center,thead,thead th:nth-child(4),i,em,.center em {color:var(--ink);background:white}
   em,i {border:1px solid currentColor}
   .paper {break-inside:avoid}
+  .timeline section {break-inside:auto;overflow:visible}
+  .event-scroll {max-height:none;overflow:visible}
+  .event-tabs button[aria-pressed=false] {display:none}
+  #events thead {position:static}
+  .timeline thead {color:var(--ink)}
+  .timeline tr,.periods details {break-inside:avoid}
+  .timeline :is(th,td) {font-size:12px;padding:4px}
   .natal {display:block}
   .natal section {margin-top:12px}
   .natal section:not(.placements) {padding:10px}

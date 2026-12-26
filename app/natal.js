@@ -134,11 +134,15 @@ function natalReport(data, site, kernel) {
     <p class="ephemeris"><b>${rule}</b> · JPL DE440s</p>
     <div class="natal">${west ? westernChart(result) : indianChart(result,data.layout,points)}</div>`;
   inspectPoint(points, result.lahiri_deg);
+  enableExport(data.mode, {schema:"wanxiang.natal.v1", request, result});
+}
+
+function enableExport(mode, record) {
   el("save").onclick = () => {
-    const chart = {schema:"wanxiang.natal.v1", wasm_sha256:"@digest", request, result};
+    const chart = {wasm_sha256:"@digest", ...record};
     const link = document.createElement("a");
     link.href = URL.createObjectURL(new Blob([JSON.stringify(chart,null,2)],{type:"application/json"}));
-    link.download = "Wanxiang-" + data.mode + ".json";
+    link.download = "Wanxiang-" + mode + ".json";
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   };

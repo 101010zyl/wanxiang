@@ -9,7 +9,7 @@ python app/build.py
 
 Open `bindings/target/Wanxiang.html` directly in a modern browser.
 Four Pillars, Zi Wei and the built-in Sun and Moon comparison work
-with that file alone. Full natal calculations also require your local
+with that file alone. Full natal calculations and searches require your local
 [DE440s file](#ephemeris-and-motion). The [builder](build.py)
 inlines the loader, WebAssembly bytes, styles and license notices from
 the local build. Keep the Cargo cache available until the build finishes.
@@ -21,7 +21,7 @@ For byte comparisons across checkout paths use the
 
 The viewer runs in Chinese. Calculation uses no network or persistent
 application storage. An optional link opens JPL's download in a new tab.
-Printouts and natal JSON exports include the birth time and any supplied
+Printouts and JSON exports can contain the birth time or window and
 coordinates. Handle those files as private information.
 The tabs have independent inputs. Editing a field clears the last result.
 Use the green button to calculate again or 载入示例 to restore the example.
@@ -146,6 +146,67 @@ with `result`. Keep the matching program build for exact reproduction.
 The layout, selected object, local file path and kernel bytes stay out
 of the export.
 
+## Timelines
+
+In 占星排盘 choose 行运与大运时间轴. Enter the birth time, search
+endpoints and their common zone. Use the original [DE440s file](#ephemeris-and-motion)
+and a browser supporting module workers. No coordinates are needed.
+The search accepts up to 366 × 86,400 seconds of terrestrial time (TT).
+The start is included and the end excluded. Each endpoint is resolved
+independently, so a clock change or leap second can affect the duration.
+A gap or ambiguous time needs correction. For a repeated hour, choose
+unambiguous endpoints or convert **all** input times to one known offset.
+Changing the zone alone can change the birth instant too.
+
+- 西洋 shows the moving body's exact [aspects to ten natal bodies](../docs/events.md#western-transits-and-solar-returns),
+  tropical sign entries and stations. The natal chart orb has no effect.
+- 印度 shows Lahiri stations and sign entries for the seven classical bodies.
+  The sign containing the natal Moon counts as one. The default Mercury
+  search in March–May 2024 crosses the Lahiri origin three times, entering
+  Aries, Pisces and Aries. A possible tangency carries no sign of entry.
+- 返照 always searches for the Sun returning to its birth longitude.
+  Show each contact once, even if the Western search finds it too.
+  The birth instant itself counts if it falls in the interval.
+- 大运 lists [Vimshottari](../docs/vimshottari.md) subperiod starts,
+  including the first of each major period. Select 365.2425 or 360 days
+  per year. Expand the nine major periods below the table for all 81
+  subperiods. The cycle begins at or before birth and covers 120 chosen years.
+  The markers identify birth and the search start independently.
+
+### Birth-time sensitivity
+
+Choose 出生时间敏感性, enter a site within 66° of the equator and
+choose a Western house system. Adjust the suggested local times to
+the possible birth window. The [scan](../docs/events.md#birth-time-windows)
+accepts up to 86,400 TT seconds. It compares moving positions to moving
+boundaries, including the ascendant, tropical signs, house changes
+and Lahiri quarters with D1 and D9 signs. It excludes the lunar nodes.
+For example, from 03:06 to 03:07 UTC on March 20, 2024 at 45.23744609° E,
+66° N, the Sun moves from whole-sign house 1 to 2 and back in about four
+seconds. All ten houses of the bodies change together when the ascendant
+crosses the boundary. Treat separations under 1 ms as unresolved.
+
+### Search results and replay
+
+Sort by the original TT values. The viewer shows the local offset at
+each event, truncating to milliseconds. These are numerical labels,
+with [model uncertainties](../docs/astronomy.md#event-time). A leap
+second, clock gap or unavailable local date leaves a TT label. Astronomy
+searches use the intersection with 1900 through 2052 TT. A partial
+intersection gives a warning, an empty one an error. The period table
+can extend beyond those dates. Filtering affects display and print.
+Editing, switching tabs or clicking 取消计算 cancels pending work.
+
+导出 JSON retains the full search. The object contains `schema`
+(`wanxiang.timeline.v1` or `wanxiang.sensitivity.v1`), `wasm_sha256` and
+`calculations`. Each entry holds a [binding request](../bindings/README.md#timelines)
+and its unrounded `result`. Use `to_tt` entries for the two requested
+endpoints and, for transits, the birth instant. Replay with the verified
+kernel, then use `from_tt` in that zone for display. Both Sun requests
+retain the conjunction when selected. The viewer takes it only from
+`solar_returns`. Use integer microseconds relative to birth for period
+membership. Keep tied events and repeated passages.
+
 ### Reference build
 
 The regular build can produce different WASM bytes in different directories.
@@ -214,7 +275,8 @@ Asia/Shanghai. Mercury moves east more slowly than the Lahiri origin.
 It reads 顺行 (+0.000041°/day) in the tropical column and 逆行
 (−0.000025°/day) in the Lahiri column.
 
-The viewer reuses a verified file in memory for subsequent calculations.
+The viewer reuses a verified file in memory. Switching between single
+charts and background searches rechecks it in the destination context.
 Selecting a different file, switching to 内置 or restoring the example
 discards it. After reloading the page, select the file again.
 
@@ -235,4 +297,4 @@ sign boundaries, mobile widths, print styles and file selection. The
 default tests need no JPL data. Set `DE440S` to the original file's
 absolute path to exercise all ten rows, motion near a station, Mercury's
 transit, both natal modes, high-latitude recovery, crowded diagrams,
-point selection and the JSON downloads.
+point selection, time searches, cancellation and JSON downloads.

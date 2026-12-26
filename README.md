@@ -22,7 +22,8 @@ and hour branch for Zi Wei Dou Shu. Use the third tab to compare chart
 angles for one civil time and location. Omit both coordinates for geocentric
 positions alone. Load DE440s locally for ten bodies and their motion,
 the [Western wheel and Indian D1/D9 charts](app/README.md#natal-charts),
-and a JSON export of each natal calculation.
+[transit and period timelines](app/README.md#timelines) and changes
+across a birth-time window. Export natal charts and searches as JSON.
 
 ## Quick start
 
