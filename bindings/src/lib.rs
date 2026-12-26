@@ -8,7 +8,7 @@ use wanxiang::{
     luck::{Cycle, Direction, Sex},
     lunisolar::{CalendarError, LunarDate, MonthKind},
     resolve_local,
-    ziwei::{self, LeapMonth, Palace, Star, TransformationTable},
+    ziwei::{self, HorseRule, LeapMonth, Palace, Star, TransformationTable},
 };
 
 #[derive(Deserialize)]
@@ -69,6 +69,14 @@ struct ZiWei {
     leap_month: String,
     #[serde(default, deserialize_with = "some_string")]
     transformations: Option<String>,
+    #[serde(default, deserialize_with = "some_object")]
+    auxiliary: Option<AuxiliaryOptions>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AuxiliaryOptions {
+    horse: String,
 }
 
 // Omission is allowed. An explicit null does not name a source.
@@ -321,6 +329,20 @@ fn natal(input: ZiWei) -> Result<Value, Code> {
             "lu":star_key(roles.lu)?, "quan":star_key(roles.quan)?,
             "ke":star_key(roles.ke)?, "ji":star_key(roles.ji)?,
         });
+    }
+    if let Some(options) = input.auxiliary {
+        let rule = match options.horse.as_str() {
+            "birth_year" => HorseRule::BirthYear,
+            "counted_month" => HorseRule::CountedMonth,
+            _ => return Err("invalid_request"),
+        };
+        let a = c.auxiliary(rule);
+        result["auxiliary"] = json!({"horse":options.horse, "stars":{
+            "lu_cun":a.lu_cun.index(), "qing_yang":a.qing_yang.index(), "tuo_luo":a.tuo_luo.index(),
+            "tian_kui":a.tian_kui.index(), "tian_yue":a.tian_yue.index(),
+            "di_kong":a.di_kong.index(), "di_jie":a.di_jie.index(),
+            "huo_xing":a.huo_xing.index(), "ling_xing":a.ling_xing.index(), "tian_ma":a.tian_ma.index()
+        }});
     }
     Ok(result)
 }

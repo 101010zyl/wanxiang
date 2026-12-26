@@ -112,7 +112,7 @@ pub enum Star {
 }
 
 impl Star {
-    /// All supported stars in group order.
+    /// All eighteen base stars in group order. See [Chart::auxiliary] for ten more.
     pub const ALL: [Self; 18] = {
         use Star::*;
         [
@@ -284,5 +284,98 @@ impl TransformationTable {
             (Stem::Gui, _) => [PoJun, JuMen, TaiYin, TanLang],
         };
         Transformations { lu, quan, ke, ji }
+    }
+}
+
+/// Which branch supplies the three-branch group for Tian Ma (天马).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum HorseRule {
+    /// 年马 uses the lunar year branch.
+    BirthYear,
+    /// 月马 counts from Yin with the chart's leap-month rule.
+    CountedMonth,
+}
+
+/// Ten further placements. The hour pair Di Kong and Di Jie starts at Hai.
+/// Fire and Bell both advance from their start at the Zi hour.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Auxiliary {
+    /// 禄存
+    pub lu_cun: Branch,
+    /// 擎羊
+    pub qing_yang: Branch,
+    /// 陀罗
+    pub tuo_luo: Branch,
+    /// 天魁
+    pub tian_kui: Branch,
+    /// 天钺
+    pub tian_yue: Branch,
+    /// 地空, counted backward from Hai by the hour.
+    pub di_kong: Branch,
+    /// 地劫
+    pub di_jie: Branch,
+    /// 火星
+    pub huo_xing: Branch,
+    /// 铃星
+    pub ling_xing: Branch,
+    /// 天马
+    pub tian_ma: Branch,
+}
+
+// Fire and Bell at Zi hour, then Horse, in the four 三合 groups.
+fn group_starts(branch: Branch) -> (Branch, Branch, Branch) {
+    use Branch::*;
+    match branch {
+        Yin | Wu | Xu => (Chou, Mao, Shen),
+        Shen | Zi | Chen => (Yin, Xu, Yin),
+        Si | You | Chou => (Mao, Xu, Hai),
+        Hai | Mao | Wei => (You, Xu, Si),
+    }
+}
+
+impl Chart {
+    /// Place ten additional stars. Only Tian Ma uses the horse rule.
+    /// Changing that choice preserves the eighteen [Star] positions.
+    ///
+    /// ```
+    /// use wanxiang::{Branch, lunisolar::LunarDate, ziwei::{Chart, HorseRule, LeapMonth}};
+    /// let date = LunarDate::from_gregorian("2012-05-21".parse()?)?;
+    /// let c = Chart::new(date, Branch::Zi, LeapMonth::Repeat);
+    /// assert_eq!(c.auxiliary(HorseRule::BirthYear).tian_ma, Branch::Yin);
+    /// assert_eq!(c.auxiliary(HorseRule::CountedMonth).tian_ma, Branch::Hai);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
+    pub fn auxiliary(self, horse: HorseRule) -> Auxiliary {
+        use Branch::*;
+        let (lu_cun, tian_kui, tian_yue) = match self.year.stem() {
+            Stem::Jia => (Yin, Chou, Wei),
+            Stem::Yi => (Mao, Zi, Shen),
+            Stem::Bing => (Si, Hai, You),
+            Stem::Ding => (Wu, Hai, You),
+            Stem::Wu => (Si, Chou, Wei),
+            Stem::Ji => (Wu, Zi, Shen),
+            Stem::Geng => (Shen, Chou, Wei),
+            Stem::Xin => (You, Wu, Yin),
+            Stem::Ren => (Hai, Mao, Si),
+            Stem::Gui => (Zi, Mao, Si),
+        };
+        let hour = i32::from(self.hour_steps);
+        let (fire, bell, annual) = group_starts(self.year.branch());
+        let tian_ma = match horse {
+            HorseRule::BirthYear => annual,
+            HorseRule::CountedMonth => group_starts(Yin.offset(i32::from(self.month_steps))).2,
+        };
+        Auxiliary {
+            lu_cun,
+            qing_yang: lu_cun.offset(1),
+            tuo_luo: lu_cun.offset(-1),
+            tian_kui,
+            tian_yue,
+            di_kong: Hai.offset(-hour),
+            di_jie: Hai.offset(hour),
+            huo_xing: fire.offset(hour),
+            ling_xing: bell.offset(hour),
+            tian_ma,
+        }
     }
 }

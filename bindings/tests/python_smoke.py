@@ -37,3 +37,11 @@ ren = ask(ziwei=dict(date=dict(year=2012, month=4, leap=True, day=1),
                      hour=0, leap_month="following", transformations="quan_shu"))["ok"]
 assert ren["transformations"]["ke"] == "tian_fu"
 assert ren["stars"][ren["transformations"]["ke"]] == 3
+
+annual = ask(ziwei=dict(date=dict(year=1993, month=1, leap=False, day=1),
+                        hour=1, leap_month="repeat", auxiliary=dict(horse="birth_year")))["ok"]
+assert len(annual["stars"]) == 18
+assert annual["auxiliary"]["stars"] == dict(
+    lu_cun=0, qing_yang=1, tuo_luo=11, tian_kui=3, tian_yue=5, di_kong=10,
+    di_jie=0, huo_xing=4, ling_xing=11, tian_ma=11,
+)

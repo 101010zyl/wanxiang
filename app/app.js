@@ -21,6 +21,8 @@ const errors = {
 const stars = { zi_wei:"紫微", tian_ji:"天机", tai_yang:"太阳", wu_qu:"武曲", tian_tong:"天同",
   lian_zhen:"廉贞", tian_fu:"天府", tai_yin:"太阴", tan_lang:"贪狼", ju_men:"巨门", tian_xiang:"天相",
   tian_liang:"天梁", qi_sha:"七杀", po_jun:"破军", wen_chang:"文昌", wen_qu:"文曲", zuo_fu:"左辅", you_bi:"右弼" };
+const extraStars = { lu_cun:"禄存", qing_yang:"擎羊", tuo_luo:"陀罗", tian_kui:"天魁", tian_yue:"天钺",
+  di_kong:"地空", di_jie:"地劫", huo_xing:"火星", ling_xing:"铃星", tian_ma:"天马" };
 const palaces = { life:"命宫", siblings:"兄弟", spouse:"夫妻", children:"子女", wealth:"财帛",
   health:"疾厄", travel:"迁移", friends:"交友", career:"官禄", property:"田宅", fortune:"福德", parents:"父母" };
 const roles = { lu:"禄", quan:"权", ke:"科", ji:"忌" };
@@ -111,7 +113,9 @@ function four(data) {
 function natal(data) {
   const date = ask({to_lunar:data.date});
   const n = Number(data.hour);
-  const chart = ask({ziwei:{date, hour:n, leap_month:data.leap_month, transformations:data.transformations}});
+  const ziwei = {date, hour:n, leap_month:data.leap_month, transformations:data.transformations};
+  if (data.horse) ziwei.auxiliary = {horse:data.horse};
+  const chart = ask({ziwei});
   const {bureau, transformations:t} = chart;
   const ring = [5,6,7,8,4,9,3,10,2,1,0,11];
   const labels = Object.entries(chart.palaces);
@@ -122,6 +126,13 @@ function natal(data) {
       const role = Object.keys(roles).find(k => t[k] === star);
       return `<span data-star="${star}">${stars[star]}${role ? `<em>${roles[role]}</em>` : ""}</span>`;
     });
+    if (chart.auxiliary) {
+      for (const [star,name] of Object.entries(extraStars)) {
+        if (chart.auxiliary.stars[star] === i) {
+          occupants.push(`<span class="aux" data-star="${star}">${name}</span>`);
+        }
+      }
+    }
     return `<div class="palace ${key}" data-branch="${i}">
       <h3>${palaces[key]}${gz === chart.body ? "<i>身</i>" : ""} <b>${gz}</b></h3>
       <div>${occupants.join("")}</div></div>`;
@@ -129,7 +140,7 @@ function natal(data) {
   const summary = Object.keys(roles).map(k => `<li><em>${roles[k]}</em> ${stars[t[k]]}</li>`).join("");
   el("title").textContent = "紫微命盘";
   el("subtitle").textContent = data.date + "  ·  " + lunar;
-  el("rules").textContent = "闰月" + option("leap_month") + "  ·  " + option("transformations") + "  ·  十四主星与昌曲辅弼";
+  el("rules").textContent = "闰月" + option("leap_month") + "  ·  " + option("transformations") + "  ·  " + option("horse");
   el("result").innerHTML = `<section class="paper board" aria-label="紫微十二宫">${board.join("")}
     <div class="center"><p>${t.lunar_year}年 · ${branches[n]}时</p><strong>${elements[bureau.element]}${"〇一二三四五六"[bureau.number]}局</strong>
     <p>命宫 ${chart.palaces.life}　身宫 ${chart.body}</p><ul>${summary}</ul></div></section>`;

@@ -205,7 +205,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 Run `cargo run --locked --example ziwei` to see both leap-month choices
 for December 22, 2033. The [rules](docs/ziwei.md) cover the twelve
-palaces, Body, the bureau, fourteen major stars and four auxiliary stars.
+palaces, Body, the bureau and eighteen base stars. For
+[ten more placements](docs/ziwei.md#ten-additional-placements) call
+`chart.auxiliary(ziwei::HorseRule::BirthYear)` or choose `CountedMonth`
+for a monthly Tian Ma.
 Choose a `ziwei::TransformationTable` explicitly for the birth-year 四化.
 Use `chart.position(chart.transformations(table).ke)` for the branch of
 the star assigned to 化科.

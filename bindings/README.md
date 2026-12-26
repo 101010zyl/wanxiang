@@ -166,6 +166,26 @@ Each role names a key in `ok.stars`. Retain the key even when stars
 share a branch. Omitting the field skips the lookup. Explicit null
 is invalid for both `transformations` and `details`.
 
+For [ten additional star positions](../docs/ziwei.md#ten-additional-placements)
+add `auxiliary` with an explicit `horse` choice. This works with or without
+`transformations`. Use `birth_year` for the lunar year branch or
+`counted_month` for the month under the selected leap convention.
+
+```json
+{"ziwei":{"date":{"year":2012,"month":4,"leap":true,"day":1},"hour":3,"leap_month":"repeat","auxiliary":{"horse":"birth_year"}}}
+```
+
+Here the additional `ok.auxiliary` field contains
+
+```json
+{"horse":"birth_year","stars":{"lu_cun":11,"qing_yang":0,"tuo_luo":10,"tian_kui":3,"tian_yue":5,"di_kong":8,"di_jie":2,"huo_xing":5,"ling_xing":1,"tian_ma":2}}
+```
+
+The original `ok.stars` retains its eighteen fields. On this leap
+date, choosing `counted_month` puts `tian_ma` at 11 for `repeat` and
+8 for `following`. To skip these placements omit `auxiliary` entirely.
+An explicit null, missing horse rule or unknown field is invalid.
+
 ### Errors
 
 Malformed requests return `invalid_request`. Time errors include

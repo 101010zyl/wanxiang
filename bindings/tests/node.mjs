@@ -44,3 +44,12 @@ const ren = ask({ziwei: {
 }}).ok;
 assert.equal(ren.transformations.ke, "zuo_fu");
 assert.equal(ren.stars[ren.transformations.ke], 8);
+
+for (const [leap_month, expected] of [["repeat",11], ["following",8]]) {
+  const birth = ask({ziwei:{
+    date:{year:2012, month:4, day:1, leap:true}, hour:3, leap_month,
+    auxiliary:{horse:"counted_month"}, transformations:"quan_shu",
+  }}).ok;
+  assert.equal(birth.auxiliary.stars.tian_ma, expected);
+  assert.equal(birth.transformations.ke, "tian_fu");
+}

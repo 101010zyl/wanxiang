@@ -71,6 +71,62 @@ Wen Chang goes backward from Xu by the hour index. Wen Qu goes forward
 from Chen by that index. Zuo Fu goes forward from Chen and You Bi goes
 backward from Xu by the counted month minus one.
 
+## Ten additional placements
+
+Use `chart.auxiliary(HorseRule::BirthYear)` for the annual horse,
+or `HorseRule::CountedMonth` for the monthly horse. The result has
+ten named branches. It leaves the base eighteen stars and the
+transformation table unchanged. These are traditional placements.
+The star named 火星 does not require a physical position of Mars.
+
+This implementation uses the [birth-year and hour tables][modern]
+and the [placement notes][notes]. Count from the lunar year stem.
+Read the following lists in order from Jia to Gui.
+
+| Placement | Branches or steps |
+| --- | --- |
+| Lu Cun 禄存 | 寅 卯 巳 午 巳 午 申 酉 亥 子 |
+| Qing Yang 擎羊 and Tuo Luo 陀罗 | One step after and one step before Lu Cun, respectively |
+| Tian Kui 天魁 | 丑 子 亥 亥 丑 子 丑 午 卯 卯 |
+| Tian Yue 天钺 | 未 申 酉 酉 未 申 未 寅 巳 巳 |
+
+Use the named columns when reading Kui and Yue. For instance Jia,
+Wu and Geng all give Kui at Chou and Yue at Wei. [Lecture 19, slide 8][lookup]
+lists Yue first. Its [slide 6 example][reverse] reverses their assignments.
+The animal pairs in [volume 2][book] also have variant readings.
+The present mapping follows the explicitly labeled modern tables.
+
+At Zi hour place Di Kong 地空 and Di Jie 地劫 at Hai. Subtract the
+hour index for Di Kong and add it for Di Jie. The name 天空 is used
+for the hourly backward star in the older text. A separate annual
+天空 occurs in the modern sources and is outside this group.
+
+| Branch group | Fire 火星 at Zi | Bell 铃星 at Zi | Horse 天马 |
+| --- | --- | --- | --- |
+| 寅 午 戌 | 丑 | 卯 | 申 |
+| 申 子 辰 | 寅 | 戌 | 寅 |
+| 巳 酉 丑 | 卯 | 戌 | 亥 |
+| 亥 卯 未 | 酉 | 戌 | 巳 |
+
+For Fire and Bell, select the row by the lunar **year branch** and
+add the hour index to **both** starts. This uses the full modern hour
+table. The older verse alone does not specify the hour progression.
+
+For the annual horse, read the same row's last column. For the
+[monthly horse, section 18][horse], select a row by the **counted
+month branch**, starting at Yin in month one. Use the same explicit
+leap policy as Life and Body. That choice is a library convention.
+For leap month four of 2012, the annual horse is Yin. Repeating the
+month gives Si as the month branch and Hai for the monthly horse.
+Advancing gives Wu and thus Shen. At Mao hour the Fire and Bell stars
+remain at Si and Chou in all three calculations.
+
+[modern]: https://shengpinkai.com/zwds/learn/zh-hant/how-a-zwds-chart-is-built
+[notes]: https://www.ncc.com.tw/fate/paleo/gv/gv_15.htm
+[lookup]: https://cc.cust.edu.tw/~wtcbee/index.files/teaching/98-2/Geomancy2/lesson/19.pdf#page=8
+[reverse]: https://cc.cust.edu.tw/~wtcbee/index.files/teaching/98-2/Geomancy2/lesson/19.pdf#page=6
+[horse]: https://www.ziweicn.com/ziweirumen/ziweijichu/3084.html
+
 ## Four birth-year transformations
 
 Choose one `TransformationTable` for the whole reading. Call

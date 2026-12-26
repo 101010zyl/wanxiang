@@ -190,3 +190,58 @@ fn lunar_new_year_even_before_lichun() {
     assert_eq!(c.transformations(QuanShu).lu, Star::LianZhen);
     assert_eq!(other.transformations(QuanShu).lu, Star::WuQu);
 }
+
+#[test]
+fn auxiliary_positions_across_the_cycle() {
+    // The three stem columns and the hour-at-Zi row in docs/ziwei.md,
+    // in cycle order. The hourly arrays cross the Hai/Zi seam.
+    use wanxiang::ziwei::HorseRule::*;
+    let lu = [Yin, Mao, Si, Wu, Si, Wu, Shen, You, Hai, Zi];
+    let kui = [Chou, Zi, Hai, Hai, Chou, Zi, Chou, Wu, Mao, Mao];
+    let yue = [Wei, Shen, You, You, Wei, Shen, Wei, Yin, Si, Si];
+    let kong = [Hai, Xu, You, Shen, Wei, Wu, Si, Chen, Mao, Yin, Chou, Zi];
+    let jie = [Hai, Zi, Chou, Yin, Mao, Chen, Si, Wu, Wei, Shen, You, Xu];
+    // Year branches Zi to Hai, repeated in groups of four.
+    let horses = [Yin, Hai, Shen, Si];
+    for index in 0..60 {
+        for hour in Branch::ALL {
+            let date = regular(1984 + index as i32, 1, 1);
+            let c = Chart::new(date, hour, LeapMonth::Repeat);
+            let a = c.auxiliary(BirthYear);
+            let h = usize::from(hour.index());
+            assert_eq!(
+                (a.lu_cun, a.tian_kui, a.tian_yue),
+                (lu[index % 10], kui[index % 10], yue[index % 10])
+            );
+            assert_eq!(a.qing_yang.offset(-1), a.lu_cun);
+            assert_eq!(a.tuo_luo.offset(1), a.lu_cun);
+            assert_eq!((a.di_kong, a.di_jie), (kong[h], jie[h]));
+            assert_eq!(a.huo_xing, hour.offset([2, 3, 1, 9][index % 4]));
+            assert_eq!(a.ling_xing, hour.offset([10, 10, 3, 10][index % 4]));
+            assert_eq!(a.tian_ma, horses[index % 4]);
+            assert_eq!(
+                c.auxiliary(CountedMonth),
+                wanxiang::ziwei::Auxiliary { tian_ma: Shen, ..a }
+            );
+        }
+    }
+}
+
+#[test]
+fn monthly_horse_tracks_only_the_counted_month() {
+    use wanxiang::ziwei::HorseRule::*;
+    let months = [Shen, Si, Yin, Hai, Shen, Si, Yin, Hai, Shen, Si, Yin, Hai];
+    for (i, expected) in months.into_iter().enumerate() {
+        let c = Chart::new(regular(2012, i as u8 + 1, 1), Mao, LeapMonth::Following);
+        assert_eq!(c.auxiliary(CountedMonth).tian_ma, expected);
+        assert_eq!(c.auxiliary(BirthYear).tian_ma, Yin);
+    }
+    let d = LunarDate::new(2012, 4, MonthKind::Leap, 1).unwrap();
+    let same = Chart::new(d, Mao, LeapMonth::Repeat);
+    let next = Chart::new(d, Mao, LeapMonth::Following);
+    assert_eq!(same.auxiliary(BirthYear), next.auxiliary(BirthYear));
+    let a = same.auxiliary(BirthYear);
+    assert_eq!((a.huo_xing, a.ling_xing, a.tian_ma), (Si, Chou, Yin));
+    assert_eq!(same.auxiliary(CountedMonth).tian_ma, Hai);
+    assert_eq!(next.auxiliary(CountedMonth).tian_ma, Shen);
+}

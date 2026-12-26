@@ -100,7 +100,9 @@ class Viewer(unittest.TestCase):
         p = self.page
         p.click("nav [value=ziwei]")
         self.assertEqual(p.locator(".palace").count(), 12)
-        self.assertEqual(p.locator("[data-star]").count(), 18)
+        self.assertEqual(p.locator("[data-star]").count(), 28)
+        self.assertEqual(p.locator(".aux").count(), 10)
+        self.assertEqual(self.text('[data-branch="2"] [data-star=tian_ma]'), "天马")
         self.assertEqual(p.locator(".palace em").count(), 4)
         self.assertEqual(self.text('[data-branch="7"] [data-star=tian_fu] em'), "科")
         p.select_option("[name=transformations]", "yun_zhong_qing")
@@ -113,6 +115,31 @@ class Viewer(unittest.TestCase):
         self.submit()
         self.assertIn("甲子年", self.text(".center"))
         self.assertEqual(self.text("[data-star=lian_zhen] em"), "禄")
+
+    def test_horse_policies_and_basic_view(self):
+        p = self.page
+        p.click("nav [value=ziwei]")
+        for leap, expected in (("repeat", 11), ("following", 8)):
+            p.select_option("[name=leap_month]", leap)
+            p.select_option("[name=horse]", "birth_year")
+            self.submit()
+            self.assertEqual(self.text('[data-branch="2"] [data-star=tian_ma]'), "天马")
+            positions = """() => Object.fromEntries(Array.from(
+              document.querySelectorAll('[data-star]:not([data-star=tian_ma])'),
+              s => [s.dataset.star, s.closest('.palace').dataset.branch]))"""
+            old = p.evaluate(positions)
+            p.select_option("[name=horse]", "counted_month")
+            self.submit()
+            self.assertEqual(p.evaluate(positions), old)
+            self.assertEqual(self.text(f'[data-branch="{expected}"] [data-star=tian_ma]'), "天马")
+            self.assertIn("月马", self.text("#rules"))
+        p.select_option("[name=horse]", "")
+        self.submit()
+        self.assertEqual(p.locator("[data-star]").count(), 18)
+        self.assertEqual(p.locator(".aux").count(), 0)
+        self.assertEqual(p.locator(".palace em").count(), 4)
+        p.click("#example")
+        self.assertEqual(p.locator("[data-star]").count(), 28)
 
     def test_widths_and_print(self):
         for mode in ("chart", "ziwei"):

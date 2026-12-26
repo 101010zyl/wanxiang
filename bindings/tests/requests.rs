@@ -230,3 +230,44 @@ fn optional_transformations_keep_star_identity() {
         assert_eq!(get(q.clone()), json!({"error":"invalid_request"}));
     }
 }
+
+#[test]
+fn ten_extra_placements_are_independent_of_transformations() {
+    let mut q = json!({"ziwei":{"date":{"year":2012,"month":4,"leap":true,"day":1},"hour":3,"leap_month":"repeat"}});
+    let plain = get(q.clone());
+    assert!(plain["ok"].get("auxiliary").is_none());
+    q["ziwei"]["auxiliary"] = json!({"horse":"birth_year"});
+    let mut a = get(q.clone());
+    assert_eq!(
+        a["ok"]
+            .as_object_mut()
+            .unwrap()
+            .remove("auxiliary")
+            .unwrap(),
+        json!({"horse":"birth_year","stars":{"lu_cun":11,"qing_yang":0,"tuo_luo":10,
+            "tian_kui":3,"tian_yue":5,"di_kong":8,"di_jie":2,"huo_xing":5,"ling_xing":1,"tian_ma":2}})
+    );
+    assert_eq!(a, plain);
+    q["ziwei"]["transformations"] = json!("quan_shu");
+    q["ziwei"]["auxiliary"]["horse"] = json!("counted_month");
+    for (leap, expected) in [("repeat", 11), ("following", 8)] {
+        q["ziwei"]["leap_month"] = json!(leap);
+        let answer = get(q.clone());
+        assert_eq!(answer["ok"]["auxiliary"]["stars"]["tian_ma"], expected);
+        assert_eq!(answer["ok"]["stars"].as_object().unwrap().len(), 18);
+        assert_eq!(answer["ok"]["transformations"]["ke"], "tian_fu");
+    }
+    for bad in [
+        json!(null),
+        json!([]),
+        json!(["birth_year"]),
+        json!({}),
+        json!("birth_year"),
+        json!({"horse":"year"}),
+        json!({"horse":null}),
+        json!({"horse":"birth_year","unknown":true}),
+    ] {
+        q["ziwei"]["auxiliary"] = bad;
+        assert_eq!(get(q.clone()), json!({"error":"invalid_request"}));
+    }
+}

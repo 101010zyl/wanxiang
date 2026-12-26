@@ -39,7 +39,10 @@ Use the green button to calculate again or 载入示例 to restore the example.
   policies and three sources for the four transformations. The opening
   example uses the repeated leap month and the Quan Shu table.
   On this date changing to Yun Zhong Qing moves the Ke mark from Tian Fu
-  to Zuo Fu inside the same palace.
+  to Zuo Fu inside the same palace. The viewer starts with 28 stars and
+  the annual horse. Select 月马 for the counted month, or 十八星 for just
+  the base set. At a fixed leap policy, switching horse rules can move
+  only Tian Ma and leaves the four transformations intact.
 
 The viewer uses the existing Rust operations through the web adapter.
 It displays structural results without interpretations.

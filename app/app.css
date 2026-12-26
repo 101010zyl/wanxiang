@@ -83,6 +83,7 @@ ul {list-style:none;flex-wrap:wrap;gap:8px}
 .palace div {display:flex;gap:4px 11px;flex-wrap:wrap;margin-top:12px}
 .palace span {display:inline-flex;align-items:center;font-size:15px}
 em,i {font:600 12px/1.5 sans-serif;color:white;border-radius:4px;padding:1px 4px;background:var(--red);margin-left:4px}
+.palace .aux {color:#64684f;font-size:0.9em}
 .life {background:#fbf0de}
 .life h3 {color:var(--red)}
 .center {grid-area:2 / 2 / 4 / 4;background:var(--pine);color:white;display:grid;align-content:center;justify-items:center;gap:8px;font-size:14px}
@@ -108,7 +109,7 @@ em,i {font:600 12px/1.5 sans-serif;color:white;border-radius:4px;padding:1px 4px
   form {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px}
   label {margin-top:10px}
   input,select {padding:0 4px;font-size:16px}
-  details,.hint,.submit,[name=zone],label:has([name=zone]),label:has([name=leap_month]),label:has([name=transformations]) {grid-column:1/-1}
+  details,.hint,.submit,[name=zone],label:has([name=zone]),label:has([name=horse]),label:has([name=leap_month]),label:has([name=transformations]) {grid-column:1/-1}
   details,.submit {margin-top:14px}
   #title {font-size:23px}
   #view {scroll-margin-top:14px}
