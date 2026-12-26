@@ -6,6 +6,10 @@ conversion](#calendar-conversion). Calculations use the inputs you supply
 and embedded tables. They read no system clock, local time zone, files
 or network.
 
+For [Python, browser and Node callers](bindings/README.md), build the
+optional adapter from source. It exposes four pillars and ten-year
+periods, solar terms and calendar conversion through JSON.
+
 ## Quick start
 
 From a checkout with stable Rust, give the example a Gregorian birth

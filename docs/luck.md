@@ -45,6 +45,13 @@ Present the returned instant in another zone separately. An alternative
 offset for the same instant preserves the term gap but can change the
 projected instant near month ends.
 
+For example, from February 29, 2024 at 14:35:17 +08:00, the next
+jie is March 5 at 10:22:46 +08:00. The gap is 4 days, 19:47:29.
+Scaling gives 19 months, 8 days and 22:58:00. Adding 19 months at
+once preserves the 29th in September 2025. The first forward period
+starts October 8 at 13:33:17 +08:00. Adding one year first would
+clamp February 29 to February 28 and give October 7 instead.
+
 These calculations can project periods beyond 2052. They only use the
 birth month's boundaries. A request for solar year and month still
 needs its own timestamp in range. The periods describe a naming

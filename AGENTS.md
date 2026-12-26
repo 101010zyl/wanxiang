@@ -25,7 +25,7 @@ convention and distinguish membership, rank and seasonal rules.
 ## Match CI
 
 Run the [workflow](.github/workflows/ci.yml) checks from the repository
-root. The WebAssembly step checks compilation. The tests run natively.
+root. The core crate tests run natively. Its WebAssembly step checks compilation.
 
 ```sh
 rustup toolchain install stable --profile minimal --component clippy,rustfmt --target wasm32-unknown-unknown
@@ -36,6 +36,14 @@ cargo +stable test --locked --all-features
 cargo +stable build --locked --lib --target wasm32-unknown-unknown --all-features
 RUSTDOCFLAGS="-D warnings" cargo +stable doc --locked --no-deps --all-features
 ```
+
+## Check bindings
+
+Use [the separate build instructions](bindings/README.md) inside
+`bindings/`. Run `cargo test --locked` there with Python development
+libraries available, then `python tests/python_smoke.py` and
+`node tests/node.mjs` after building the respective modules. Keep
+the root lockfile independent. Do not commit wheels or WASM binaries.
 
 ## Regenerate the tables
 

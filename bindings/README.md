@@ -1,0 +1,112 @@
+# Python and JavaScript
+
+Build one optional adapter from this directory. It uses the same
+[offline Rust calculations](../README.md) and bundled IANA zones on both
+targets. The adapter has its own lockfile. A Rust consumer of the core
+does not need Python, Serde or wasm-bindgen. These source builds are
+experimental. No registry package is required for Wanxiang.
+
+## Python
+
+From an activated Python 3.10+ virtual environment with stable Rust, run
+
+```sh
+python -m pip install 'maturin>=1.12,<2'
+maturin develop --release --locked
+```
+
+```python
+import json
+from wanxiang_bindings import calculate
+
+birth = {
+    "local": "2024-02-04T16:30:00",
+    "zone": {"iana": "Asia/Shanghai"},
+    "clock": {"apparent": 116.4},
+    "boundary": "split",
+    "luck": "reverse",
+}
+answer = json.loads(calculate(json.dumps({"chart": birth})))
+if "error" in answer:
+    raise ValueError(answer["error"])
+assert answer["ok"]["pillars"] == ["甲辰", "丙寅", "戊戌", "庚申"]
+print(answer["ok"]["luck"]["periods"][0])
+```
+
+## Browser and Node
+
+Use the CLI version matching the locked wasm-bindgen crate. Build from
+this directory, keeping the generated module and WASM file together.
+
+```sh
+rustup target add wasm32-unknown-unknown
+cargo install wasm-bindgen-cli --version 0.2.131 --locked
+cargo build --locked --release --target wasm32-unknown-unknown
+wasm-bindgen --target web --out-dir target/web target/wasm32-unknown-unknown/release/wanxiang_bindings.wasm
+```
+
+In a browser module served from the parent of the generated files,
+initialize once. The loader fetches the local WASM asset. Calculations
+thereafter require no further requests.
+
+```js
+import init, { calculate } from "./web/wanxiang_bindings.js";
+await init();
+const result = JSON.parse(calculate(JSON.stringify({to_lunar: "2033-12-22"})));
+if (result.error) throw new Error(result.error);
+console.log(result.ok); // {day: 1, leap: true, month: 11, year: 2033}
+```
+
+For Node, use an ES module and pass the bytes to the same initializer.
+The [Node check](tests/node.mjs) exercises all four operations.
+
+```sh
+printf '{"type":"module"}\n' > target/web/package.json
+node tests/node.mjs
+```
+
+## JSON calls
+
+Pass one JSON string to `calculate`. Parse the returned string as
+`{"ok": value}` or `{"error": code}`. Use the documented encodings.
+Do not send positional arrays, duplicate keys or host date objects.
+
+| Operation | Input value | Result |
+| --- | --- | --- |
+| `chart` | Birth object as above | Resolved instant, selected clock label and year, month, day and hour in order. Optional start age and first eight periods. |
+| `to_lunar` | Gregorian `YYYY-MM-DD` | Integer `year`, `month`, `day` and boolean `leap` |
+| `to_gregorian` | The four fields returned by `to_lunar` | Gregorian `YYYY-MM-DD` |
+| `terms` | Gregorian year as an integer | 24 entries ordered from Xiaohan, each with integer `longitude` in degrees and `unix_seconds` |
+
+For example, `{"terms":2024}` includes Lichun at longitude 315 and
+Unix second 1707035228. Calendar conversions use the fixed +08
+[calendar dates](../docs/lunisolar.md) irrespective of the birth zone.
+
+- Give `local` as `YYYY-MM-DDTHH:MM:SS`, optionally followed by a point
+  and one to nine fractional digits. Preserve all digits as text.
+- Provide exactly one zone, e.g. `{"iana":"Asia/Shanghai"}` or
+  `{"offset_seconds":28800}`. Offsets count integer seconds east of UTC
+  between −86399 and 86399. A gap or fold requires a correction or a
+  known offset. Zero denotes a known UTC offset.
+- Choose `"civil"`, `{"mean":116.4}` or `{"apparent":116.4}` for
+  `clock`, using degrees east for the [solar clocks](../docs/solar-time.md).
+  Choose `"midnight"`, `"zi_start"` or `"split"` for
+  [boundary](../README.md#what-the-clock-means).
+- Omit `luck` to skip periods. `"forward"` and `"reverse"` select a
+  direction directly. `"male"` and `"female"` apply the
+  [year-stem convention](../docs/luck.md). The result gives direction,
+  the chosen jie, nominal age and eight pillar/start pairs. Each start
+  label retains the original `offset_seconds`. `subday_ns` is the
+  remainder within the nominal day, always below 86,400,000,000,000.
+- Chart results give floor `unix_seconds` and nonnegative `nanosecond`
+  separately. Both fit exactly in JavaScript numbers. The returned
+  `clock` is a wall label for day and hour and carries no offset.
+  Avoid converting it back into an instant.
+
+Malformed requests return `invalid_request`. Time errors include
+`invalid_time`, `invalid_offset`, `leap_second`, `unknown_zone`,
+`nonexistent_time`, `ambiguous_time` and `invalid_longitude`.
+Date errors include `invalid_date`, `invalid_month`, `no_leap_month`
+and `invalid_day`. All operations can return `out_of_range`.
+Callers should handle unknown error codes. No error priority across
+multiple invalid fields is guaranteed.

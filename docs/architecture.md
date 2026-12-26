@@ -9,8 +9,14 @@ The current Rust crate covers Four Pillars, modern Chinese calendar
 conversion, stem–branch relations and ten-year periods. It leaves interpretation and
 presentation to applications. Longer-term goals include reusing the time
 and astronomy calculations for Western and Indian astrology and making
-the library accessible to WebAssembly and Python callers. Today CI checks
-that the Rust library compiles for WebAssembly. No bindings are shipped.
+more of the Rust API accessible to WebAssembly and Python callers.
+
+The optional [adapter](../bindings/README.md) builds separately from the
+core. Both host languages call the same Rust function. The adapter owns
+the wire names, input validation and formatting. A known integral offset
+preserves historical seconds. Storing the Unix second and nanosecond as
+separate numbers keeps both exact in JavaScript. The core owns all
+calendar, zone, chart and period calculations.
 
 ## Where a result comes from
 
@@ -58,10 +64,11 @@ supplies Gregorian dates, times and offsets with its system clock disabled.
   `offset` for intentional wrapping. Preserve `MonthKind` for repeated
   months and the direction in `reference.ten_god(target)`. Display names
   and spelling variants are unsuitable as keys.
-- Keep one crate while the modules share types and a release cycle.
-  Defer a workspace or bindings until another consumer needs them.
-  Precomputed tables keep native and WebAssembly builds independent of
-  Python, network access and a runtime ephemeris solver.
+- Keep the calculations in one crate while they share types and a
+  release cycle. The adapter builds outside the core dependency graph
+  and locks its own host tooling. Precomputed tables keep the native
+  and WebAssembly engines independent of Python, network access and
+  a runtime ephemeris solver.
 
 ## Generated data and limits
 

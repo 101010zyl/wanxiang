@@ -132,3 +132,11 @@ fn clamp_once_and_keep_the_original_offset() {
     assert_eq!(west.period(0).start.offset().local_minus_utc(), -18000);
     assert_ne!(utc.period(0).start, west.period(0).start);
 }
+
+#[test]
+fn leap_day_is_retained_when_the_final_month_has_a_29th() {
+    // The hand calculation in docs/luck.md adds all 19 months at once.
+    let cycle = Cycle::new(t("2024-02-29T14:35:17+08:00"), Forward).unwrap();
+    assert_eq!(cycle.jie().unix_seconds, 1709605366);
+    assert_eq!(cycle.period(0).start, t("2025-10-08T13:33:17+08:00"));
+}
