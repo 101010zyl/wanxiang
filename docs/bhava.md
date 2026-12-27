@@ -25,6 +25,20 @@ If the solar day is unavailable, `epoch.shadbala` returns the original
 returns `None` if any angle is outside [0°, 360°), a quadrant arc falls
 outside (0°, 180°), or a required ruler is missing.
 
+### A center on a boundary
+
+Classify the returned binary64 center directly, without rounding it
+for display. At 239.99999999999997° the ruler is Mars in Scorpio.
+At 240° the ruler is Jupiter in Sagittarius. A difference in the last
+bit of a computed axis between native and WebAssembly math can therefore
+change a score even when both applications display 240°. The same
+sensitivity applies to the directional changes at 255° and 285°.
+
+To reproduce a classification, preserve the unrounded Lahiri axes,
+center and calculation version. When birth time or location is uncertain,
+check each end of the plausible range before relying on one ruler.
+See the [limits of the rotation model](astronomy.md).
+
 ## Three strengths
 
 **Adhipati** is the total Shadbala in virupas of the classical ruler
