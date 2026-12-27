@@ -97,9 +97,12 @@ Do not send positional arrays, duplicate keys or host date objects.
 | `true_nodes` | Same input as `luminaries`, verified handle required | Osculating lunar nodes and rates |
 | `planets` | Same input as `luminaries`, verified handle required | Ten directions, rates and motions, lunar mansion and quarter |
 | `western_natal` | Birth, site, house system and verified handle | Tropical angles, cusps, ten signs and houses |
-| `indian_natal` | Birth, site, node model and verified handle | Lahiri angles, D1 and D9 for seven bodies, Rahu, Ketu and Ascendant |
+| `indian_natal` | Birth, site, node model, optional divisions and verified handle | Lahiri angles, D1, D9 and selected divisions for seven bodies, Rahu, Ketu and Ascendant |
+| `varga` | Division, sidereal point and rising longitude, plain calculator | Part, divisional sign and house |
 | `birth_changes` | Site, house system, TT interval and verified handle | Tropical signs, houses and Lahiri quarter changes |
 | `tropical_events`, `lahiri_events` | Body ID, TT interval, target degrees and verified handle | Stations, crossings and possible tangencies in the selected zodiac |
+| `western_progressions` | Birth, method, target TT, optional orb and verified handle | Ten secondary or solar arc positions and optional aspects to natal bodies |
+| `progression_events` | Birth, method, moving ID, target TT interval and verified handle | Major contacts with natal positions in target and ephemeris time |
 | `western_transits` | Birth, moving ID, TT interval and verified handle | Major aspects to ten tropical natal positions |
 | `solar_returns` | Birth, TT interval and verified handle | Tropical Sun contacts with the natal Sun |
 | `indian_transits` | Birth, moving ID, TT interval and verified handle | Lahiri D1 sign entries counted from the natal Moon |

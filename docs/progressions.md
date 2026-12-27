@@ -34,7 +34,9 @@ moving longitudes.
   `-pO` with the Sun][astrolog]. The directed Sun therefore coincides
   with the secondary Sun. The longest supported interval spans fewer
   than 154 ephemeris days, so the Sun advances less than 180° and the
-  short signed difference handles the Aries crossing.
+  short signed difference handles the Aries crossing. If rounding places
+  the Sun just behind its birth longitude at a tiny positive age, both
+  methods retain the birth longitude for the Sun.
 
 The longitude rate in degrees per **target day** is the ephemeris rate
 at P divided by 365.24219. The ephemeris rate uses the same ±60 TT second
@@ -84,7 +86,7 @@ Mercury at Saturn's longitude minus 60° modulo 360° in ephemeris time.
 Map each root to T using the inverse formula above.
 
 ```sh
-DE440S=/path/to/de440s.bsp cargo test --locked --features astro --test progressions -- --include-ignored
+DE440S=/path/to/de440s.bsp cargo test --release --locked --features astro --test progressions -- --include-ignored
 ```
 
 [astrolog]: https://www.astrolog.org/ftp/astrolog.htm
