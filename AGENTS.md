@@ -20,6 +20,7 @@ of date conversion from birth times.
 | Tropical and Lahiri turns, transits and returns | [Events](docs/events.md) | `cargo test --locked --features astro --lib --test events` |
 | Secondary progressions and true solar arc | [Progressions](docs/progressions.md) | `cargo test --locked --features astro --lib --test progressions` (add `-- --include-ignored` with DE440S) |
 | Birth-time windows | [Changes](docs/events.md#birth-time-windows) | `cargo test --locked --features astro --lib --test events` |
+| D1 yoga placements and divisional strength | [Yogas](docs/yogas.md), [Vimsopaka](docs/strength.md) | `cargo test --release --locked --features astro --lib --test yogas --test strength` (add `-- --include-ignored` with DE440S) |
 | Vimshottari periods | [Vimshottari](docs/vimshottari.md) | `cargo test --locked --features astro --test vimshottari` |
 | Mean and true lunar nodes | [Lunar nodes](docs/nodes.md) | `cargo test --locked --features astro --test nodes` |
 | Mean and apparent clocks | [Solar time](docs/solar-time.md) | `cargo test --locked --all-features --test solar` |

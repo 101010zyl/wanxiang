@@ -52,7 +52,7 @@ impl Division {
         })
     }
 
-    fn part_and_sign(self, degrees: f64) -> Option<(u8, u8)> {
+    pub(super) fn part_and_sign(self, degrees: f64) -> Option<(u8, u8)> {
         let k = super::equal_part(degrees, self.0)?;
         let sign = (k / u16::from(self.0)) as u8;
         let part = (k % u16::from(self.0)) as u8;

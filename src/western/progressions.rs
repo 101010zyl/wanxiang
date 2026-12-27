@@ -1,7 +1,9 @@
-use super::{AspectPair, Transit, major_aspect, transits::directed};
+use super::{
+    AspectPair, HouseSystem, Houses, Transit, houses::houses_at, major_aspect, transits::directed,
+};
 use crate::{
     Error,
-    astro::{BODIES, Body, De440s, Epoch, TT_RANGE, distance, epoch_at},
+    astro::{Axes, BODIES, Body, De440s, Epoch, TT_RANGE, distance, epoch_at, wrap},
 };
 
 /// TT days of target time per ephemeris day (Astrolog's standard -pd key).
@@ -14,6 +16,28 @@ pub enum ProgressionMethod {
     Secondary,
     /// Advance all natal positions by the secondary Sun's actual arc.
     SolarArc,
+}
+
+/// How the meridian advances, independent of the body's progression method.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AngleMethod {
+    /// Add 0.98564733° per progression year to the local sidereal angle.
+    NaibodRa,
+    /// Advance the natal Midheaven in longitude by the secondary Sun's arc.
+    SolarArcMc,
+}
+
+/// Angles and cusps at the progressed meridian and the supplied latitude.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ProgressedHouses {
+    /// Right ascension of the Midheaven in degrees.
+    pub armc_deg: f64,
+    /// True obliquity at the progressed ephemeris instant, in degrees.
+    pub obliquity_deg: f64,
+    /// Tropical Ascendant, Descendant, Midheaven and Imum Coeli.
+    pub axes: Axes,
+    /// Recomputed cusps in the requested system.
+    pub houses: Houses,
 }
 
 /// One moving point and its fixed natal direction.
@@ -83,6 +107,56 @@ fn progressed_time(birth: f64, target: f64) -> Result<f64, Error> {
 }
 
 impl Epoch {
+    fn progressed_epoch(self, target: f64) -> Result<Self, Error> {
+        let birth = self.tt_seconds();
+        let p = progressed_time(birth, target)?;
+        if target == TT_RANGE.end {
+            return Err(Error::InvalidEventSearch);
+        }
+        // Preserve the original split Julian date for exact birth contacts.
+        if p == birth { Ok(self) } else { epoch_at(p) }
+    }
+
+    /// Compute progressed axes and house cusps for an east longitude and
+    /// geodetic latitude in degrees. Use the same TT bounds as
+    /// [Self::western_progressions]. See docs/progressions.md.
+    pub fn progressed_houses(
+        self,
+        kernel: &De440s<'_>,
+        target: f64,
+        longitude: f64,
+        latitude: f64,
+        system: HouseSystem,
+        method: AngleMethod,
+    ) -> Result<ProgressedHouses, Error> {
+        let epoch = self.progressed_epoch(target)?;
+        let (natal, birth_tilt) = self.local_angles(longitude, latitude)?;
+        let (_, tilt) = epoch.local_angles(longitude, latitude)?;
+        let local = match method {
+            AngleMethod::NaibodRa => {
+                let age = (target - self.tt_seconds()) / (86_400. * PROGRESSION_YEAR_DAYS);
+                natal + (0.98564733 * age).to_radians()
+            }
+            AngleMethod::SolarArcMc if epoch.tt_seconds() == self.tt_seconds() => natal,
+            AngleMethod::SolarArcMc => {
+                let [sun] = self.directions(Some(kernel), [Body::Sun])?;
+                let [moving] = epoch.directions(Some(kernel), [Body::Sun])?;
+                let arc = distance(moving.tropical_deg, sun.tropical_deg).max(0.);
+                // Convert the natal meridian to ecliptic longitude and the
+                // directed MC back to right ascension at the new obliquity.
+                let mc = natal.sin().atan2(natal.cos() * birth_tilt.cos()) + arc.to_radians();
+                (mc.sin() * tilt.cos()).atan2(mc.cos())
+            }
+        };
+        let (axes, houses) = houses_at(local, tilt, latitude, system)?;
+        Ok(ProgressedHouses {
+            armc_deg: wrap(local.to_degrees()),
+            obliquity_deg: tilt.to_degrees(),
+            axes,
+            houses,
+        })
+    }
+
     /// Secondary progressions or true solar arc at a target instant.
     /// Both instants must be in 1900–2052 TT. The target cannot precede birth.
     pub fn western_progressions(
@@ -91,13 +165,7 @@ impl Epoch {
         target: f64,
         method: ProgressionMethod,
     ) -> Result<Progressions, Error> {
-        let birth = self.tt_seconds();
-        let p = progressed_time(birth, target)?;
-        if target == TT_RANGE.end {
-            return Err(Error::InvalidEventSearch);
-        }
-        // Preserve the original split Julian date for exact birth contacts.
-        let epoch = if p == birth { self } else { epoch_at(p)? };
+        let epoch = self.progressed_epoch(target)?;
         let natal = self.directions(Some(kernel), BODIES)?;
         let mut moving = epoch.planets(kernel)?;
         let natal_sun = natal[0].tropical_deg;
@@ -129,7 +197,7 @@ impl Epoch {
             }
         });
         Ok(Progressions {
-            progressed_tt_seconds: p,
+            progressed_tt_seconds: epoch.tt_seconds(),
             solar_arc_deg: solar.then(|| distance(sun.position.tropical_deg, natal_sun)),
             bodies,
         })

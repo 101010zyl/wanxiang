@@ -1,6 +1,6 @@
 use crate::{
     Error,
-    astro::{Axes, Epoch, advance, wrap, zodiac_sign},
+    astro::{Axes, Epoch, advance, intersections, wrap, zodiac_sign},
 };
 use std::f64::consts::PI;
 
@@ -67,17 +67,25 @@ impl Epoch {
         latitude: f64,
         system: HouseSystem,
     ) -> Result<Houses, Error> {
-        let axes = self.axes(longitude, latitude)?;
-        match system {
-            HouseSystem::WholeSign => Houses::whole_sign(axes.ascendant),
-            HouseSystem::Equal => Houses::equal(axes.ascendant),
-            HouseSystem::Placidus => {
-                let (local, tilt) = self.local_angles(longitude);
-                placidus(axes, local, tilt, latitude)
-            }
-        }
-        .ok_or(Error::UndefinedHouses)
+        let (local, tilt) = self.local_angles(longitude, latitude)?;
+        Ok(houses_at(local, tilt, latitude, system)?.1)
     }
+}
+
+pub(super) fn houses_at(
+    local: f64,
+    tilt: f64,
+    latitude: f64,
+    system: HouseSystem,
+) -> Result<(Axes, Houses), Error> {
+    let axes = intersections(local, latitude.to_radians(), tilt)?;
+    let houses = match system {
+        HouseSystem::WholeSign => Houses::whole_sign(axes.ascendant),
+        HouseSystem::Equal => Houses::equal(axes.ascendant),
+        HouseSystem::Placidus => placidus(axes, local, tilt, latitude),
+    }
+    .ok_or(Error::UndefinedHouses)?;
+    Ok((axes, houses))
 }
 
 fn placidus(axes: Axes, local: f64, tilt: f64, latitude_deg: f64) -> Option<Houses> {

@@ -259,16 +259,11 @@ impl Epoch {
         (self.midnight - DJ00) * DAYSEC + (self.tt * DAYSEC + correction)
     }
 
-    pub(crate) fn local_angles(self, longitude: f64) -> (f64, f64) {
-        (self.gast + longitude.to_radians(), self.tilt)
-    }
-
-    /// Tropical longitudes of the four chart angles.
-    /// East-positive longitude (±180°) and geodetic latitude (±90°).
-    /// Ignore polar motion, refraction and deflection of the vertical.
-    /// At a pole, coincident planes or a grazing intersection return
-    /// [Error::UndefinedAxes].
-    pub fn axes(self, longitude: f64, latitude_deg: f64) -> Result<Axes, Error> {
+    pub(crate) fn local_angles(
+        self,
+        longitude: f64,
+        latitude_deg: f64,
+    ) -> Result<(f64, f64), Error> {
         if !(-180.0..=180.0).contains(&longitude) {
             return Err(Error::InvalidLongitude);
         }
@@ -278,8 +273,17 @@ impl Epoch {
         if latitude_deg.abs() == 90.0 {
             return Err(Error::UndefinedAxes);
         }
+        Ok((self.gast + longitude.to_radians(), self.tilt))
+    }
+
+    /// Tropical longitudes of the four chart angles.
+    /// East-positive longitude (±180°) and geodetic latitude (±90°).
+    /// Ignore polar motion, refraction and deflection of the vertical.
+    /// At a pole, coincident planes or a grazing intersection return
+    /// [Error::UndefinedAxes].
+    pub fn axes(self, longitude: f64, latitude_deg: f64) -> Result<Axes, Error> {
         // Keep the supplied precision. Rounding can swap roots near grazing.
-        let (local, tilt) = self.local_angles(longitude);
+        let (local, tilt) = self.local_angles(longitude, latitude_deg)?;
         intersections(local, latitude_deg.to_radians(), tilt)
     }
 
@@ -295,7 +299,7 @@ impl Epoch {
     }
 }
 
-fn intersections(local: f64, latitude: f64, tilt: f64) -> Result<Axes, Error> {
+pub(crate) fn intersections(local: f64, latitude: f64, tilt: f64) -> Result<Axes, Error> {
     let (s, c) = local.sin_cos();
     let (sp, cp) = latitude.sin_cos();
     let (se, ce) = tilt.sin_cos();

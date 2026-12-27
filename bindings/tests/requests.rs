@@ -668,3 +668,36 @@ fn progressions_require_a_method_and_a_kernel() {
         assert_eq!(get(json!({op:q})), invalid);
     }
 }
+
+#[test]
+fn strength_yogas_and_progressed_houses_are_explicit() {
+    let birth = json!({"local":"2000-01-01T12:00:00","zone":{"offset_seconds":0}});
+    let invalid = json!({"error":"invalid_request"});
+    let missing = json!({"error":"ephemeris_required"});
+    let mut india = json!({"birth":birth,"longitude":0,"latitude":0,"node_model":"mean"});
+    for option in ["vimsopaka", "yogas"] {
+        for bad in [Value::Null, json!("true"), json!(1), json!({})] {
+            india[option] = bad;
+            assert_eq!(get(json!({"indian_natal":india})), invalid);
+        }
+        india[option] = json!(true);
+        assert_eq!(get(json!({"indian_natal":india})), missing);
+    }
+    let mut q = json!({"birth":birth,"method":"secondary","target_tt_seconds":0});
+    for bad in [Value::Null, json!({}), json!([0, 0, "equal", "naibod_ra"])] {
+        q["houses"] = bad;
+        assert_eq!(get(json!({"western_progressions":q})), invalid);
+    }
+    q["houses"] =
+        json!({"longitude":0,"latitude":0,"house_system":"equal","angle_method":"naibod_ra"});
+    assert_eq!(get(json!({"western_progressions":q})), missing);
+    for (key, value) in [
+        ("angle_method", "solar_arc"),
+        ("house_system", "unknown"),
+        ("extra", ""),
+    ] {
+        let mut wrong = q.clone();
+        wrong["houses"][key] = json!(value);
+        assert_eq!(get(json!({"western_progressions":wrong})), invalid);
+    }
+}

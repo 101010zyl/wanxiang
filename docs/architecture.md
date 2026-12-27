@@ -15,10 +15,10 @@ figures. The optional `astro` feature enables four modules.
   tracks without loading a planetary kernel.
 - [western](../src/western.rs) uses those measurements to build tropical
   charts, place bodies in houses, pair aspects and find transits, returns
-  and progressed contacts.
+  and progressed contacts. Progressed angles reuse the natal house geometry.
 - [indian](../src/indian.rs) uses the same measurements for Lahiri natal
   charts, lunar quarters, sixteen divisional placements, graha drishti,
-  Vimshottari periods and transits.
+  yoga placements, divisional strength, Vimshottari periods and transits.
 - [sensitivity](../src/sensitivity.rs) combines house and sign changes
   with Lahiri quarter changes for a birth window.
 
@@ -56,6 +56,9 @@ supplies Gregorian dates, times and offsets with its system clock disabled.
 | What does the moving body cross relative to the natal chart? | [Western](../src/western/transits.rs) and [Indian](../src/indian/transits.rs) | Use tropical [natal targets and solar returns](events.md#western-transits-and-solar-returns) or [D1 entries](events.md#indian-transits) with the Lahiri offset evaluated at each sample. |
 | Which Vimshottari periods contain birth? | [vimshottari.rs](../src/indian/vimshottari.rs) | [Major and minor periods](vimshottari.md) use lunar longitude, a fixed year length and offsets from birth. |
 | What moves in secondary progressions or solar arc? | [progressions.rs](../src/western/progressions.rs) | Map [target TT to ephemeris TT](progressions.md) and reuse the transit solver for moving-to-natal contacts. |
+| How are progressed houses calculated? | [houses.rs](../src/western/houses.rs) | Apply the chosen [meridian progression](progressions.md#angles-and-houses) before computing axes and cusps. |
+| Which D1 combinations apply? | [yogas.rs](../src/indian/yogas.rs) | Check [angular placements and adjacent signs](yogas.md) independently of strength. |
+| How do the divisions combine? | [strength.rs](../src/indian/strength.rs) | Apply [four weighting schemes](strength.md) to the seven classical planets using D1 relationships. |
 | Which divisional sign and house? | [varga.rs](../src/indian/varga.rs) | Use [the same division](nakshatra.md#sixteen-parashari-divisions) for a point and the rising longitude. |
 | Which lunar mansion, quarter and D1/D9 placements? | [nakshatra.rs](../src/indian/nakshatra.rs) | Classify the unrounded [sidereal longitude](nakshatra.md). |
 | Which solar year and month have started? | [lib.rs](../src/lib.rs) | Compare the original timestamp with the stored [solar terms](ephemeris.md). |

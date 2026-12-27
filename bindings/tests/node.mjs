@@ -120,6 +120,11 @@ if (process.env.DE440S) {
   assert.equal(india.ascendant.d9_house, 1);
   assert.equal(west.aspects, undefined);
   const placidus = {...site, house_system:"placidus", aspect_orb_deg:6};
+  const detail = run({indian_natal:{...site, node_model:"true", yogas:true, vimsopaka:true}});
+  assert.deepEqual(detail.yogas, [{yoga:"sunapha",naifs:[301,299]}, {yoga:"vosi",naifs:[10,299]}]);
+  assert.equal(detail.bodies[0].vimsopaka.shadvarga, 14.6);
+  assert.ok(detail.bodies.every(p => p.vimsopaka.divisions.length === 16));
+  assert.ok(!("vimsopaka" in detail.rahu));
   const divided = run({indian_natal:{...site, node_model:"true", divisions:[30,9,60]}});
   for (const p of [divided.ascendant, ...divided.bodies, divided.rahu, divided.ketu]) {
     assert.deepEqual(p.divisions.map(v => v.division), [30,9,60]);
@@ -134,6 +139,12 @@ if (process.env.DE440S) {
   assert.equal(arc.progressed_tt_seconds, 7473600);
   assert.deepEqual(arc.bodies[0], secondary.bodies[0]);
   assert.ok(secondary.aspects.length > 0);
+  for (const [angle_method, house] of [["naibod_ra", 10], ["solar_arc_mc", 11]]) {
+    const houses = {longitude:180, latitude:51.5, house_system:"placidus", angle_method};
+    const placed = run({western_progressions:{...progress, method:"secondary", houses}});
+    assert.equal(placed.houses.cusps_deg[9], placed.houses.tropical.midheaven);
+    assert.equal(placed.bodies.find(p => p.naif === 6).house, house);
+  }
   const progressedContacts = run({progression_events:{birth:{...epoch, local:"2000-02-12T00:00:00"},
     method:"secondary", naif:199, start_tt_seconds:3585600, end_tt_seconds:1672574400}});
   assert.deepEqual(progressedContacts.events.filter(h => h.natal_naif === 6 && h.angle_deg === 60)

@@ -4,7 +4,8 @@ With the `astro` feature, use a birth `Epoch`, the same verified
 [DE440s kernel](luminaries.md) as for natal charts, and an explicit
 `western::ProgressionMethod`. The ten points are geocentric apparent
 tropical longitudes of date, in `Epoch::planets` order. This calculation
-covers forward time, without houses, chart angles or converse directions.
+covers forward time. [Angles and houses](#angles-and-houses) have a
+separate choice of method.
 
 ## Target and ephemeris instants
 
@@ -41,6 +42,45 @@ moving longitudes.
 The longitude rate in degrees per **target day** is the ephemeris rate
 at P divided by 365.24219. The ephemeris rate uses the same ±60 TT second
 samples as the natal calculation. All directed bodies use the Sun's rate.
+
+## Angles and houses
+
+Use `birth.progressed_houses(&kernel, target, east, latitude, system, key)`
+with the birth site's east longitude and geodetic latitude in degrees.
+Choose the angle method independently of the ten bodies' method. Let
+θ be natal Greenwich apparent sidereal time plus east longitude and
+A = (T − B) / (86400 × 365.24219). Use true obliquity ε at P.
+
+- `AngleMethod::NaibodRa` adds **0.98564733° × A** to θ. This is a fixed
+  [Naibod key][faq] in right ascension, separate from the length of the year.
+- `AngleMethod::SolarArcMc` starts with the natal Midheaven (MC) in
+  tropical longitude, using natal obliquity. Add the secondary Sun's arc
+  to the MC. Convert that longitude λ back to the meridian's right
+  ascension with `atan2(sin(λ) × cos(ε), cos(λ))`.
+
+The result contains the new meridian angle `armc_deg`, `obliquity_deg`,
+four tropical `axes` and `houses`. Recompute the [cusps](houses.md) at
+this meridian, birth latitude and ε. Use the [progressed obliquity
+convention][cexf] for both keys. At birth the axes and cusps match
+the natal calculation exactly. Near the polar circles, the availability
+of Placidus can change with obliquity. An undefined house system returns
+`UndefinedHouses` without substitution.
+
+For the March example below, at 180° east and 51.5° north, keep the
+secondary body positions and change only the key. With Placidus the
+same Saturn falls on opposite sides of cusp 11.
+
+| Key | ARMC | Ascendant | MC | Saturn house |
+| --- | ---: | ---: | ---: | ---: |
+| Naibod in RA | 5.715441° | 120.726238° | 6.225558° | 10 |
+| Solar arc in MC longitude | 4.960999° | 120.181060° | 5.404606° | 11 |
+
+To check the example, use ERFA `gst06a` at birth, `obl06` plus the second
+component of `nut06a` for each obliquity, and the Sun arc below. Pass the
+resulting ARMC, latitude and progressed obliquity to [Swiss Ephemeris
+houses_armc][swiss]. Use `houses.house_of(body.tropical_deg)` on the
+chosen snapshot. This operation leaves the moving-to-natal aspect
+search unchanged.
 
 ## Contacts with the natal chart
 
@@ -92,3 +132,6 @@ DE440S=/path/to/de440s.bsp cargo test --release --locked --features astro --test
 [astrolog]: https://www.astrolog.org/ftp/astrolog.htm
 [sf]: https://alabe.com/ProgramDocs/SolarFire_v9.pdf#page=471
 [events]: https://alabe.com/ProgramDocs/SolarFire_v9.pdf#page=177
+[faq]: https://www.astro.com/faq/fq_fh_owtype_e.htm
+[cexf]: https://celestium.nl/cexf/v1/specification/
+[swiss]: https://www.astro.com/swisseph/swephprg.htm

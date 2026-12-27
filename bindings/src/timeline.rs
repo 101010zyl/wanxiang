@@ -2,7 +2,7 @@ use super::*;
 use wanxiang::{
     astro::{EventKind, LongitudeEvent, zodiac_sign},
     indian::{DashaLord, DashaPeriod, DashaYear, vimshottari},
-    western::{PROGRESSION_YEAR_DAYS, ProgressionMethod, Transit},
+    western::{AngleMethod, PROGRESSION_YEAR_DAYS, ProgressionMethod, Transit},
 };
 
 #[derive(Deserialize)]
@@ -245,6 +245,24 @@ pub(super) struct Progressions {
     method: Method,
     #[serde(default, deserialize_with = "placements::orb")]
     aspect_orb_deg: Option<f64>,
+    #[serde(default, deserialize_with = "some_object")]
+    houses: Option<HouseInput>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct HouseInput {
+    longitude: f64,
+    latitude: f64,
+    house_system: placements::System,
+    angle_method: AngleKey,
+}
+
+#[derive(Deserialize)]
+#[serde(field_identifier, rename_all = "snake_case")]
+enum AngleKey {
+    NaibodRa,
+    SolarArcMc,
 }
 
 impl Progressions {
@@ -264,6 +282,36 @@ impl Progressions {
             "naif":p.body as i32,"natal_deg":p.natal_deg,"tropical_deg":p.tropical_deg,
             "tropical_deg_per_day":p.tropical_deg_per_day,"sign":zodiac_sign(p.tropical_deg)
         })).collect());
+        if let Some(site) = self.houses {
+            let (name, system) = site.house_system.resolve();
+            let (key, angle_method) = match site.angle_method {
+                AngleKey::NaibodRa => ("naibod_ra", AngleMethod::NaibodRa),
+                AngleKey::SolarArcMc => ("solar_arc_mc", AngleMethod::SolarArcMc),
+            };
+            let h = epoch
+                .progressed_houses(
+                    kernel,
+                    self.target_tt_seconds,
+                    site.longitude,
+                    site.latitude,
+                    system,
+                    angle_method,
+                )
+                .map_err(error)?;
+            result["houses"] = json!({
+                "longitude":site.longitude, "latitude":site.latitude,
+                "house_system":name, "angle_method":key, "armc_deg":h.armc_deg,
+                "obliquity_deg":h.obliquity_deg, "tropical":angles(h.axes),
+                "cusps_deg":h.houses.cusps()
+            });
+            for (i, p) in chart.bodies.iter().enumerate() {
+                result["bodies"][i]["house"] = json!(
+                    h.houses
+                        .house_of(p.tropical_deg)
+                        .ok_or("undefined_houses")?
+                );
+            }
+        }
         if let Some(orb) = self.aspect_orb_deg {
             let hits = chart.aspects(orb).map_err(error)?;
             result["aspect_orb_deg"] = json!(orb);

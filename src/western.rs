@@ -11,7 +11,8 @@ use crate::{
 pub use aspects::{Aspect, AspectPhase, major_aspect};
 pub use houses::{HouseSystem, Houses};
 pub use progressions::{
-    PROGRESSION_YEAR_DAYS, ProgressedBody, ProgressionEvent, ProgressionMethod, Progressions,
+    AngleMethod, PROGRESSION_YEAR_DAYS, ProgressedBody, ProgressedHouses, ProgressionEvent,
+    ProgressionMethod, Progressions,
 };
 pub use transits::Transit;
 

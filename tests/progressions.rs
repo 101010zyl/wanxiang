@@ -124,3 +124,68 @@ fn solar_arc_cannot_reverse_one_float_after_birth() {
         close(p.tropical_deg, p.natal_deg, 1e-10);
     }
 }
+
+#[test]
+#[ignore = "supply the original DE440s file via DE440S"]
+fn progressed_meridians_cross_aries() {
+    use wanxiang::western::{AngleMethod::*, HouseSystem::*};
+    let bytes = std::fs::read(std::env::var_os("DE440S").unwrap()).unwrap();
+    let kernel = De440s::new(&bytes).unwrap();
+    let b = birth("2000-03-18T00:00:00Z");
+    let t = b.tt_seconds() + 10. * 86400. * PROGRESSION_YEAR_DAYS;
+    let saturn = b
+        .western_progressions(&kernel, t, Secondary)
+        .unwrap()
+        .bodies[6];
+    // ERFA, Skyfield and Swiss houses_armc. See docs/progressions.md.
+    for (key, armc, asc, mc, house) in [
+        (NaibodRa, 5.715441097, 120.726238251, 6.225557707, 10),
+        (SolarArcMc, 4.960998801, 120.181059948, 5.404606302, 11),
+    ] {
+        for system in [WholeSign, Equal, Placidus] {
+            let at = |t| {
+                b.progressed_houses(&kernel, t, 180., 51.5, system, key)
+                    .unwrap()
+            };
+            let start = at(b.tt_seconds());
+            assert_eq!(start.axes, b.axes(180., 51.5).unwrap());
+            assert_eq!(start.houses, b.houses(180., 51.5, system).unwrap());
+            let h = at(t);
+            close(h.armc_deg, armc, 1e-7);
+            close(h.axes.ascendant, asc, 1e-7);
+            close(h.axes.midheaven, mc, 1e-7);
+            if system == Placidus {
+                assert_eq!(h.houses.house_of(saturn.tropical_deg), Some(house));
+                assert_eq!(h.axes.midheaven, h.houses.cusps()[9]);
+            }
+        }
+    }
+}
+
+#[test]
+#[ignore = "supply the original DE440s file via DE440S"]
+fn placidus_uses_progressed_obliquity() {
+    use wanxiang::western::{AngleMethod::*, HouseSystem::Placidus};
+    let bytes = std::fs::read(std::env::var_os("DE440S").unwrap()).unwrap();
+    let kernel = De440s::new(&bytes).unwrap();
+    // Compare |latitude| to 90° minus true obliquity at the two epochs.
+    let first = birth("1900-01-01T00:00:00Z");
+    let j2000 = birth("2000-01-01T12:00:00Z");
+    let t = 32.5 * 86400. * PROGRESSION_YEAR_DAYS;
+    assert_eq!(
+        first.houses(-180., 66.5485, Placidus),
+        Err(Error::UndefinedHouses)
+    );
+    assert!(j2000.houses(0., 66.56224, Placidus).is_ok());
+    for method in [NaibodRa, SolarArcMc] {
+        assert!(
+            first
+                .progressed_houses(&kernel, 1_672_574_399., -180., 66.5485, Placidus, method)
+                .is_ok()
+        );
+        assert_eq!(
+            j2000.progressed_houses(&kernel, t, 0., 66.56224, Placidus, method),
+            Err(Error::UndefinedHouses)
+        );
+    }
+}

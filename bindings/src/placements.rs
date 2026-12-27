@@ -19,7 +19,7 @@ pub(super) struct Western {
 
 #[derive(Deserialize)]
 #[serde(field_identifier, rename_all = "snake_case")]
-enum System {
+pub(super) enum System {
     WholeSign,
     Equal,
     Placidus,
@@ -35,6 +35,10 @@ pub(super) struct Indian {
     node_model: Nodes,
     #[serde(default)]
     graha_drishti: bool,
+    #[serde(default)]
+    yogas: bool,
+    #[serde(default)]
+    vimsopaka: bool,
     #[serde(default)]
     divisions: Vec<u8>,
 }
@@ -66,7 +70,7 @@ fn aspect(pair: western::AspectPair) -> Value {
 }
 
 impl System {
-    fn resolve(self) -> (&'static str, HouseSystem) {
+    pub(super) fn resolve(self) -> (&'static str, HouseSystem) {
         match self {
             System::WholeSign => ("whole_sign", HouseSystem::WholeSign),
             System::Equal => ("equal", HouseSystem::Equal),
@@ -196,6 +200,25 @@ fn place(
     Ok(())
 }
 
+fn yoga(row: indian::YogaMatch) -> Value {
+    use indian::Yoga::*;
+    let name = match row.yoga {
+        Ruchaka => "ruchaka",
+        Bhadra => "bhadra",
+        Hamsa => "hamsa",
+        Malavya => "malavya",
+        Shasha => "shasha",
+        Sunapha => "sunapha",
+        Anapha => "anapha",
+        Durudhara => "durudhara",
+        Vesi => "vesi",
+        Vosi => "vosi",
+        Ubhayachari => "ubhayachari",
+    };
+    let bodies: Vec<_> = row.bodies.into_iter().map(|p| p as i32).collect();
+    json!({"yoga":name,"naifs":bodies})
+}
+
 impl Indian {
     pub(super) fn calculate(self, kernel: &De440s<'_>) -> Result<Value, Code> {
         let (epoch, mut result) = sky_epoch(self.birth)?;
@@ -215,6 +238,9 @@ impl Indian {
             .map_err(error)?;
         result["ephemeris"] = json!("de440s");
         result["lahiri"] = angles(chart.axes);
+        if self.yogas {
+            result["yogas"] = Value::Array(chart.yogas().into_iter().map(yoga).collect());
+        }
         let asc = chart.axes.ascendant;
         place(
             &mut result["ascendant"],
@@ -233,6 +259,24 @@ impl Indian {
                 asc,
                 &divisions,
             )?;
+            if self.vimsopaka {
+                let score = chart.vimsopaka(p.planet.body).ok_or("calculation_error")?;
+                let terms: Vec<_> = score
+                    .divisions
+                    .iter()
+                    .map(|term| {
+                        json!({
+                            "division":term.division.factor(),"sign":term.sign,
+                            "lord_naif":term.lord as i32,"points":term.points
+                        })
+                    })
+                    .collect();
+                row["vimsopaka"] = json!({
+                    "shadvarga":score.shadvarga, "saptavarga":score.saptavarga,
+                    "dashavarga":score.dashavarga,"shodashavarga":score.shodashavarga,
+                    "divisions":terms
+                });
+            }
             if self.graha_drishti {
                 row["graha_drishti"] = Value::Array(
                     chart

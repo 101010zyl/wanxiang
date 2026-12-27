@@ -120,6 +120,13 @@ if "DE440S" in os.environ:
     assert natal(indian_natal=dict(base, divisions=[]))["ok"] == india
     for bad in [[9, 9], [6]]:
         assert natal(indian_natal=dict(base, divisions=bad)) == {"error": "invalid_division"}
+    assert natal(indian_natal=dict(base, yogas=False, vimsopaka=False))["ok"] == india
+    detail = natal(indian_natal=dict(base, yogas=True, vimsopaka=True))["ok"]
+    assert detail.pop("yogas") == [dict(yoga="sunapha", naifs=[301, 299]),
+                                   dict(yoga="vosi", naifs=[10, 299])]
+    scores = [p.pop("vimsopaka") for p in detail["bodies"]]
+    assert detail == india and all(len(s["divisions"]) == 16 for s in scores)
+    assert scores[0]["shodashavarga"] == 12.475
     divided = natal(indian_natal=dict(base, divisions=[60, 9, 30]))["ok"]
     for item in [*divided["bodies"], divided["ascendant"], divided["rahu"], divided["ketu"]]:
         rows = item["divisions"]
@@ -136,6 +143,15 @@ if "DE440S" in os.environ:
     assert arc["bodies"][0] == secondary["bodies"][0] and "solar_arc_deg" not in secondary
     assert abs(secondary["bodies"][1]["tropical_deg"] - 277.451085688) < 1e-7
     assert secondary["aspects"] and secondary["year_days"] == 365.24219
+    frame = dict(longitude=180, latitude=51.5, house_system="placidus", angle_method="solar_arc_mc")
+    placed = natal(western_progressions=dict(progress, houses=frame))["ok"]
+    assert abs(placed.pop("houses")["tropical"]["midheaven"] - 5.404606302) < 1e-7
+    for p in placed["bodies"]:
+        assert 1 <= p.pop("house") <= 12
+    assert placed == arc
+    for lat, code in [(75, "undefined_houses"), (90, "undefined_axes"), (91, "invalid_latitude")]:
+        q = dict(progress, houses=dict(frame, latitude=lat))
+        assert natal(western_progressions=q) == {"error": code}
     window = dict(birth=epoch, method="solar_arc", naif=301, start_tt_seconds=0, end_tt_seconds=1)
     own, = natal(progression_events=window)["ok"]["events"]
     assert own["tt_seconds"] == own["progressed_tt_seconds"] == own["angle_deg"] == 0

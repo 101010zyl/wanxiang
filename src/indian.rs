@@ -1,17 +1,37 @@
 //! Lahiri natal charts, divisional placements and full graha drishti.
 
 mod nakshatra;
+mod strength;
 mod transits;
 mod varga;
 mod vimshottari;
+mod yogas;
 use crate::{
     Error,
     astro::{Axes, Body, De440s, Epoch, LunarNodes, Planet},
 };
 pub use nakshatra::Nakshatra;
+pub use strength::{DivisionScore, Vimsopaka};
 pub use transits::{Ingress, Transits};
 pub use varga::{Division, Varga};
 pub use vimshottari::{DashaLord, DashaPeriod, DashaYear, Mahadasha, vimshottari};
+
+pub use yogas::{Yoga, YogaMatch};
+
+// Classical rulers of the twelve one-based signs.
+fn sign_lord(sign: u8) -> Body {
+    use Body::*;
+    match sign {
+        1 | 8 => Mars,
+        2 | 7 => Venus,
+        3 | 6 => Mercury,
+        4 => Moon,
+        5 => Sun,
+        9 | 12 => Jupiter,
+        10 | 11 => Saturn,
+        _ => unreachable!(),
+    }
+}
 
 // Zero-based index across the zodiac for `factor` equal parts per sign.
 fn equal_part(degrees: f64, factor: u8) -> Option<u16> {

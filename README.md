@@ -277,6 +277,8 @@ Lahiri Ascendant and each sidereal position with `Nakshatra`. Use
 `Body::graha_drishti` for [full D1 aspects](docs/aspects.md#indian-full-graha-drishti).
 For [all sixteen divisions](docs/nakshatra.md#sixteen-parashari-divisions)
 use `indian::Division::new(n)` with the original sidereal degrees.
+The Indian chart also exposes [D1 yoga combinations](docs/yogas.md)
+and [Vimsopaka Bala](docs/strength.md) with each division's points.
 Use the same epoch and verified kernel for both complete charts. The
 [natal requests](bindings/README.md#natal-placements) in Python and
 WebAssembly use these Rust constructors.
@@ -293,6 +295,9 @@ fn compare(epoch: Epoch, kernel: &De440s<'_>) -> Result<(), wanxiang::Error> {
     let d10 = indian::Division::new(10).unwrap();
     let tenth = d10.placement(moon.planet.position.lahiri_deg, india.axes.ascendant).unwrap();
     println!("D10 Moon in house {}", tenth.house);
+    let score = india.vimsopaka(Body::Moon).unwrap();
+    println!("Moon across 16 divisions {}", score.shodashavarga);
+    println!("D1 combinations {:?}", india.yogas());
     println!("Major aspects within six degrees: {}", west.aspects(6.)?.len());
     Ok(())
 }
@@ -311,6 +316,8 @@ or [Lahiri sign entries counted from the natal Moon](docs/events.md#indian-trans
 For [secondary progressions and true solar arc](docs/progressions.md)
 use `epoch.western_progressions` at a target instant or
 `epoch.progression_events` for contacts with the natal chart over a TT interval.
+For [progressed angles and houses](docs/progressions.md#angles-and-houses)
+use `epoch.progressed_houses` with an explicit angle method.
 For [Vimshottari](docs/vimshottari.md)
 pass the Moon's sidereal longitude and the chosen year length to
 `astro::vimshottari`. The [timeline requests](bindings/README.md#timelines)

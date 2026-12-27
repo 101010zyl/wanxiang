@@ -97,11 +97,11 @@ Do not send positional arrays, duplicate keys or host date objects.
 | `true_nodes` | Same input as `luminaries`, verified handle required | Osculating lunar nodes and rates |
 | `planets` | Same input as `luminaries`, verified handle required | Ten directions, rates and motions, lunar mansion and quarter |
 | `western_natal` | Birth, site, house system and verified handle | Tropical angles, cusps, ten signs and houses |
-| `indian_natal` | Birth, site, node model, optional divisions and verified handle | Lahiri angles, D1, D9 and selected divisions for seven bodies, Rahu, Ketu and Ascendant |
+| `indian_natal` | Birth, site, node model, optional divisions and verified handle | Lahiri placements, optional divisions, D1 yogas and divisional strength |
 | `varga` | Division, sidereal point and rising longitude, plain calculator | Part, divisional sign and house |
 | `birth_changes` | Site, house system, TT interval and verified handle | Tropical signs, houses and Lahiri quarter changes |
 | `tropical_events`, `lahiri_events` | Body ID, TT interval, target degrees and verified handle | Stations, crossings and possible tangencies in the selected zodiac |
-| `western_progressions` | Birth, method, target TT, optional orb and verified handle | Ten secondary or solar arc positions and optional aspects to natal bodies |
+| `western_progressions` | Birth, method, target TT, optional orb and verified handle | Ten positions, optional natal aspects and progressed houses |
 | `progression_events` | Birth, method, moving ID, target TT interval and verified handle | Major contacts with natal positions in target and ephemeris time |
 | `western_transits` | Birth, moving ID, TT interval and verified handle | Major aspects to ten tropical natal positions |
 | `solar_returns` | Birth, TT interval and verified handle | Tropical Sun contacts with the natal Sun |
@@ -355,6 +355,28 @@ The result is `{"ok":{"division":30,"part":3,"sign":9,"house":4}}`.
 The same four keys identify each natal division. Part, sign and house
 start at 1. D30 has five unequal parts.
 
+Two independent booleans on `indian_natal` request more detail.
+Omission or `false` preserves the original response. Explicit nulls
+and non-booleans are invalid.
+
+- `"yogas":true` adds a top-level `yogas` array of [D1 placement
+  matches](../docs/yogas.md). Each row has a lowercase `yoga` and
+  participating `naifs`. An angular match has a single planet. A lunar
+  or solar pattern lists the reference body first. No matches gives `[]`.
+- `"vimsopaka":true` adds `vimsopaka` to the seven classical bodies only.
+  Each has `shadvarga`, `saptavarga`, `dashavarga` and `shodashavarga`
+  [scores out of 20](../docs/strength.md). Its nested `divisions`
+  always gives all 16 terms in ascending order, independent of the
+  placement selection. Each term gives `division`, `sign`, `lord_naif`
+  and unweighted `points`.
+
+```json
+{"indian_natal":{"birth":{"local":"2000-01-01T12:00:00","zone":{"offset_seconds":0},"corrections":{"ut1_minus_clock_seconds":0,"delta_t_seconds":0}},"longitude":0,"latitude":51.5,"node_model":"mean","yogas":true,"vimsopaka":true}}
+```
+
+The example gives `sunapha` with IDs 301 and 299 and `vosi` with IDs
+10 and 299. The Sun's `shodashavarga` is 12.475.
+
 ### Event time
 
 The plain calculator and the kernel handle accept these calls.
@@ -483,6 +505,21 @@ Rows contain `naif`, `natal_deg`, `tropical_deg`, `sign` and
 `tropical_deg_per_day` per target day. Optional `aspect_orb_deg` (0–10,
 otherwise `invalid_aspect`) adds the orb setting and `aspects` with moving
 `naif`, fixed `natal_naif`, `angle_deg`, `orb_deg` and `phase`.
+
+For [progressed axes and cusps](../docs/progressions.md#angles-and-houses)
+add a `houses` object to `western_progressions`. Supply the birth site's
+longitude and latitude, a natal `house_system` and an independent
+`angle_method` of `naibod_ra` or `solar_arc_mc`.
+
+```json
+{"western_progressions":{"birth":{"local":"2000-03-18T00:00:00","zone":{"offset_seconds":0},"corrections":{"ut1_minus_clock_seconds":0,"delta_t_seconds":0}},"target_tt_seconds":322178852.16,"method":"secondary","houses":{"longitude":180,"latitude":51.5,"house_system":"placidus","angle_method":"solar_arc_mc"}}}
+```
+
+The returned `houses` object echoes those four inputs and includes
+`armc_deg`, `obliquity_deg`, `tropical` (four angles) and `cusps_deg`.
+Each moving body gains a one-based `house`. Omit the object to skip
+these fields. Invalid sites and undefined axes or cusps use the same
+errors as `western_natal`.
 
 ```json
 {"progression_events":{"birth":{"local":"2000-02-12T00:00:00","zone":{"offset_seconds":0},"corrections":{"ut1_minus_clock_seconds":0,"delta_t_seconds":0}},"method":"secondary","naif":199,"start_tt_seconds":3585600,"end_tt_seconds":1672574400}}
