@@ -5,6 +5,8 @@ from pathlib import Path
 
 from wanxiang_bindings import calculate, load_de440s
 
+from check_docs import check_examples, check_links
+
 
 def ask(**request):
     return json.loads(calculate(json.dumps(request)))
@@ -229,3 +231,9 @@ if "DE440S" in os.environ:
     assert [(c["before"], c["after"]) for c in changes if c["kind"] == "lahiri_pada"][0] == (108, 1)
     assert sum(c["kind"] == "house" for c in changes) == 10
     assert natal(birth_changes=dict(span, latitude=67)) == {"error": "unsupported_latitude"}
+else:
+    kernel = None
+    print("DE440S unset, skipping successful kernel calls")
+
+check_links()
+check_examples(kernel)

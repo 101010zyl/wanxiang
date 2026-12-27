@@ -12,6 +12,9 @@ wheel and the offline viewer include the [notice](NOTICE-SOFARS.txt).
 Keep it and the [digest library notices](NOTICE-SHA2.txt) alongside
 standalone web builds.
 
+All birth details and sites in the examples are synthetic test inputs.
+Run the build commands from `bindings/`.
+
 ## Python
 
 From an activated Python 3.10+ virtual environment with stable Rust, run
@@ -72,12 +75,34 @@ console.log(result.ok); // {day: 1, leap: true, month: 11, year: 2033}
 ```
 
 For Node, use an ES module and pass the bytes to the same initializer.
-The [Node check](tests/node.mjs) exercises each operation.
+See [test coverage](#test-coverage) for the optional kernel checks.
 
 ```sh
 printf '{"type":"module"}\n' > target/web/package.json
 node tests/node.mjs
 ```
+
+## Test coverage
+
+Build the [Python extension](#python) and [web module](#browser-and-node)
+first. In `bindings/`, run `cargo test --locked` with Python development
+libraries available. Then run both smoke tests in the same shell.
+
+| Step | Without a kernel (default CI) | With the [original DE440s file](../docs/luminaries.md#state-sources) |
+| --- | --- | --- |
+| Set up | `unset DE440S` | `export DE440S=/absolute/path/to/de440s.bsp` |
+| [Python](tests/python_smoke.py) | `python tests/python_smoke.py` | `python tests/python_smoke.py` |
+| [Node](tests/node.mjs) | `node tests/node.mjs` | `node tests/node.mjs` |
+
+The Python smoke test also [checks](tests/check_docs.py) local documentation
+links, the request inventory and dispatch of the JSON examples below.
+
+The default [workflow](../.github/workflows/ci.yml) exercises plain calls,
+bad files and missing-kernel errors. It skips successful calls on a verified
+handle, including complete natal charts and searches. Setting `DE440S`
+enables those smoke cases and [viewer cases](../app/README.md#browser-tests).
+The [native kernel tests](../docs/README.md#run-the-examples) also need
+`--include-ignored`. The adapter itself never reads this variable.
 
 ## JSON calls
 
@@ -85,42 +110,54 @@ Pass one JSON string to `calculate`. Parse the returned string as
 `{"ok": value}` or `{"error": code}`. Use the documented encodings.
 Do not send positional arrays, duplicate keys or host date objects.
 
-| Operation | Input value | Result |
-| --- | --- | --- |
-| `chart` | Birth object as above | Resolved instant, selected clock label and year, month, day and hour in order. Optional start age and first eight periods. |
-| `estimated_axes` | Civil input and site | The same angles as `axes`, plus estimated corrections and model |
-| `axes` | Resolved civil input, site and time corrections | Tropical and Lahiri angles, Earth rotation and dynamical time |
-| `to_tt` | Civil input and optional time corrections | Resolved clock and TT seconds from J2000 |
-| `from_tt` | TT seconds from J2000 and zone | Local date and time with the offset at the event |
-| `luminaries` | Civil input, optional time corrections | Sun, Moon, lunar mansion and quarter on the same time model |
-| `mean_nodes` | Same input as `luminaries` | IERS mean ascending and descending lunar nodes and rates |
-| `true_nodes` | Same input as `luminaries`, verified handle required | Osculating lunar nodes and rates |
-| `planets` | Same input as `luminaries`, verified handle required | Ten directions, rates and motions, lunar mansion and quarter |
-| `western_natal` | Birth, site, house system and verified handle | Tropical angles, cusps, ten signs and houses |
-| `western_synastry` | Two birth sites, house system, orb and verified handle | Cross-chart aspects and reciprocal house placements |
-| `western_composite` | Two birth sites, whole-sign or equal houses, orb and verified handle | Midpoint axes, cusps, bodies and aspects |
-| `western_davison` | Two sites with births, method, house system, orb and verified handle | Chart at midpoint TT and chosen geographic midpoint |
-| `composite_transit_chart` | Two sites with births, house system, target TT, orb and verified handle | Moving placements and aspects to a fixed composite |
-| `composite_transits` | Two sites with births, house system, moving body, TT interval and verified handle | Exact and grazing contacts with composite bodies and axes |
-| `progressed_synastry` | Two sites with births, methods, house system, target TT, orb and verified handle | Three comparisons with phases and reciprocal overlays |
-| `ashtakavarga` | Birth, site and verified handle | Seven rows, contributor grids, reductions, pindas and raw sign totals |
-| `bhava_bala` | Birth, site and verified handle | Twelve house centers, rulers, components and totals |
-| `shadbala` | Birth, site and verified handle | Solar day, six strengths, components and totals for seven planets |
-| `indian_natal` | Birth, site, node model, optional divisions and verified handle | Lahiri placements, optional divisions, D1 yogas and divisional strength |
-| `varga` | Division, sidereal point and rising longitude, plain calculator | Part, divisional sign and house |
-| `birth_changes` | Site, house system, TT interval and verified handle | Tropical signs, houses and Lahiri quarter changes |
-| `tropical_events`, `lahiri_events` | Body ID, TT interval, target degrees and verified handle | Stations, crossings and possible tangencies in the selected zodiac |
-| `western_progressions` | Birth, method, target TT, optional orb and verified handle | Ten positions, optional natal aspects and progressed houses |
-| `progression_events` | Birth, method, moving ID, target TT interval and verified handle | Major contacts with natal positions in target and ephemeris time |
-| `western_transits` | Birth, moving ID, TT interval and verified handle | Major aspects to ten tropical natal positions |
-| `solar_returns` | Birth, TT interval and verified handle | Tropical Sun contacts with the natal Sun |
-| `indian_transits` | Birth, moving ID, TT interval and verified handle | Lahiri D1 sign entries counted from the natal Moon |
-| `indian_events` | Same as `indian_transits` | The same entries and a separate list of Lahiri stations |
-| `vimshottari` | Birth, year convention and verified handle | Lahiri Moon and a 120-year cycle of major and minor periods |
-| `to_lunar` | Gregorian `YYYY-MM-DD` | Integer `year`, `month`, `day` and boolean `leap` |
-| `to_gregorian` | The four fields returned by `to_lunar` | Gregorian `YYYY-MM-DD` |
-| `terms` | Gregorian year as an integer | 24 entries ordered from Xiaohan, each with integer `longitude` in degrees and `unix_seconds` |
-| `ziwei` | Lunar date, hour branch and leap-month rule | Natal palaces, body palace, five-element bureau and star positions |
+Choose the entry point for each request in Python or JavaScript.
+
+- **Plain** (8) uses module-level `calculate`. A kernel handle returns `invalid_request`.
+- **Either** (4) accepts both. Only `luminaries` changes model with the entry point.
+- **Kernel** (23) uses `kernel.calculate` after [loading DE440s](#sun-and-moon).
+  A valid request through the plain calculator returns `ephemeris_required`.
+
+The table covers all 35 [requests](src/lib.rs). The last column gives
+one [possible error](#errors) at a supported entry point. TT means
+[Terrestrial Time](#event-time), measured in seconds from J2000 TT.
+
+| Operation | Entry | Input value | Result | Example error |
+| --- | --- | --- | --- | --- |
+| `chart` | Plain | Birth, clock, boundary and optional rules | Resolved instant, clock label, four pillars, optional details and eight periods | `ambiguous_time` |
+| `axes` | Plain | Civil time, site and both corrections | Tropical and Lahiri angles, Earth rotation and dynamical time | `invalid_time_correction` |
+| `estimated_axes` | Plain | Civil time and site | Same angles with estimated corrections and model | `undefined_axes` |
+| `varga` | Plain | Division, sidereal point and rising longitude | Part, divisional sign and house | `invalid_division` |
+| `ziwei` | Plain | Lunar date, hour branch and leap-month rule | Palaces, bureau, stars and optional transformations and ages | `invalid_hour` |
+| `to_lunar` | Plain | Gregorian `YYYY-MM-DD` | Integer year, month, day and boolean leap flag | `invalid_date` |
+| `to_gregorian` | Plain | Four fields from `to_lunar` | Gregorian `YYYY-MM-DD` | `no_leap_month` |
+| `terms` | Plain | Gregorian year as an integer | 24 terms from Xiaohan, each with `longitude` in degrees and `unix_seconds` | `out_of_range` |
+| `to_tt` | Either | Civil time and optional corrections | Resolved clock and TT seconds | `nonexistent_time` |
+| `from_tt` | Either | TT seconds and zone | Local date and time with the event offset | `clock_gap` |
+| `luminaries` | Either | Civil time and optional corrections | Sun, Moon, lunar mansion and quarter using built-in or DE440s positions | `outside_ephemeris` |
+| `mean_nodes` | Either | Same as `luminaries` | IERS mean lunar nodes and rates | `invalid_time` |
+| `planets` | Kernel | Same as `luminaries` | Ten directions, rates and motions, lunar mansion and quarter | `unknown_zone` |
+| `true_nodes` | Kernel | Same as `luminaries` | Osculating lunar nodes and rates | `invalid_time_correction` |
+| `tropical_events` | Kernel | Body ID, TT interval and tropical targets | Stations, crossings and possible tangencies | `invalid_event_search` |
+| `lahiri_events` | Kernel | Body ID, TT interval and Lahiri targets | Stations, crossings and possible tangencies | `invalid_event_search` |
+| `birth_changes` | Kernel | Site, house system and TT interval | Tropical signs, houses and Lahiri quarter changes | `unsupported_latitude` |
+| `indian_natal` | Kernel | Birth, site, node model and optional divisions | Lahiri placements, optional divisions, D1 yogas and divisional strength | `invalid_division` |
+| `vimshottari` | Kernel | Birth and year convention | Lahiri Moon and a 120-year cycle of major and minor periods | `invalid_request` |
+| `indian_transits` | Kernel | Birth, moving body ID and TT interval | Lahiri D1 sign entries counted from the natal Moon | `invalid_event_search` |
+| `indian_events` | Kernel | Same as `indian_transits` | Same entries and a separate list of Lahiri stations | `invalid_event_search` |
+| `shadbala` | Kernel | Birth and site | Solar day, six strengths, components and totals for seven planets | `undefined_solar_day` |
+| `ashtakavarga` | Kernel | Birth and site | Seven rows, contributor grids, reductions, pindas and raw sign totals | `undefined_axes` |
+| `bhava_bala` | Kernel | Birth and site | Twelve house centers, rulers, components and totals | `undefined_solar_day` |
+| `western_natal` | Kernel | Birth, site, house system and optional orb | Tropical angles, cusps, ten signs and houses, optional aspects | `undefined_houses` |
+| `western_transits` | Kernel | Birth, moving body ID and TT interval | Major aspects to ten tropical natal positions | `invalid_event_search` |
+| `solar_returns` | Kernel | Birth and TT interval | Tropical Sun contacts with the natal Sun | `invalid_event_search` |
+| `western_progressions` | Kernel | Birth, method, target TT, optional orb and house settings | Ten positions, optional natal aspects and progressed houses | `invalid_aspect` |
+| `progression_events` | Kernel | Birth, method, moving body ID and target TT interval | Major contacts with natal positions in target and ephemeris time | `invalid_event_search` |
+| `western_synastry` | Kernel | Two births with sites, house system and orb | Cross-chart aspects and reciprocal house placements | `invalid_aspect` |
+| `western_composite` | Kernel | Two births with sites, whole-sign or equal houses and orb | Midpoint axes, cusps, bodies and aspects | `invalid_request` |
+| `western_davison` | Kernel | Two births with sites, method, house system and orb | Chart at midpoint TT and chosen geographic midpoint | `undefined_midpoint` |
+| `composite_transit_chart` | Kernel | Two births with sites, house system, target TT and orb | Moving placements and aspects to a fixed composite | `invalid_aspect` |
+| `composite_transits` | Kernel | Two births with sites, house system, moving body ID and TT interval | Exact and grazing contacts with composite bodies and axes | `invalid_event_search` |
+| `progressed_synastry` | Kernel | Two births with sites, methods, house system, target TT and orb | Three comparisons with phases and reciprocal overlays | `invalid_event_search` |
 
 For example, `{"terms":2024}` includes Lichun at longitude 315 and
 Unix second 1707035228. Calendar conversions use the fixed +08
@@ -229,10 +266,9 @@ and `latitude_deg`. The example gives lunar `nakshatra`
 The module's `calculate` always uses `builtin` for this request. For
 `de440s`, load the [original kernel](../docs/luminaries.md) once and
 reuse the handle. It owns a verified copy. Invalid bytes return
-`None` or `undefined`. A handle accepts `luminaries`, `planets`, both
-lunar node requests, both natal placement requests, the event clock
-conversions and all timeline requests. No automatic model substitution
-occurs. An unavailable time returns `outside_ephemeris`.
+`None` in Python or `undefined` in JavaScript. See the [operation
+table](#json-calls) for compatible requests. An unavailable time
+returns `outside_ephemeris` without switching models.
 
 ```python
 from pathlib import Path

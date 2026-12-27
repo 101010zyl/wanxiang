@@ -5,6 +5,9 @@ and chart traditions. A caller should be able to trace a result to a
 specific event, date rule or cycle convention and change one choice
 without changing unrelated results.
 
+For available interfaces and tests, see the [feature guide](README.md).
+The [draft rules](spec/README.md) distinguish proposals from observed behavior.
+
 The core crate covers Four Pillars, modern Chinese calendar conversion,
 stem–branch relations, ten-year periods, Zi Wei natal charts and six-line
 figures. The optional `astro` feature enables four modules.
@@ -19,7 +22,8 @@ figures. The optional `astro` feature enables four modules.
   Progressed angles reuse the natal house geometry.
 - [indian](../src/indian.rs) uses the same measurements for Lahiri natal
   charts, lunar quarters, sixteen divisional placements, graha drishti,
-  yoga placements, divisional strength, Shadbala, Vimshottari periods and transits.
+  yoga placements, divisional strength, Shadbala, Ashtakavarga, Bhava Bala,
+  Vimshottari periods and transits.
 - [sensitivity](../src/sensitivity.rs) combines house and sign changes
   with Lahiri quarter changes for a birth window.
 
@@ -33,7 +37,7 @@ core. Both host languages call the same Rust function. The adapter owns
 the wire names, input validation and formatting. A known integral offset
 preserves historical seconds. Storing the Unix second and nanosecond as
 separate numbers keeps both exact in JavaScript. The core owns all
-calendar, zone, chart and period calculations. The viewer chooses
+calendar, zone, chart and period calculations. The [offline viewer](../app/README.md) chooses
 requests, filters, local labels and diagrams. It reads placement values
 from the results and uses integer offsets to filter the period table.
 
@@ -57,7 +61,7 @@ supplies Gregorian dates, times and offsets with its system clock disabled.
 | What does the moving body cross relative to the natal chart? | [Western](../src/western/transits.rs) and [Indian](../src/indian/transits.rs) | Use tropical [natal targets and solar returns](events.md#western-transits-and-solar-returns) or [D1 entries](events.md#indian-transits) with the Lahiri offset evaluated at each sample. |
 | Which Vimshottari periods contain birth? | [vimshottari.rs](../src/indian/vimshottari.rs) | [Major and minor periods](vimshottari.md) use lunar longitude, a fixed year length and offsets from birth. |
 | What moves in secondary progressions or solar arc? | [progressions.rs](../src/western/progressions.rs) | Map [target TT to ephemeris TT](progressions.md) and reuse the transit solver for moving-to-natal contacts. |
-| How are progressed houses calculated? | [houses.rs](../src/western/houses.rs) | Apply the chosen [meridian progression](progressions.md#angles-and-houses) before computing axes and cusps. |
+| How are progressed houses calculated? | [progressions.rs](../src/western/progressions.rs) and [houses.rs](../src/western/houses.rs) | `Epoch::progressed_houses` applies the chosen [meridian progression](progressions.md#angles-and-houses), then calls `houses_at` to reuse the natal geometry for axes and cusps. |
 | How are two charts compared? | [relationships.rs](../src/western/relationships.rs) | Use [cross-chart pairs or zodiac midpoints](relationships.md) with static aspects. |
 | How do two charts change over time? | [Davison](../src/western/davison.rs), [composite transits](../src/western/composite_transits.rs), [progressed synastry](../src/western/progressed_synastry.rs) | Use a [midpoint epoch, a fixed composite or two progression clocks](davison.md). |
 | Which signs and houses receive strength? | [ashtakavarga.rs](../src/indian/ashtakavarga.rs), [bhava.rs](../src/indian/bhava.rs) | Score [D1 sign contributions](ashtakavarga.md) independently of the solar day. Use Shadbala at [house centers](bhava.md). |

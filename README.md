@@ -1,35 +1,28 @@
 # Wanxiang 万象
 
-Wanxiang is a Rust library for the Four Pillars (BaZi), [stem and branch
-relationships](#stems-and-branches), [modern Chinese calendar
-conversion](#calendar-conversion), [Zi Wei Dou Shu](#zi-wei-dou-shu),
-[six-line figures](#six-line-figures), [chart angles](#chart-angles) and
-[geocentric positions and motion](docs/luminaries.md).
-Calculations use the inputs you supply and embedded tables. They read
-no system clock, local time zone, files or network.
+Wanxiang is a Rust library for astronomy, Chinese calendars and four
+chart traditions. It calculates placements and timing from explicit
+inputs, without reading the system clock, local zone, files or network.
+The optional Python and WebAssembly bindings share one JSON interface.
 
-For [Python, browser and Node callers](bindings/README.md), build the
-optional adapter from source. It exposes four pillars and ten-year
-periods, annotated charts, solar terms, calendar conversion and Zi Wei
-positions with optional birth-year transformations and age labels. Its JSON
-API also compares the tropical and Lahiri zodiacs, computes natal
-placements and searches for events.
+| I want to… | Start here |
+| --- | --- |
+| Read a chart | [Build the offline Chinese viewer](app/README.md) and [try the examples](app/README.md#try-the-examples). Four Pillars, Zi Wei and the Sun/Moon comparison work without a data file. |
+| Use the astronomy engine | Enable `astro` for [time and angles](#chart-angles), [positions](docs/luminaries.md) and [event searches](docs/events.md). |
+| Build a chart application | See the [feature guide](docs/README.md) for Rust, [Python and JavaScript](bindings/README.md#json-calls) and viewer coverage of Four Pillars, Zi Wei Dou Shu, Western and Indian charts. |
+| Reproduce a result | Run the [examples and tests](docs/README.md#run-the-examples), inspect the [public vectors](docs/spec/README.md) or [replay a viewer export](app/README.md#replay-an-export). |
 
-For an offline Chinese interface, [build the chart viewer](app/README.md).
-Open the generated HTML file directly in a browser. The viewer accepts
-civil birth details for Four Pillars and a separate +08 calendar date
-and hour branch for Zi Wei Dou Shu. Use the third tab to compare chart
-angles for one civil time and location. Omit both coordinates for geocentric
-positions alone. Load DE440s locally for ten bodies and their motion,
-the [Western wheel and Indian D1/D9 charts](app/README.md#natal-charts),
-[transit and period timelines](app/README.md#timelines) and changes
-across a birth-time window. Export natal charts and searches as JSON.
+Full Western and Indian natal charts and astronomical searches need
+the original [JPL DE440s file](docs/luminaries.md#state-sources).
+Supply the bytes yourself. The library verifies them before use.
+See [scope and limits](#scope-and-limits) for supported dates and clocks.
 
 ## Quick start
 
-From a checkout with stable Rust, give the example a Gregorian birth
-time with a known offset and a rule for 23:00–23:59. It prints the year,
-month, day and hour pillars in that order.
+The examples use synthetic inputs. From a checkout with stable Rust,
+give the example a Gregorian birth time with a known offset and a rule
+for 23:00–23:59. It prints the year, month, day and hour pillars in that
+order.
 
 ```sh
 cargo run --locked --example pillars -- 2019-01-27T23:30:00+08:00 split

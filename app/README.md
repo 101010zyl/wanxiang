@@ -22,9 +22,32 @@ For byte comparisons across checkout paths use the
 The viewer runs in Chinese. Calculation uses no network or persistent
 application storage. An optional link opens JPL's download in a new tab.
 Printouts and JSON exports can contain the birth time or window and
-coordinates. Handle those files as private information.
-The tabs have independent inputs. Editing a field clears the last result.
-Use the green button to calculate again or 载入示例 to restore the example.
+coordinates. Keep them private even when the filename contains no
+personal details. Use synthetic inputs for examples you share.
+
+## Try the examples
+
+The three tabs have independent inputs and synthetic examples. 载入示例
+resets the current tab only. The opening dates are 2016-12-12 for Four
+Pillars, 2012-05-21 for Zi Wei and 2000-01-01 for astronomy. Editing
+a field clears the result. Use the green button to calculate again.
+
+To compare all four traditions for one **synthetic** record, use
+2000-01-01 at 20:00:00 in `Asia/Shanghai` (+08:00), 121.5° E, 31.2° N.
+Enter the first two tabs separately. The third already uses this example.
+
+1. In 四柱八字, keep the civil clock and midnight rollover. Read the four
+   columns as year, month, day and hour. You should see 己卯 丙子 戊午 壬戌.
+2. In 紫微斗数, enter 2000-01-01 and select 戌时. The center shows
+   命宫 丙寅 and 身宫 甲戌. Find the 身 marker in the wealth palace (财帛).
+3. In 占星排盘, start with 双黄道对照. The built-in model shows the Moon
+   in Swati, quarter 4. Load [DE440s](#ephemeris-and-motion) for
+   [both natal charts](#natal-charts). The Moon falls in Scorpio in the
+   Western wheel and Libra in Indian D1 because the two zodiacs use
+   different starting points.
+
+The [design proposal](design.md) describes a shared input form.
+For the controls available today, see the [feature guide](../docs/README.md).
 
 ## Input conventions
 
@@ -113,7 +136,8 @@ in the lower half of the aspect matrix and once in the accompanying
 list, which gives the angle, actual deviation and phase.
 
 For the opening Shanghai example (2000-01-01 20:00, 121.5° E,
-31.2° N), the Sun at 280.369° and Moon at 223.324° are about 2.955°
+31.2° N), the viewer truncates the Sun to 280.368° and the Moon to
+223.323°. Their unrounded positions are about 2.955°
 from an exact sextile, separating. Whole sign starts the first house
 at 120° and gives houses 6 and 4. Equal houses start at the ascendant
 near 138.962° and give 5 and 3. The aspect stays the same.
@@ -136,7 +160,9 @@ The two nodes have no outgoing aspects under this convention.
 
 ### Replay an export
 
-Click 导出 JSON after a successful natal calculation. The file has
+For a synthetic export, use the [Shanghai example](#try-the-examples)
+and click 导出 JSON after a successful Western natal calculation.
+The browser suggests `Wanxiang-western.json`. The file has
 `schema` equal to `wanxiang.natal.v1`, the compiled module's
 `wasm_sha256`, the `request` sent to the verified kernel handle and
 the unrounded `result` from its `ok` field. To replay in Python or
@@ -158,9 +184,14 @@ A gap or ambiguous time needs correction. For a repeated hour, choose
 unambiguous endpoints or convert **all** input times to one known offset.
 Changing the zone alone can change the birth instant too.
 
+The default moving body is **水星 (Mercury)**. Choose **全部 · 西洋十星与印度七曜**
+to search all ten Western bodies and all seven classical Indian bodies.
+Selecting Uranus, Neptune or Pluto gives Western transits only. Solar
+returns and Vimshottari periods run for every selection.
+
 - 西洋 shows the moving body's exact [aspects to ten natal bodies](../docs/events.md#western-transits-and-solar-returns),
   tropical sign entries and stations. The natal chart orb has no effect.
-- 印度 shows Lahiri stations and sign entries for the seven classical bodies.
+- 印度 shows Lahiri stations and sign entries for selected classical bodies.
   The sign containing the natal Moon counts as one. The default Mercury
   search in March–May 2024 crosses the Lahiri origin three times, entering
   Aries, Pisces and Aries. A possible tangency carries no sign of entry.
@@ -178,9 +209,12 @@ Changing the zone alone can change the birth instant too.
 Choose 出生时间敏感性, enter a site within 66° of the equator and
 choose a Western house system. Adjust the suggested local times to
 the possible birth window. The [scan](../docs/events.md#birth-time-windows)
-accepts up to 86,400 TT seconds. It compares moving positions to moving
+accepts up to 86,400 TT seconds. Split longer civil days, such as a
+25-hour day after a clock rollback, into adjacent windows. It compares
+moving positions to moving
 boundaries, including the ascendant, tropical signs, house changes
-and Lahiri quarters with D1 and D9 signs. It excludes the lunar nodes.
+and Lahiri quarters with D1 and D9 signs. It excludes nodes and aspects.
+Four Pillars and Zi Wei boundaries require separate checks.
 For example, from 03:06 to 03:07 UTC on March 20, 2024 at 45.23744609° E,
 66° N, the Sun moves from whole-sign house 1 to 2 and back in about four
 seconds. All ten houses of the bodies change together when the ascendant
@@ -210,8 +244,8 @@ microsecond before comparing with the half-open periods. Reuse the
 original endpoint TT for a matching offset in the table and timeline. Keep tied
 events and repeated passages.
 
-The viewer requests `indian_events` for each classical body. Merge its
-`events` and `stations` by TT. For `birth_changes` the viewer requests
+For each **selected** classical body, merge the `indian_events`
+response's `events` and `stations` by TT. For `birth_changes` the viewer requests
 `include_placements` and displays the two returned quarter labels.
 
 ### Reference build

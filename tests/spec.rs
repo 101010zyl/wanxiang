@@ -1,5 +1,8 @@
 //! Native comparisons for the public calculation drafts in docs/spec.
 
+#[cfg(feature = "astro")]
+#[path = "spec/astronomy.rs"]
+mod astronomy;
 #[path = "spec/lunar.rs"]
 mod lunar;
 #[path = "spec/pillars.rs"]

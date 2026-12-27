@@ -237,4 +237,6 @@ if (process.env.DE440S) {
   assert.deepEqual(run({birth_changes:{...span,start_tt_seconds:asc.tt_seconds}}).changes,
                    changes.filter(c => c.tt_seconds >= asc.tt_seconds));
   kernel.free();
+} else {
+  console.log("DE440S unset, skipping successful kernel calls");
 }
