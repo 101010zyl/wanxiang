@@ -53,6 +53,7 @@ jobs:
           "target/$cli/wasm-bindgen" --target web --out-dir target/web target/wasm32-unknown-unknown/release/wanxiang_bindings.wasm
           printf '{"type":"module"}\n' > target/web/package.json
           node tests/node.mjs
+          node ../app/test_periods.mjs
       - name: Exercise the single-file viewer offline
         run: |
           python ../app/build.py

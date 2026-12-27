@@ -1,14 +1,8 @@
-use super::{Axes, Epoch, Error, advance, wrap};
+use crate::{
+    Error,
+    astro::{Axes, Epoch, advance, wrap, zodiac_sign},
+};
 use std::f64::consts::PI;
-
-/// Aries (1) through Pisces (12) for a longitude in `[0, 360)` degrees.
-/// The caller chooses the zodiac origin.
-pub fn zodiac_sign(longitude: f64) -> Option<u8> {
-    if !(0.0..360.0).contains(&longitude) {
-        return None;
-    }
-    Some((longitude / 30.0) as u8 + 1)
-}
 
 /// Houses measured along the ecliptic in increasing longitude.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -78,8 +72,8 @@ impl Epoch {
             HouseSystem::WholeSign => Houses::whole_sign(axes.ascendant),
             HouseSystem::Equal => Houses::equal(axes.ascendant),
             HouseSystem::Placidus => {
-                let local = self.gast + longitude.to_radians();
-                placidus(axes, local, self.tilt, latitude)
+                let (local, tilt) = self.local_angles(longitude);
+                placidus(axes, local, tilt, latitude)
             }
         }
         .ok_or(Error::UndefinedHouses)

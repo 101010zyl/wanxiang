@@ -42,7 +42,23 @@ pub enum Body {
     Pluto = 9,
 }
 
-pub(super) const BODIES: [Body; 10] = [
+impl Body {
+    /// The two luminaries and five naked-eye planets through Saturn.
+    pub const fn is_classical(self) -> bool {
+        matches!(
+            self,
+            Self::Sun
+                | Self::Moon
+                | Self::Mercury
+                | Self::Venus
+                | Self::Mars
+                | Self::Jupiter
+                | Self::Saturn
+        )
+    }
+}
+
+pub(crate) const BODIES: [Body; 10] = [
     Body::Sun,
     Body::Moon,
     Body::Mercury,
@@ -66,7 +82,7 @@ pub enum Motion {
     Unresolved,
 }
 
-pub(super) fn motion(rate: f64) -> Motion {
+pub(crate) fn motion(rate: f64) -> Motion {
     if rate > 1e-5 {
         Motion::Direct
     } else if rate < -1e-5 {
@@ -153,7 +169,7 @@ impl Epoch {
         }))
     }
 
-    pub(super) fn directions<const N: usize>(
+    pub(crate) fn directions<const N: usize>(
         self,
         kernel: Option<&De440s<'_>>,
         bodies: [Body; N],

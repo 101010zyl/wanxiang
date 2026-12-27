@@ -8,10 +8,10 @@ use wanxiang::{
     Branch, Clock, DateTime, DayBoundary, Element, Error, FixedOffset, Longitude, NaiveDate,
     NaiveDateTime,
     astro::{
-        Axes, De440s, Epoch, Motion, Nakshatra, Planet, Position, TimeEstimate, TimeModel,
-        estimate_time,
+        Axes, Body, De440s, Epoch, Motion, Planet, Position, TimeEstimate, TimeModel, estimate_time,
     },
     clock_time, four_pillars_with_clock,
+    indian::{Nakshatra, NodeModel},
     luck::{Cycle, Direction, Sex},
     lunisolar::{CalendarError, LunarDate, MonthKind},
     resolve_local,
@@ -38,6 +38,7 @@ enum Request {
     LahiriEvents(#[serde(deserialize_with = "object")] timeline::Events),
     WesternTransits(#[serde(deserialize_with = "object")] timeline::Transits),
     IndianTransits(#[serde(deserialize_with = "object")] timeline::Transits),
+    IndianEvents(#[serde(deserialize_with = "object")] timeline::Transits),
     SolarReturns(#[serde(deserialize_with = "object")] timeline::Returns),
     #[serde(rename = "ziwei")]
     ZiWei(#[serde(deserialize_with = "object")] ZiWei),
@@ -406,22 +407,22 @@ fn motion(m: Motion) -> &'static str {
 
 fn nodes(input: SkyInput, kernel: Option<&De440s<'_>>) -> Result<Value, Code> {
     let (epoch, mut result) = sky_epoch(input)?;
-    let (model, pair) = lunar_pair(epoch, kernel)?;
-    result["node_model"] = json!(model);
+    let (model, pair) = match kernel {
+        None => (NodeModel::Mean, epoch.mean_nodes()),
+        Some(k) => (NodeModel::True, epoch.true_nodes(k).map_err(error)?),
+    };
+    result["node_model"] = json!(node_name(model));
     result["ascending"] = position(pair.ascending);
     result["descending"] = position(pair.descending);
     node_rates(&mut result, pair);
     Ok(result)
 }
 
-fn lunar_pair(
-    epoch: Epoch,
-    kernel: Option<&De440s<'_>>,
-) -> Result<(&'static str, wanxiang::astro::LunarNodes), Code> {
-    Ok(match kernel {
-        None => ("mean_iers_2003", epoch.mean_nodes()),
-        Some(k) => ("osculating_de440s", epoch.true_nodes(k).map_err(error)?),
-    })
+fn node_name(model: NodeModel) -> &'static str {
+    match model {
+        NodeModel::Mean => "mean_iers_2003",
+        NodeModel::True => "osculating_de440s",
+    }
 }
 
 fn node_rates(result: &mut Value, pair: wanxiang::astro::LunarNodes) {
@@ -449,7 +450,11 @@ fn planets(input: SkyInput, kernel: &De440s<'_>) -> Result<Value, Code> {
     let (epoch, mut result) = sky_epoch(input)?;
     let planets = epoch.planets(kernel).map_err(error)?;
     result["ephemeris"] = json!("de440s");
-    result["nakshatra"] = nakshatra(planets[1].position)?;
+    let moon = planets
+        .iter()
+        .find(|p| p.body == Body::Moon)
+        .ok_or("calculation_error")?;
+    result["nakshatra"] = nakshatra(moon.position)?;
     result["bodies"] = Value::Array(planets.into_iter().map(planet).collect());
     Ok(result)
 }
@@ -642,26 +647,29 @@ fn natal(input: ZiWei) -> Result<Value, Code> {
     Ok(result)
 }
 
-fn run(request: Request) -> Result<Value, Code> {
-    match request {
+fn run(input: &str, kernel: Option<&De440s<'_>>) -> Result<Value, Code> {
+    let required = kernel.ok_or("ephemeris_required");
+    match serde_json::from_str(input).map_err(|_| "invalid_request")? {
+        Request::ToTt(input) => to_tt(input),
+        Request::FromTt(input) => from_tt(input),
+        Request::Luminaries(input) => luminaries(input, kernel),
+        Request::MeanNodes(input) => nodes(input, None),
+        Request::TrueNodes(input) => nodes(input, Some(required?)),
+        Request::Planets(input) => planets(input, required?),
+        Request::BirthChanges(input) => input.calculate(required?),
+        Request::WesternNatal(input) => input.calculate(required?),
+        Request::IndianNatal(input) => input.calculate(required?),
+        Request::Vimshottari(input) => input.calculate(required?),
+        Request::TropicalEvents(input) => input.calculate(required?, false),
+        Request::LahiriEvents(input) => input.calculate(required?, true),
+        Request::WesternTransits(input) => input.western(required?),
+        Request::IndianTransits(input) => input.indian(required?, false),
+        Request::IndianEvents(input) => input.indian(required?, true),
+        Request::SolarReturns(input) => input.calculate(required?),
+        _ if kernel.is_some() => Err("invalid_request"),
         Request::Chart(input) => chart(input),
         Request::Axes(input) => axes(input),
         Request::EstimatedAxes(input) => estimated_axes(input),
-        Request::ToTt(input) => to_tt(input),
-        Request::FromTt(input) => from_tt(input),
-        Request::Luminaries(input) => luminaries(input, None),
-        Request::MeanNodes(input) => nodes(input, None),
-        Request::Planets(_)
-        | Request::TrueNodes(_)
-        | Request::BirthChanges(_)
-        | Request::WesternNatal(_)
-        | Request::Vimshottari(_)
-        | Request::TropicalEvents(_)
-        | Request::LahiriEvents(_)
-        | Request::WesternTransits(_)
-        | Request::IndianTransits(_)
-        | Request::SolarReturns(_)
-        | Request::IndianNatal(_) => Err("ephemeris_required"),
         Request::ZiWei(input) => natal(input),
         Request::ToLunar(s) => {
             let date: NaiveDate = s.parse().map_err(|_| "invalid_date")?;
@@ -686,11 +694,7 @@ fn run(request: Request) -> Result<Value, Code> {
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
 #[cfg_attr(not(target_arch = "wasm32"), pyo3::pyfunction)]
 pub fn calculate(input: &str) -> String {
-    reply(
-        serde_json::from_str(input)
-            .map_err(|_| "invalid_request")
-            .and_then(run),
-    )
+    reply(run(input, None))
 }
 
 /// A reusable, verified copy of the caller's DE440s kernel.
@@ -710,23 +714,7 @@ pub fn load_de440s(bytes: &[u8]) -> Option<Ephemeris> {
 impl Ephemeris {
     /// Compute positions, nodes, natal placements or timelines. Reject unrelated requests.
     pub fn calculate(&self, input: &str) -> String {
-        reply(match serde_json::from_str(input) {
-            Ok(q @ (Request::ToTt(_) | Request::FromTt(_))) => run(q),
-            Ok(Request::Luminaries(input)) => luminaries(input, Some(&self.0)),
-            Ok(Request::Planets(input)) => planets(input, &self.0),
-            Ok(Request::BirthChanges(input)) => input.calculate(&self.0),
-            Ok(Request::WesternNatal(input)) => input.calculate(&self.0),
-            Ok(Request::IndianNatal(input)) => input.calculate(&self.0),
-            Ok(Request::Vimshottari(input)) => input.calculate(&self.0),
-            Ok(Request::TropicalEvents(input)) => input.calculate(&self.0, false),
-            Ok(Request::LahiriEvents(input)) => input.calculate(&self.0, true),
-            Ok(Request::WesternTransits(input)) => input.western(&self.0),
-            Ok(Request::IndianTransits(input)) => input.indian(&self.0),
-            Ok(Request::SolarReturns(input)) => input.calculate(&self.0),
-            Ok(Request::MeanNodes(input)) => nodes(input, None),
-            Ok(Request::TrueNodes(input)) => nodes(input, Some(&self.0)),
-            _ => Err("invalid_request"),
-        })
+        reply(run(input, Some(&self.0)))
     }
 }
 

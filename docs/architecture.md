@@ -5,19 +5,35 @@ and chart traditions. A caller should be able to trace a result to a
 specific event, date rule or cycle convention and change one choice
 without changing unrelated results.
 
-The current Rust crate covers Four Pillars, modern Chinese calendar
-conversion, stem–branch relations, ten-year periods, Zi Wei natal charts
-and six-line figures. The optional astronomy module pairs geocentric
-positions, motion and local angles with the tropical and Lahiri
-zodiacs. It computes Western house placements and Indian D1 and D9
-signs and houses. Presentation and interpretation belong in applications.
+The core crate covers Four Pillars, modern Chinese calendar conversion,
+stem–branch relations, ten-year periods, Zi Wei natal charts and six-line
+figures. The optional `astro` feature enables four modules.
+
+- [astro](../src/astro.rs) owns time scales, apparent positions, local
+  angles, lunar nodes, both zodiac origins and longitude searches. The
+  event solver takes a longitude function. Tests can supply analytic
+  tracks without loading a planetary kernel.
+- [western](../src/western.rs) uses those measurements to build tropical
+  charts, place bodies in houses, pair aspects and find transits and returns.
+- [indian](../src/indian.rs) uses the same measurements for Lahiri natal
+  charts, lunar quarters, D1/D9 placements, graha drishti, Vimshottari
+  periods and transits.
+- [sensitivity](../src/sensitivity.rs) combines house and sign changes
+  with Lahiri quarter changes for a birth window.
+
+The two chart modules can use astronomy independently of one another.
+Their calculations never run inside the astronomical primitives. The
+original `astro` paths remain available through re-exports. Methods on
+`Epoch` and `De440s` are implemented in the module that owns each rule.
 
 The optional [adapter](../bindings/README.md) builds separately from the
 core. Both host languages call the same Rust function. The adapter owns
 the wire names, input validation and formatting. A known integral offset
 preserves historical seconds. Storing the Unix second and nanosecond as
 separate numbers keeps both exact in JavaScript. The core owns all
-calendar, zone, chart and period calculations.
+calendar, zone, chart and period calculations. The viewer chooses
+requests, filters, local labels and diagrams. It reads placement values
+from the results and uses integer offsets to filter the period table.
 
 ## Where a result comes from
 
@@ -32,13 +48,13 @@ supplies Gregorian dates, times and offsets with its system clock disabled.
 | Where do the eastern horizon and upper meridian intersect the ecliptic? | [astro.rs](../src/astro.rs), optional `astro` | Use the original instant, explicit or estimated [time corrections](astronomy.md), geodetic latitude and east longitude. Apply the zodiac offset after finding the directions. |
 | Where are the ten targets? | [luminaries.rs](../src/astro/luminaries.rs) and [spk.rs](../src/astro/spk.rs) | Geocentric [positions and motion](luminaries.md#ten-bodies-and-their-motion) with verified local DE440s bytes. Analytical positions are available for the Sun and Moon. No site input. |
 | Where are the lunar nodes? | [nodes.rs](../src/astro/nodes.rs) | Choose the [mean argument or the osculating lunar plane](nodes.md). Only the latter needs DE440s. |
-| Where are the house boundaries? | [houses.rs](../src/astro/houses.rs) | Use the rising sign, rising degree or [Placidus semi-arcs](houses.md). |
-| What does a body aspect? | [aspects.rs](../src/astro/aspects.rs) | [Major longitude aspects and graha drishti](aspects.md) use separate geometric and counting rules. |
+| Where are the house boundaries? | [houses.rs](../src/western/houses.rs) | Use the rising sign, rising degree or [Placidus semi-arcs](houses.md). |
+| What does a body aspect? | [aspects.rs](../src/western/aspects.rs) and [indian.rs](../src/indian.rs) | [Major longitude aspects and graha drishti](aspects.md) use separate geometric and counting rules. |
 | When does a planet turn or cross a fixed longitude? | [events.rs](../src/astro/events.rs) | Search [continuous TT](events.md), bracketing turns before crossings. |
-| What changes during a possible birth interval? | [sensitivity.rs](../src/astro/sensitivity.rs) | Combine [sign and quarter crossings](events.md#birth-time-windows) with moving houses and automatic Earth rotation at one site. |
-| What does the moving body cross relative to the natal chart? | [transits.rs](../src/astro/transits.rs) | Use tropical [natal targets and solar returns](events.md#western-transits-and-solar-returns) or [D1 entries](events.md#indian-transits) with the Lahiri offset evaluated at each sample. |
-| Which Vimshottari periods contain birth? | [vimshottari.rs](../src/astro/vimshottari.rs) | [Major and minor periods](vimshottari.md) use lunar longitude, a fixed year length and offsets from birth. |
-| Which lunar mansion, quarter and D1/D9 placements? | [nakshatra.rs](../src/astro/nakshatra.rs) | Classify the unrounded [sidereal longitude](nakshatra.md). |
+| What changes during a possible birth interval? | [sensitivity.rs](../src/sensitivity.rs) | Combine [sign and quarter crossings](events.md#birth-time-windows) with moving houses and automatic Earth rotation at one site. |
+| What does the moving body cross relative to the natal chart? | [Western](../src/western/transits.rs) and [Indian](../src/indian/transits.rs) | Use tropical [natal targets and solar returns](events.md#western-transits-and-solar-returns) or [D1 entries](events.md#indian-transits) with the Lahiri offset evaluated at each sample. |
+| Which Vimshottari periods contain birth? | [vimshottari.rs](../src/indian/vimshottari.rs) | [Major and minor periods](vimshottari.md) use lunar longitude, a fixed year length and offsets from birth. |
+| Which lunar mansion, quarter and D1/D9 placements? | [nakshatra.rs](../src/indian/nakshatra.rs) | Classify the unrounded [sidereal longitude](nakshatra.md). |
 | Which solar year and month have started? | [lib.rs](../src/lib.rs) | Compare the original timestamp with the stored [solar terms](ephemeris.md). |
 | Which day and double hour apply? | [solar.rs](../src/solar.rs) and [lib.rs](../src/lib.rs) | Read the [selected clock](solar-time.md), then apply [DayBoundary](calculation.md). Only apparent time needs the equation of time. |
 | What can be derived from a pair? | [ganzhi.rs](../src/ganzhi.rs), [relations.rs](../src/relations.rs), [nayin.rs](../src/nayin.rs) | Checked cycles and xun, polarity, elements, ten gods, hidden stems, growth stages and Na Yin use [finite rules](ganzhi.md). They also work without a chart. |

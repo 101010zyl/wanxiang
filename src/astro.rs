@@ -25,29 +25,28 @@ use sofars::{
     ts::{dat, dtdb},
 };
 
-mod aspects;
+// Preserve the original public paths for callers of the astronomy feature.
+pub use crate::{
+    indian::{
+        DashaLord, DashaPeriod, DashaYear, Drishti, Ingress, Mahadasha, Nakshatra, vimshottari,
+    },
+    sensitivity::{BirthChange, ChangeKind},
+    western::{Aspect, AspectPhase, HouseSystem, Houses, Transit, major_aspect},
+};
 mod clock;
 mod delta_t;
 mod events;
-mod houses;
 mod luminaries;
-mod nakshatra;
 mod nodes;
-mod sensitivity;
 mod spk;
-mod transits;
-mod vimshottari;
-pub use aspects::{Aspect, AspectPhase, Drishti, major_aspect};
 pub use clock::clock_from_tt;
+pub(crate) use clock::{TT_RANGE, epoch_at};
 pub use events::{EventKind, LongitudeEvent};
-pub use houses::{HouseSystem, Houses, zodiac_sign};
+pub(crate) use events::{bisect, distance};
+pub(crate) use luminaries::{BODIES, motion};
 pub use luminaries::{Body, Luminaries, Motion, Planet, Position};
-pub use nakshatra::Nakshatra;
 pub use nodes::LunarNodes;
-pub use sensitivity::{BirthChange, ChangeKind};
 pub use spk::De440s;
-pub use transits::{Ingress, Transit};
-pub use vimshottari::{DashaLord, DashaPeriod, DashaYear, Mahadasha, vimshottari};
 
 /// How the automatic clock estimate treats the resolved Greenwich label.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -137,14 +136,23 @@ pub struct Axes {
     pub imum_coeli: f64,
 }
 
+/// Aries (1) through Pisces (12) for a longitude in `[0, 360)` degrees.
+/// The caller chooses the zodiac origin.
+pub fn zodiac_sign(longitude: f64) -> Option<u8> {
+    if !(0.0..360.0).contains(&longitude) {
+        return None;
+    }
+    Some((longitude / 30.0) as u8 + 1)
+}
+
 // A tiny negative angle can round to a full turn after rem_euclid.
-fn wrap(degrees: f64) -> f64 {
+pub(crate) fn wrap(degrees: f64) -> f64 {
     let angle = degrees.rem_euclid(360.0);
     if angle == 360.0 { 0.0 } else { angle }
 }
 
 // Both arguments are in [0, 360). Subtract before rounding at a wrap.
-fn advance(angle: f64, offset: f64) -> f64 {
+pub(crate) fn advance(angle: f64, offset: f64) -> f64 {
     if angle >= 360.0 - offset {
         angle - (360.0 - offset)
     } else {
@@ -251,6 +259,10 @@ impl Epoch {
         (self.midnight - DJ00) * DAYSEC + (self.tt * DAYSEC + correction)
     }
 
+    pub(crate) fn local_angles(self, longitude: f64) -> (f64, f64) {
+        (self.gast + longitude.to_radians(), self.tilt)
+    }
+
     /// Tropical longitudes of the four chart angles.
     /// East-positive longitude (±180°) and geodetic latitude (±90°).
     /// Ignore polar motion, refraction and deflection of the vertical.
@@ -267,8 +279,8 @@ impl Epoch {
             return Err(Error::UndefinedAxes);
         }
         // Keep the supplied precision. Rounding can swap roots near grazing.
-        let local = self.gast + longitude.to_radians();
-        intersections(local, latitude_deg.to_radians(), self.tilt)
+        let (local, tilt) = self.local_angles(longitude);
+        intersections(local, latitude_deg.to_radians(), tilt)
     }
 
     /// Longitudes of the same four directions with the [Lahiri

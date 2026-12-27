@@ -103,6 +103,11 @@ Libra this gives count 6. A grazing candidate leaves both fields
 unknown. Turns alone and signs already occupied at the window start
 produce no ingress.
 
+For a timeline, `birth.indian_events(&kernel, moving, start, end)`
+returns both `ingresses` and `stations` from one scan. The first list is
+identical to `indian_transits`. The second matches an empty-target
+`lahiri_events` search. Each list is in TT order.
+
 The same geometric count works for all ten bodies. The seven classical
 bodies form the planetary set in the [Indian natal calculation](nakshatra.md).
 The node models are outside this search. For mansion boundaries use
@@ -130,7 +135,8 @@ TT to put an entire simultaneous group in the second interval.
 | `House` | Ten bodies | Tropical 1–12, using whole sign, Equal or Placidus |
 | `LahiriPada` | Ascendant and seven classical bodies | Quarter 1–108 from Ashwini through Revati |
 
-For a quarter q set i = q − 1. Using integer division, the mansion is
+Pass either quarter to `indian::Nakshatra::from_quarter` to obtain
+the same classification as in a natal chart. For a quarter q set i = q − 1. Using integer division, the mansion is
 i / 4 + 1, its pada is i % 4 + 1, the D1 sign is i / 9 + 1 and D9
 is i % 12 + 1. Thus 90 → 91 gives D1 10 → 11 and D9 6 → 7. Compute
 [D1 and D9 houses](nakshatra.md#d1-and-d9-placements) from the respective

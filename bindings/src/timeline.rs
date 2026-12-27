@@ -1,6 +1,7 @@
 use super::*;
-use wanxiang::astro::{
-    Body, DashaLord, DashaPeriod, DashaYear, EventKind, LongitudeEvent, vimshottari,
+use wanxiang::{
+    astro::{EventKind, LongitudeEvent},
+    indian::{DashaLord, DashaPeriod, DashaYear, vimshottari},
 };
 
 #[derive(Deserialize)]
@@ -69,6 +70,8 @@ pub(super) struct Events {
     start_tt_seconds: f64,
     end_tt_seconds: f64,
     targets_deg: Vec<f64>,
+    #[serde(default)]
+    include_signs: bool,
 }
 
 fn body(naif: i32) -> Result<Body, Code> {
@@ -115,11 +118,17 @@ impl Events {
             kernel.tropical_events(moving, start, end, &self.targets_deg)
         }
         .map_err(error)?;
-        Ok(timeline(
-            json!({}),
-            self.naif,
-            events.into_iter().map(row).collect(),
-        ))
+        let events = events
+            .into_iter()
+            .map(|e| {
+                let mut r = row(e);
+                if self.include_signs {
+                    r["sign"] = json!(e.entered_sign());
+                }
+                r
+            })
+            .collect();
+        Ok(timeline(json!({}), self.naif, events))
     }
 }
 
@@ -156,10 +165,10 @@ impl Transits {
         Ok(timeline(result, self.naif, events))
     }
 
-    pub(super) fn indian(self, kernel: &De440s<'_>) -> Result<Value, Code> {
+    pub(super) fn indian(self, kernel: &De440s<'_>, include_stations: bool) -> Result<Value, Code> {
         let (epoch, result) = sky_epoch(self.birth)?;
         let hits = epoch
-            .indian_transits(
+            .indian_events(
                 kernel,
                 body(self.naif)?,
                 self.start_tt_seconds,
@@ -167,6 +176,7 @@ impl Transits {
             )
             .map_err(error)?;
         let events = hits
+            .ingresses
             .into_iter()
             .map(|hit| {
                 let mut r = row(hit.event);
@@ -175,7 +185,11 @@ impl Transits {
                 r
             })
             .collect();
-        Ok(timeline(result, self.naif, events))
+        let mut result = timeline(result, self.naif, events);
+        if include_stations {
+            result["stations"] = Value::Array(hits.stations.into_iter().map(row).collect());
+        }
+        Ok(result)
     }
 }
 

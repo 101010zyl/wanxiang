@@ -1,6 +1,6 @@
 use super::{DAYSEC, DJ00, DateTime, Epoch, Error, FixedOffset, delta_t_seconds, tt_minus_utc};
 
-pub(super) const TT_RANGE: std::ops::Range<f64> = -3_155_716_800.0..1_672_574_400.0;
+pub(crate) const TT_RANGE: std::ops::Range<f64> = -3_155_716_800.0..1_672_574_400.0;
 const J2000: i64 = 946_728_000;
 const UTC_START: i64 = 63_072_000; // 1972-01-01
 
@@ -78,7 +78,7 @@ fn clock_parts(tt_seconds: f64) -> Result<(i64, f64), Error> {
 
 // The closed grid includes the exclusive upper limit. During a gap,
 // advance TT and UT1 with ΔT held at the following midnight.
-pub(super) fn epoch_at(t: f64) -> Result<Epoch, Error> {
+pub(crate) fn epoch_at(t: f64) -> Result<Epoch, Error> {
     let (lo, f) = clock_parts(t)?;
     let a = delta_t_seconds(lo, 0);
     let dt = a + f * (delta_t_seconds(lo + 1, 0) - a);

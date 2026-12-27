@@ -205,7 +205,14 @@ endpoints and, for transits, the birth instant. Replay with the verified
 kernel, then use `from_tt` in that zone for display. Both Sun requests
 retain the conjunction when selected. The viewer takes it only from
 `solar_returns`. Use integer microseconds relative to birth for period
-membership. Keep tied events and repeated passages.
+membership. Convert each endpoint relative to birth to the nearest
+microsecond before comparing with the half-open periods. Reuse the
+original endpoint TT for a matching offset in the table and timeline. Keep tied
+events and repeated passages.
+
+The viewer requests `indian_events` for each classical body. Merge its
+`events` and `stations` by TT. For `birth_changes` the viewer requests
+`include_placements` and displays the two returned quarter labels.
 
 ### Reference build
 
@@ -286,6 +293,7 @@ With the generated viewer and a local Chromium executable, run
 
 ```sh
 python -m pip install playwright==1.62.0
+node app/test_periods.mjs
 CHROMIUM=/absolute/path/to/chromium python app/test_viewer.py
 ```
 

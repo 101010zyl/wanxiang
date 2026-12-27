@@ -275,8 +275,23 @@ with `astro::HouseSystem::WholeSign`, `Equal` or `Placidus`.
 For [D1 and D9](docs/nakshatra.md#d1-and-d9-placements) classify the
 Lahiri Ascendant and each sidereal position with `Nakshatra`. Use
 `Body::graha_drishti` for [full D1 aspects](docs/aspects.md#indian-full-graha-drishti).
-The [natal requests](bindings/README.md#natal-placements) combine
-these calculations with the local kernel in Python and WebAssembly.
+Use the same epoch and verified kernel for both complete charts. The
+[natal requests](bindings/README.md#natal-placements) in Python and
+WebAssembly use these Rust constructors.
+
+```rust
+use wanxiang::{astro::{Body, De440s, Epoch}, indian, western};
+
+fn compare(epoch: Epoch, kernel: &De440s<'_>) -> Result<(), wanxiang::Error> {
+    let west = western::Chart::new(epoch, kernel, 0., 51.5, western::HouseSystem::Equal)?;
+    let india = indian::Chart::new(epoch, kernel, 0., 51.5, indian::NodeModel::Mean)?;
+    let moon = india.placement(Body::Moon).unwrap();
+    println!("Moon signs in tropical and Lahiri D1: {} and {}",
+        west.placement(Body::Moon).unwrap().sign, moon.placement.d1_sign);
+    println!("Major aspects within six degrees: {}", west.aspects(6.)?.len());
+    Ok(())
+}
+```
 
 When the birth time is uncertain, search [a window of up to 24 hours](docs/events.md#birth-time-windows)
 with `kernel.birth_changes(start, end, east, latitude, system)`.

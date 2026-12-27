@@ -58,16 +58,16 @@ function searchRequests(data) {
   if (scan) {
     const latitude = Number(data.latitude);
     if (Math.abs(latitude) > 66) throw new Error(errors.unsupported_latitude);
-    requests.push({birth_changes:{...span,longitude:Number(data.longitude),latitude,house_system:data.house_system}});
+    requests.push({birth_changes:{...span,include_placements:true,longitude:Number(data.longitude),latitude,house_system:data.house_system}});
   } else {
     const birth = civilInput(data);
     resolve(birth.local,"出生时间");
     requests.push({vimshottari:{birth,year:data.year}}, {solar_returns:{birth,...span}});
     const targets_deg = signs.map((_,i) => i*30);
     for (const naif of data.moving === "all" ? movingBodies : [Number(data.moving)]) {
-      requests.push({western_transits:{birth,naif,...span}}, {tropical_events:{naif,...span,targets_deg}});
+      requests.push({western_transits:{birth,naif,...span}}, {tropical_events:{naif,...span,targets_deg,include_signs:true}});
       if (![7,8,9].includes(naif)) {
-        requests.push({indian_transits:{birth,naif,...span}}, {lahiri_events:{naif,...span,targets_deg:[]}});
+        requests.push({indian_events:{birth,naif,...span}});
       }
     }
   }
@@ -86,11 +86,11 @@ function localLabel(tt, zone) {
   return `<time>${local}</time> <small>${shift}${ok.time_model === "projected" ? " · 推算" : ""}</small>`;
 }
 
-function transitRows(operation, {naif, events}) {
-  const indian = operation === "indian_transits" || operation === "lahiri_events";
+function transitRows(operation, {naif, events, stations = []}) {
+  const indian = operation === "indian_events";
   const group = operation === "solar_returns" ? "return" : indian ? "indian" : "western";
   const rows = [];
-  for (const event of events) {
+  for (const event of events.concat(stations)) {
     const {kind,longitude_deg:deg,angle_deg,natal_naif,sign,from_moon} = event;
     let action;
     if (operation === "western_transits") {
@@ -103,11 +103,9 @@ function transitRows(operation, {naif, events}) {
       action = (kind === "station_direct" ? "驻点转顺" : "驻点转逆") + " · " + degrees(deg);
     } else if (kind === "grazing") {
       action = `接近 ${deg}° 分界`;
-    } else if (indian) {
-      action = `进入${signs[sign-1]}座 · 距本命月亮第 ${from_moon} 位`;
     } else {
-      const index = (deg/30 + (kind === "retrograde" ? 11 : 0)) % 12;
-      action = `进入${signs[index]}座`;
+      action = `进入${signs[sign-1]}座`;
+      if (indian) action += ` · 距本命月亮第 ${from_moon} 位`;
     }
     const direction = kind === "grazing" ? "可能相切，穿越待定" : motions[kind];
     rows.push({tt:event.tt_seconds, group, label:bodyNames[naif] + action + (direction ? " · " + direction : "")});
@@ -115,16 +113,16 @@ function transitRows(operation, {naif, events}) {
   return rows;
 }
 
-function sensitivityRow({tt_seconds,naif,kind,before,after,grazing}) {
-  function placement(n) {
+function sensitivityRow({tt_seconds,naif,kind,before,after,before_placement,after_placement,grazing}) {
+  function placement(n, detail) {
     if (kind === "house") return `第 ${n} 宫`;
     if (kind === "tropical_sign") return signs[n-1] + "座";
-    const i = n-1;
-    return `第 ${Math.floor(i/4)+1} 宿 ${i%4+1} 足 · D1 ${signs[Math.floor(i/9)]} · D9 ${signs[i%12]}`;
+    const {number, pada, d1_sign, d9_sign} = detail;
+    return `第 ${number} 宿 ${pada} 足 · D1 ${signs[d1_sign-1]} · D9 ${signs[d9_sign-1]}`;
   }
   const origin = kind === "lahiri_pada" ? "恒星" : "回归";
   const change = grazing ? " 或 " : " → ";
-  const label = `${origin} · ${bodyNames[naif] ?? "上升"} ${placement(before)}${change}${placement(after)}`;
+  const label = `${origin} · ${bodyNames[naif] ?? "上升"} ${placement(before,before_placement)}${change}${placement(after,after_placement)}`;
   return {tt:tt_seconds,group:"sensitivity",label:label + (grazing ? " · 可能相切，穿越待定" : "")};
 }
 

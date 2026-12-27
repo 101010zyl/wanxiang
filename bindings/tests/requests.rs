@@ -595,6 +595,11 @@ fn timeline_options_are_explicit() {
         let mut events =
             json!({"naif":199,"start_tt_seconds":0,"end_tt_seconds":30,"targets_deg":[]});
         assert_eq!(get(json!({op:events})), missing);
+        events["include_signs"] = json!(true);
+        assert_eq!(get(json!({op:events})), missing);
+        events["include_signs"] = Value::Null;
+        assert_eq!(get(json!({op:events})), invalid);
+        events["include_signs"] = json!(false);
         events["targets_deg"] = json!([null]);
         assert_eq!(get(json!({op:events})), invalid);
     }
@@ -603,7 +608,7 @@ fn timeline_options_are_explicit() {
     moving["naif"] = json!(199);
     assert_eq!(get(json!({"solar_returns":solar})), missing);
     assert_eq!(get(json!({"solar_returns":moving})), invalid);
-    for op in ["western_transits", "indian_transits"] {
+    for op in ["western_transits", "indian_transits", "indian_events"] {
         assert_eq!(get(json!({op:moving})), missing);
         assert_eq!(get(json!({op:solar})), invalid);
         let mut malformed = moving.clone();

@@ -1,10 +1,14 @@
-use super::{
-    Body, DAYSEC, De440s, Epoch, Error, EventKind, HouseSystem, LongitudeEvent,
-    clock::{TT_RANGE, epoch_at},
-    events::{bisect, distance},
-    luminaries::BODIES,
-    wrap, zodiac_sign,
+//! Changes to tropical houses and signs and Lahiri quarters over a birth window.
+
+use crate::{
+    Error,
+    astro::{
+        BODIES, Body, De440s, Epoch, EventKind, LongitudeEvent, TT_RANGE, bisect, distance,
+        epoch_at, wrap, zodiac_sign,
+    },
+    western::HouseSystem,
 };
+use sofars::consts::DAYSEC;
 
 /// Placement affected by moving the birth instant at a fixed site.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -80,14 +84,14 @@ impl De440s<'_> {
             (ChangeKind::LahiriPada, padas.as_slice()),
         ];
         let mut changes = Vec::new();
-        for (i, body) in BODIES.into_iter().enumerate() {
+        for body in BODIES {
             let events = self.tropical_events(body, first, last, &signs)?;
             changes.extend(
                 events
                     .into_iter()
                     .filter_map(|e| contact(body, ChangeKind::TropicalSign, e)),
             );
-            if i < 7 {
+            if body.is_classical() {
                 let events = self.lahiri_events(body, first, last, &padas)?;
                 changes.extend(
                     events
@@ -321,7 +325,7 @@ mod tests {
     fn earth_rotates_through_missing_clock_labels() {
         // 1972 change of clock model, 2016 positive leap. See docs/astronomy.md.
         for t in [-883_655_957.84, 536_500_868.5] {
-            assert!(super::super::clock_from_tt(t).is_err());
+            assert!(crate::astro::clock_from_tt(t).is_err());
             let gast = |dt| epoch_at(t + dt).unwrap().gast_deg();
             // Earth turns about 15 arcseconds in each second on either side.
             for start in [-1., 0.] {

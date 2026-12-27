@@ -17,13 +17,19 @@
 pub mod astro;
 mod eot;
 mod ganzhi;
+#[cfg(feature = "astro")]
+pub mod indian;
 mod interactions;
 pub mod luck;
 pub mod lunisolar;
 mod nayin;
 mod relations;
+#[cfg(feature = "astro")]
+pub mod sensitivity;
 mod solar;
 mod terms;
+#[cfg(feature = "astro")]
+pub mod western;
 pub mod yi;
 pub mod ziwei;
 

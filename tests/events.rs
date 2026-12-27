@@ -159,6 +159,11 @@ fn j2000_transits_and_returns() {
         (StationRetrograde, StationRetrograde)
     );
     assert!((47.8..48.0).contains(&(trop[0].tt_seconds - sid[0].tt_seconds)));
+    let combined = epoch
+        .indian_events(&kernel, Body::Mercury, t - 60., t + 60.)
+        .unwrap();
+    assert_eq!(combined.stations, sid);
+    assert!(combined.ingresses.is_empty());
     // Freezing the origin at March 1 creates two spurious April 1 contacts.
     let march = Epoch::new(
         DateTime::parse_from_rfc3339("2024-03-01T00:00:00Z").unwrap(),

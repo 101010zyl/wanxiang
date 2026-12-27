@@ -1,5 +1,9 @@
 use super::*;
-use wanxiang::astro::{AspectPhase, ChangeKind, HouseSystem, major_aspect, zodiac_sign};
+use wanxiang::{
+    indian,
+    sensitivity::ChangeKind,
+    western::{self, AspectPhase, HouseSystem},
+};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -28,14 +32,14 @@ pub(super) struct Indian {
     birth: SkyInput,
     longitude: f64,
     latitude: f64,
-    node_model: NodeModel,
+    node_model: Nodes,
     #[serde(default)]
     graha_drishti: bool,
 }
 
 #[derive(Deserialize)]
 #[serde(field_identifier, rename_all = "snake_case")]
-enum NodeModel {
+enum Nodes {
     Mean,
     True,
 }
@@ -44,32 +48,16 @@ fn orb<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<f64>, D::Error> 
     f64::deserialize(d).map(Some)
 }
 
-fn aspects(planets: &[Planet], orb: f64) -> Result<Value, Code> {
-    let mut hits = Vec::new();
-    for (i, a) in planets.iter().enumerate() {
-        for b in &planets[i + 1..] {
-            let Some(hit) = major_aspect(
-                a.position.tropical_deg,
-                a.tropical_deg_per_day,
-                b.position.tropical_deg,
-                b.tropical_deg_per_day,
-                orb,
-            )
-            .map_err(error)?
-            else {
-                continue;
-            };
-            let phase = match hit.phase {
-                AspectPhase::Exact => "exact",
-                AspectPhase::Applying => "applying",
-                AspectPhase::Separating => "separating",
-                AspectPhase::Unresolved => "unresolved",
-            };
-            hits.push(json!({"a_naif":a.body as i32, "b_naif":b.body as i32,
-                "angle_deg":hit.angle_deg,"orb_deg":hit.orb_deg,"phase":phase}));
-        }
-    }
-    Ok(Value::Array(hits))
+fn aspect(pair: western::AspectPair) -> Value {
+    let hit = pair.aspect;
+    let phase = match hit.phase {
+        AspectPhase::Exact => "exact",
+        AspectPhase::Applying => "applying",
+        AspectPhase::Separating => "separating",
+        AspectPhase::Unresolved => "unresolved",
+    };
+    json!({"a_naif":pair.a as i32, "b_naif":pair.b as i32,
+        "angle_deg":hit.angle_deg,"orb_deg":hit.orb_deg,"phase":phase})
 }
 
 impl System {
@@ -90,6 +78,13 @@ pub(super) struct BirthChanges {
     longitude: f64,
     latitude: f64,
     house_system: System,
+    #[serde(default)]
+    include_placements: bool,
+}
+
+fn quarter_label(q: u8) -> Result<Value, Code> {
+    let n = Nakshatra::from_quarter(q).ok_or("calculation_error")?;
+    Ok(json!({"number":n.number(),"pada":n.pada(),"d1_sign":n.rashi(),"d9_sign":n.navamsha()}))
 }
 
 impl BirthChanges {
@@ -112,10 +107,15 @@ impl BirthChanges {
                     ChangeKind::LahiriPada => "lahiri_pada",
                     ChangeKind::House => "house",
                 };
-                json!({"tt_seconds":c.tt_seconds, "naif":c.body.map(|b| b as i32), "kind":kind,
-                "before":c.before,"after":c.after,"grazing":c.grazing})
+                let mut row = json!({"tt_seconds":c.tt_seconds, "naif":c.body.map(|b| b as i32), "kind":kind,
+                "before":c.before,"after":c.after,"grazing":c.grazing});
+                if self.include_placements && c.kind == ChangeKind::LahiriPada {
+                    row["before_placement"] = quarter_label(c.before)?;
+                    row["after_placement"] = quarter_label(c.after)?;
+                }
+                Ok(row)
             })
-            .collect();
+            .collect::<Result<_, Code>>()?;
         Ok(json!({"ephemeris":"de440s","house_system":name,"changes":changes}))
     }
 }
@@ -123,27 +123,25 @@ impl BirthChanges {
 impl Western {
     pub(super) fn calculate(self, kernel: &De440s<'_>) -> Result<Value, Code> {
         let (epoch, mut result) = sky_epoch(self.birth)?;
-        let axes = epoch.axes(self.longitude, self.latitude).map_err(error)?;
         let (name, system) = self.house_system.resolve();
-        let houses = epoch
-            .houses(self.longitude, self.latitude, system)
+        let chart = western::Chart::new(epoch, kernel, self.longitude, self.latitude, system)
             .map_err(error)?;
-        let planets = epoch.planets(kernel).map_err(error)?;
         result["ephemeris"] = json!("de440s");
-        result["tropical"] = angles(axes);
+        result["tropical"] = angles(chart.axes);
         result["house_system"] = json!(name);
-        result["cusps_deg"] = json!(houses.cusps());
-        result["nakshatra"] = nakshatra(planets[1].position)?;
+        result["cusps_deg"] = json!(chart.houses.cusps());
+        let moon = chart.placement(Body::Moon).ok_or("calculation_error")?;
+        result["nakshatra"] = nakshatra(moon.planet.position)?;
         if let Some(orb) = self.aspect_orb_deg {
+            let hits = chart.aspects(orb).map_err(error)?;
             result["aspect_orb_deg"] = json!(orb);
-            result["aspects"] = aspects(&planets, orb)?;
+            result["aspects"] = Value::Array(hits.into_iter().map(aspect).collect());
         }
-        let mut rows = Vec::with_capacity(planets.len());
-        for p in planets {
-            let deg = p.position.tropical_deg;
-            let mut row = planet(p);
-            row["sign"] = json!(zodiac_sign(deg).ok_or("calculation_error")?);
-            row["house"] = json!(houses.house_of(deg).ok_or("calculation_error")?);
+        let mut rows = Vec::with_capacity(chart.bodies().len());
+        for p in chart.bodies() {
+            let mut row = planet(p.planet);
+            row["sign"] = json!(p.sign);
+            row["house"] = json!(p.house);
             rows.push(row);
         }
         result["bodies"] = Value::Array(rows);
@@ -151,35 +149,34 @@ impl Western {
     }
 }
 
-fn place(row: &mut Value, degrees: f64, asc: Nakshatra) -> Result<Nakshatra, Code> {
-    let n = Nakshatra::from_sidereal(degrees).ok_or("calculation_error")?;
-    row["nakshatra"] = mansion(n);
-    row["d1_sign"] = json!(n.rashi());
-    row["d1_house"] = json!(n.rashi_house(asc));
-    row["d9_sign"] = json!(n.navamsha());
-    row["d9_house"] = json!(n.navamsha_house(asc));
-    Ok(n)
+fn place(row: &mut Value, p: indian::Placement) {
+    row["nakshatra"] = mansion(p.nakshatra);
+    row["d1_sign"] = json!(p.d1_sign);
+    row["d1_house"] = json!(p.d1_house);
+    row["d9_sign"] = json!(p.d9_sign);
+    row["d9_house"] = json!(p.d9_house);
 }
 
 impl Indian {
     pub(super) fn calculate(self, kernel: &De440s<'_>) -> Result<Value, Code> {
         let (epoch, mut result) = sky_epoch(self.birth)?;
-        let axes = epoch
-            .lahiri_axes(self.longitude, self.latitude)
+        let model = match self.node_model {
+            Nodes::Mean => NodeModel::Mean,
+            Nodes::True => NodeModel::True,
+        };
+        let chart = indian::Chart::new(epoch, kernel, self.longitude, self.latitude, model)
             .map_err(error)?;
-        let asc = Nakshatra::from_sidereal(axes.ascendant).ok_or("calculation_error")?;
         result["ephemeris"] = json!("de440s");
-        result["lahiri"] = angles(axes);
-        place(&mut result["ascendant"], axes.ascendant, asc)?;
-        let planets = epoch.planets(kernel).map_err(error)?;
-        let mut rows = Vec::with_capacity(7);
-        for p in &planets[..7] {
-            let mut row = planet(*p);
-            let n = place(&mut row, p.position.lahiri_deg, asc)?;
+        result["lahiri"] = angles(chart.axes);
+        place(&mut result["ascendant"], chart.ascendant);
+        let mut rows = Vec::with_capacity(chart.bodies().len());
+        for p in chart.bodies() {
+            let mut row = planet(p.planet);
+            place(&mut row, p.placement);
             if self.graha_drishti {
                 row["graha_drishti"] = Value::Array(
-                    p.body
-                        .graha_drishti(n, asc)
+                    chart
+                        .graha_drishti(p.planet.body)
                         .map(|d| json!({"count":d.count, "sign":d.sign, "house":d.house}))
                         .collect(),
                 );
@@ -187,16 +184,14 @@ impl Indian {
             rows.push(row);
         }
         result["bodies"] = Value::Array(rows);
-        let source = match self.node_model {
-            NodeModel::Mean => None,
-            NodeModel::True => Some(kernel),
-        };
-        let (model, pair) = lunar_pair(epoch, source)?;
-        result["node_model"] = json!(model);
-        for (key, pos) in [("rahu", pair.ascending), ("ketu", pair.descending)] {
+        result["node_model"] = json!(node_name(model));
+        for (key, pos, placement) in [
+            ("rahu", chart.nodes.ascending, chart.rahu),
+            ("ketu", chart.nodes.descending, chart.ketu),
+        ] {
             let mut row = position(pos);
-            node_rates(&mut row, pair);
-            place(&mut row, pos.lahiri_deg, asc)?;
+            node_rates(&mut row, chart.nodes);
+            place(&mut row, placement);
             result[key] = row;
         }
         Ok(result)

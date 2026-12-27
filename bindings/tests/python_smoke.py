@@ -145,6 +145,8 @@ if "DE440S" in os.environ:
     entry, = natal(indian_transits=crossing)["ok"]["events"]
     assert (entry["kind"], entry["sign"], entry["from_moon"]) == ("retrograde", 12, 6)
 
+    combined = natal(indian_events=dict(crossing, start_tt_seconds=query["start_tt_seconds"]))["ok"]
+    assert combined["events"] == [entry] and combined["stations"] == turn
     changes = natal(birth_changes=span)["ok"]["changes"]
     assert [c["naif"] for c in changes if c["kind"] == "tropical_sign"] == [None]
     assert [(c["before"], c["after"]) for c in changes if c["kind"] == "lahiri_pada"][0] == (108, 1)

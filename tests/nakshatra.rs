@@ -20,6 +20,7 @@ fn all_quarters_include_only_their_lower_edge() {
                     i32::from(n.navamsha()),
                     (first[sign as usize] + part - 1) % 12 + 1
                 );
+                assert_eq!(Nakshatra::from_quarter((number - 1) * 4 + pada), Some(n));
                 assert_eq!((n.number(), n.pada()), (number, pada), "{degrees}°");
             }
         }
@@ -28,6 +29,9 @@ fn all_quarters_include_only_their_lower_edge() {
 
 #[test]
 fn checked_input_never_wraps() {
+    for q in [0, 109, u8::MAX] {
+        assert_eq!(Nakshatra::from_quarter(q), None);
+    }
     assert_eq!(
         Nakshatra::from_sidereal(-0.0),
         Nakshatra::from_sidereal(0.0)

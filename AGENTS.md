@@ -14,6 +14,7 @@ of date conversion from birth times.
 | Earth rotation, four angles and zodiac origins | [Astronomy](docs/astronomy.md) | `cargo test --locked --features astro --lib --test astro` |
 | Event time and local labels | [Time conversion](docs/astronomy.md#event-time) | `cargo test --locked --all-features --test astro` |
 | Geocentric positions, motion and lunar mansions | [Positions](docs/luminaries.md), [nakshatra](docs/nakshatra.md) | `cargo test --locked --features astro --test luminaries --test nakshatra` |
+| Native natal charts | [Architecture](docs/architecture.md) | `cargo test --locked --features astro --test natal` (add `-- --include-ignored` with DE440S) |
 | Houses and divisional placements | [Houses](docs/houses.md), [D1 and D9](docs/nakshatra.md) | `cargo test --locked --features astro --test houses --test nakshatra` |
 | Western major aspects and D1 graha drishti | [Aspects](docs/aspects.md) | `cargo test --locked --features astro --test aspects` |
 | Tropical and Lahiri turns, transits and returns | [Events](docs/events.md) | `cargo test --locked --features astro --lib --test events` |
@@ -60,7 +61,7 @@ With an original DE440s file, set `DE440S` to its absolute path for
 the two smoke tests, viewer tests, [Rust kernel cases](docs/luminaries.md#reproduce-the-example)
 and [event regressions](docs/events.md#reproduction).
 
-For the [local viewer](app/README.md), rebuild the web module, run
+For the [local viewer](app/README.md), run `node app/test_periods.mjs`, rebuild the web module, run
 `python app/build.py` at the root and exercise `python app/test_viewer.py`
 with Playwright and Chromium. Keep the generated HTML under the ignored
 bindings target directory.

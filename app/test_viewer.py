@@ -433,6 +433,21 @@ class Viewer(unittest.TestCase):
         return {next(iter(c["request"])):c["result"] for c in saved["calculations"]}
 
     @unittest.skipUnless(os.environ.get("DE440S"), "set DE440S to the local JPL kernel")
+    def test_period_start_owns_exact_second(self):
+        # Synthetic DE440s case. The Sun subperiod starts exactly 167135405 s
+        # after birth. The 1992 and 1997 UTC offsets from TT differ by 4 s.
+        fields = dict(date="1992-01-04", time="01:53:36", zone="+00:00", year="gregorian")
+        edge = "1997-04-21T12:23:37"
+        self.search("timeline", **fields, start="1997-04-21T12:23:36", end=edge)
+        rows = self.page.locator('#events [data-group=dasha]')
+        self.assertEqual(rows.count(), 0)
+        self.search("timeline", **fields, start=edge, end="1997-04-21T12:23:38")
+        self.assertEqual(rows.count(), 1)
+        self.assertIn("12:23:37.000", rows.inner_text())
+        self.assertIn("太阳分运", rows.inner_text())
+        self.assertIn("12:23:37.000", self.text(".periods"))
+
+    @unittest.skipUnless(os.environ.get("DE440S"), "set DE440S to the local JPL kernel")
     def test_mercury_passes_and_periods(self):
         p = self.page
         self.search("timeline")
@@ -447,6 +462,8 @@ class Viewer(unittest.TestCase):
         self.assertTrue(p.is_visible("#empty-events"))
         result = self.download_search("timeline")
         self.assertGreater(len(result["western_transits"]["events"]), 0)
+        self.assertEqual(len(result["indian_events"]["stations"]), 2)
+        self.assertNotIn("lahiri_events", result)
         self.assertEqual(p.locator(".periods details").count(), 9)
         self.assertEqual(p.locator(".periods tr:has(td)").count(), 81)
         self.assertIn("超出日期范围", p.locator(".periods").text_content())

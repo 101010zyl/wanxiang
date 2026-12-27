@@ -103,6 +103,7 @@ Do not send positional arrays, duplicate keys or host date objects.
 | `western_transits` | Birth, moving ID, TT interval and verified handle | Major aspects to ten tropical natal positions |
 | `solar_returns` | Birth, TT interval and verified handle | Tropical Sun contacts with the natal Sun |
 | `indian_transits` | Birth, moving ID, TT interval and verified handle | Lahiri D1 sign entries counted from the natal Moon |
+| `indian_events` | Same as `indian_transits` | The same entries and a separate list of Lahiri stations |
 | `vimshottari` | Birth, year convention and verified handle | Lahiri Moon and a 120-year cycle of major and minor periods |
 | `to_lunar` | Gregorian `YYYY-MM-DD` | Integer `year`, `month`, `day` and boolean `leap` |
 | `to_gregorian` | The four fields returned by `to_lunar` | Gregorian `YYYY-MM-DD` |
@@ -380,6 +381,12 @@ labels as candidates. See [D1/D9 decoding and timing limits](../docs/events.md#b
 In this example the rising sign changes near 703.655 TT seconds.
 All ten whole-sign house changes share its time.
 
+Set the optional boolean `include_placements` to `true` for decoded
+`before_placement` and `after_placement` on each `lahiri_pada` row.
+Each contains one-based `number`, `pada`, `d1_sign` and `d9_sign`. Both
+original quarter numbers remain present. Omit the option or pass `false`
+for the original response.
+
 ### Timelines
 
 Use `kernel.calculate` with the verified DE440s handle for the following
@@ -400,6 +407,11 @@ The other kinds are `station_direct` and `grazing`.
 Use `lahiri_events` with the same fields for targets fixed in the
 Lahiri zodiac. The moving origin affects both crossings and stations.
 
+For either fixed-target search, set `include_signs` to `true` to add
+`sign` to each event. It is the one-based sign entered on a direct or
+retrograde passage at a multiple of 30°, and `null` for all other events.
+Omit the option or pass `false` for the original event rows.
+
 For [transits and returns](../docs/events.md#western-transits-and-solar-returns),
 replace `targets_deg` with the `birth` input used by `vimshottari` below.
 Omit `naif` on `solar_returns`. The following synthetic examples set
@@ -410,13 +422,18 @@ both corrections to zero so the birth label denotes J2000 TT.
 ```
 
 Change the operation to `indian_transits` to find Mercury's Lahiri sign
-entries in the same window. This return search includes two passages.
+entries in the same window. For the same result with an additional
+`stations` array, use `indian_events`. Each station has `tt_seconds`,
+`longitude_deg` and `kind` equal to `station_direct` or `station_retrograde`.
+This uses one search for both arrays.
+
+The following return search includes two passages.
 
 ```json
 {"solar_returns":{"birth":{"local":"2000-01-01T12:00:00","zone":{"offset_seconds":0},"corrections":{"ut1_minus_clock_seconds":0,"delta_t_seconds":0}},"start_tt_seconds":757339200,"end_tt_seconds":788961600}}
 ```
 
-All three responses add the birth clock fields and birth `lahiri_deg`
+These responses add the birth clock fields and birth `lahiri_deg`
 to the event response. The top-level `naif` identifies the moving body
 (10 for returns). Rows contain only contacts. The extra fields depend
 on the operation.
@@ -424,7 +441,7 @@ on the operation.
 | Operation | Fields on each event |
 | --- | --- |
 | `western_transits` | `natal_naif` and `angle_deg` (0, 60, 90, 120 or 180) |
-| `indian_transits` | `sign` entered and `from_moon`, both one-based or both `null` for `grazing` |
+| `indian_transits`, `indian_events` | `sign` entered and `from_moon`, both one-based or both `null` for `grazing` |
 | `solar_returns` | No extra fields |
 
 ```json

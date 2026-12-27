@@ -1,4 +1,7 @@
-use super::{Body, Error, Motion, Nakshatra, luminaries::motion};
+use crate::{
+    Error,
+    astro::{Motion, motion},
+};
 
 pub(super) const MAJOR_OFFSETS: [u16; 8] = [0, 60, 90, 120, 180, 240, 270, 300];
 
@@ -72,34 +75,4 @@ pub fn major_aspect(
         }
     }
     Ok(None)
-}
-
-/// One full graha drishti from a classical body to a D1 sign.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Drishti {
-    /// Count forward with the source as 1.
-    pub count: u8,
-    /// Target sign, from Aries (1) to Pisces (12).
-    pub sign: u8,
-    /// Target whole-sign house from the D1 ascendant.
-    pub house: u8,
-}
-
-impl Body {
-    /// Full sign-based aspects of the seven classical bodies. Pass the
-    /// body's and ascendant's sidereal placements. Outer planets cast none.
-    pub fn graha_drishti(self, from: Nakshatra, asc: Nakshatra) -> impl Iterator<Item = Drishti> {
-        let counts: &[u8] = match self {
-            Self::Sun | Self::Moon | Self::Mercury | Self::Venus => &[7],
-            Self::Mars => &[4, 7, 8],
-            Self::Jupiter => &[5, 7, 9],
-            Self::Saturn => &[3, 7, 10],
-            Self::Uranus | Self::Neptune | Self::Pluto => &[],
-        };
-        counts.iter().map(move |&count| Drishti {
-            count,
-            sign: (from.rashi() + count - 2) % 12 + 1,
-            house: (from.rashi_house(asc) + count - 2) % 12 + 1,
-        })
-    }
 }

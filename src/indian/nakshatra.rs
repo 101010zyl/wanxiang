@@ -3,6 +3,14 @@
 pub struct Nakshatra(u8);
 
 impl Nakshatra {
+    /// Absolute quarter, starting at Ashwini 1 and ending at Revati 4.
+    pub const fn from_quarter(quarter: u8) -> Option<Self> {
+        match quarter {
+            1..=108 => Some(Self(quarter - 1)),
+            _ => None,
+        }
+    }
+
     /// Classify a sidereal ecliptic longitude in degrees. Returns `None` outside
     /// `[0, 360)` or for non-finite input. Each pada includes its starting
     /// boundary, rounded once to the nearest `f64`.
