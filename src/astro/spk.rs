@@ -3,8 +3,10 @@
 //! [DAF]: https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/req/daf.html
 //! [SPK]: https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/req/spk.html
 
+use super::{Body, luminaries::EARTH};
 use crate::Error;
 use sha2::{Digest, Sha256};
+use sofars::vm::{pm, pvmpv};
 use std::borrow::Cow;
 
 const SIZE: usize = 32_726_016;
@@ -12,6 +14,42 @@ const SHA256: [u8; 32] = [
     0xc1, 0xc7, 0xfe, 0xea, 0xb8, 0x82, 0x26, 0x3f, 0xc4, 0x93, 0xa9, 0xd5, 0xa5, 0xb2, 0xdd, 0xd7,
     0x1b, 0x54, 0x82, 0x6c, 0xdf, 0x65, 0xd8, 0xd1, 0x7a, 0x76, 0x12, 0x6b, 0x26, 0x0a, 0x49, 0xf2,
 ];
+
+/// A DE440s target, including Earth independently of the ten chart bodies.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StateTarget {
+    /// The center or system barycenter specified by [Body].
+    Body(Body),
+    /// Earth center (NAIF 399).
+    Earth,
+}
+
+/// Origin of the geometric state, with the same J2000 axes in all cases.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StateCenter {
+    /// Solar system barycenter (NAIF 0).
+    SolarSystemBarycenter,
+    /// Sun center (NAIF 10).
+    Sun,
+    /// Earth center (NAIF 399).
+    Earth,
+}
+
+/// Simultaneous target minus center in the kernel's inertial J2000 frame.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct GeometricState {
+    /// Cartesian (x, y, z) displacement in kilometers.
+    pub position_km: [f64; 3],
+    /// Derivative of displacement in kilometers per TDB second.
+    pub velocity_km_s: [f64; 3],
+}
+
+impl GeometricState {
+    /// Euclidean distance from the selected center in kilometers.
+    pub fn distance_km(self) -> f64 {
+        pm(self.position_km)
+    }
+}
 
 /// Verified bytes of JPL's [DE440s](https://ssd.jpl.nasa.gov/ftp/eph/planets/bsp/de440s.bsp).
 pub struct De440s<'a>(Cow<'a, [u8]>);
@@ -31,13 +69,79 @@ impl<'a> De440s<'a> {
         De440s(Cow::Owned(self.0.into_owned()))
     }
 
+    /// Geometric J2000 state at seconds since JD 2451545.0 TDB. Use
+    /// [Epoch::tdb_seconds](super::Epoch::tdb_seconds) for a resolved instant.
+    /// No light time, aberration, deflection or rotation to the axes of date.
+    /// A target at its own center gives zero. Nonfinite times and times outside
+    /// the closed interval `[-4734072000, 4735368000]` give [Error::OutsideEphemeris].
+    pub fn geometric_state(
+        &self,
+        target: StateTarget,
+        center: StateCenter,
+        tdb_seconds: f64,
+    ) -> Result<GeometricState, Error> {
+        let [[position_km, velocity_km_s]] =
+            self.relative::<true, 1>([target], center, tdb_seconds)?;
+        Ok(GeometricState {
+            position_km,
+            velocity_km_s,
+        })
+    }
+
+    /// Cartesian J2000 positions in km at one TDB time, in input order.
+    /// Same conventions as [Self::geometric_state], skipping velocity evaluation.
+    /// An empty batch still checks the time.
+    pub fn geometric_positions<const N: usize>(
+        &self,
+        targets: [StateTarget; N],
+        center: StateCenter,
+        tdb_seconds: f64,
+    ) -> Result<[[f64; 3]; N], Error> {
+        Ok(self
+            .relative::<false, N>(targets, center, tdb_seconds)?
+            .map(|[r, _]| r))
+    }
+
+    fn relative<const VELOCITY: bool, const N: usize>(
+        &self,
+        targets: [StateTarget; N],
+        center: StateCenter,
+        et: f64,
+    ) -> Result<[[[f64; 3]; 2]; N], Error> {
+        // All 14 segments of the verified file have the same closed interval.
+        if !(-4_734_072_000.0..=4_735_368_000.0).contains(&et) {
+            return Err(Error::OutsideEphemeris);
+        }
+        let state = |target, origin| self.state_from::<VELOCITY>(target, origin, et);
+        let mut origin = None;
+        let mut states = [[[0.0; 3]; 2]; N];
+        for (out, target) in states.iter_mut().zip(targets) {
+            let id = match target {
+                StateTarget::Body(body) => body as i32,
+                StateTarget::Earth => EARTH,
+            };
+            if center == StateCenter::Earth && id == Body::Moon as i32 {
+                // Cancel the common Earth–Moon barycenter before rounding the two states.
+                *out = pvmpv(&state(id, 3)?, &state(EARTH, 3)?);
+                continue;
+            }
+            let observer = origin.get_or_insert_with(|| match center {
+                StateCenter::SolarSystemBarycenter => Ok([[0.0; 3]; 2]),
+                StateCenter::Sun => state(Body::Sun as i32, 0),
+                StateCenter::Earth => state(EARTH, 0),
+            });
+            *out = pvmpv(&state(id, 0)?, &(*observer)?);
+        }
+        Ok(states)
+    }
+
     /// Barycentric J2000 position (km) and velocity (km/s) at TDB seconds past J2000.
     pub(super) fn state(&self, target: i32, et: f64) -> Result<[[f64; 3]; 2], Error> {
-        self.state_from(target, 0, et)
+        self.state_from::<true>(target, 0, et)
     }
 
     /// Stop at an ancestor of the target in the DE440s segment chain.
-    pub(super) fn state_from(
+    fn state_from<const VELOCITY: bool>(
         &self,
         mut target: i32,
         origin: i32,
@@ -68,9 +172,11 @@ impl<'a> De440s<'a> {
             let radius = f64::from_le_bytes(record[1]);
             let x = (et - f64::from_le_bytes(record[0])) / radius;
             for (axis, coefficients) in record[2..].chunks_exact((size - 2) / 3).enumerate() {
-                let (value, derivative) = chebyshev(coefficients, x);
+                let (value, derivative) = chebyshev::<VELOCITY>(coefficients, x);
                 state[0][axis] += value;
-                state[1][axis] += derivative / radius;
+                if VELOCITY {
+                    state[1][axis] += derivative / radius;
+                }
             }
             if center == origin {
                 return Ok(state);
@@ -96,15 +202,17 @@ fn pair([a, b, c, d, e, f, g, h]: [u8; 8]) -> [i32; 2] {
 }
 
 // Clenshaw recurrence and its derivative with respect to normalized time.
-fn chebyshev(coefficients: &[[u8; 8]], x: f64) -> (f64, f64) {
+fn chebyshev<const VELOCITY: bool>(coefficients: &[[u8; 8]], x: f64) -> (f64, f64) {
     let (mut b, mut prev_b, mut d, mut prev_d) = (0.0, 0.0, 0.0, 0.0);
     for &word in coefficients[1..].iter().rev() {
-        (d, prev_d) = (2.0 * (b + x * d) - prev_d, d);
+        if VELOCITY {
+            (d, prev_d) = (2.0 * (b + x * d) - prev_d, d);
+        }
         (b, prev_b) = (f64::from_le_bytes(word) + 2.0 * x * b - prev_b, b);
     }
     (
         f64::from_le_bytes(coefficients[0]) + x * b - prev_b,
-        b + x * d - prev_d,
+        if VELOCITY { b + x * d - prev_d } else { 0.0 },
     )
 }
 
@@ -129,7 +237,8 @@ mod tests {
         for x in [-1.0, -0.5, 0.0, 0.25, 1.0] {
             let value = ((16.0 * x + 6.0) * x - 10.0) * x - 2.0;
             let slope = (48.0 * x + 12.0) * x - 10.0;
-            assert_eq!(chebyshev(&coefficients, x), (value, slope));
+            assert_eq!(chebyshev::<true>(&coefficients, x), (value, slope));
+            assert_eq!(chebyshev::<false>(&coefficients, x), (value, 0.0));
         }
     }
 

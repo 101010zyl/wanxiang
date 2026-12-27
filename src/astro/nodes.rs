@@ -3,8 +3,8 @@
 //! See bindings/NOTICE-SOFARS.txt.
 
 use super::{
-    Body, De440s, Epoch, Motion, Position,
-    luminaries::{EARTH, motion, rate},
+    Body, De440s, Epoch, Motion, Position, StateCenter, StateTarget,
+    luminaries::{motion, rate},
     wrap,
 };
 use crate::Error;
@@ -12,7 +12,7 @@ use sofars::{
     consts::{DJ00, DJC},
     coords::ecm06,
     fundargs::faom03,
-    vm::{pvmpv, pxp, rxp},
+    vm::{pxp, rxp},
 };
 
 /// Opposite lunar nodes on the ecliptic of date. Both share the same
@@ -70,14 +70,18 @@ impl Epoch {
     /// and Earth states in the verified DE440s kernel.
     pub fn true_nodes(self, kernel: &De440s<'_>) -> Result<LunarNodes, Error> {
         let node = |epoch: Epoch| -> Result<Position, Error> {
-            let et = epoch.tdb_seconds();
-            // Cancel the common Earth–Moon barycenter before rounding the two states.
-            let moon = kernel.state_from(Body::Moon as i32, 3, et)?;
-            let earth = kernel.state_from(EARTH, 3, et)?;
-            let [r, v] = pvmpv(&moon, &earth);
+            let moon = kernel.geometric_state(
+                StateTarget::Body(Body::Moon),
+                StateCenter::Earth,
+                epoch.tdb_seconds(),
+            )?;
             // Form the orbit normal in inertial axes before rotating to the ecliptic.
             let mut h = [0.0; 3];
-            rxp(&ecm06(epoch.midnight, epoch.tt), &pxp(&r, &v), &mut h);
+            rxp(
+                &ecm06(epoch.midnight, epoch.tt),
+                &pxp(&moon.position_km, &moon.velocity_km_s),
+                &mut h,
+            );
             // Ecliptic north × h points to the ascending crossing.
             Ok(epoch.ascending_node(h[0].atan2(-h[1])))
         };

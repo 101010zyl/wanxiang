@@ -1,9 +1,9 @@
 # Geocentric Sun and Moon
 
 Enable the `astro` feature. Resolve one civil time and offset, then
-choose the [time corrections](astronomy.md). The observer stays at
-Earth's center. Changing the site at fixed time changes the local axes
-only. The Sun and Moon do not require coordinates.
+choose the [time corrections](astronomy.md). For apparent directions the
+observer stays at Earth's center. Changing the site at fixed time changes
+the local axes only. The Sun and Moon do not require coordinates.
 
 ```rust
 use wanxiang::{DateTime, astro::{De440s, Epoch, Nakshatra, estimate_time}};
@@ -54,6 +54,75 @@ Use the right-hand polynomial at an internal join and include the
 last endpoint. Differentiate the Chebyshev series and divide by its
 time radius for velocity in km/s. This is a numerical data reader.
 No SPICE toolkit code is needed.
+
+## Geometric states
+
+In Rust, use the verified kernel directly to get Cartesian coordinates
+on its inertial J2000 equatorial axes (SPK frame 1). Choose
+`StateCenter::SolarSystemBarycenter` (NAIF 0), `Sun` (10) or `Earth` (399).
+The target is Earth (399) or any of the [ten bodies](#ten-bodies-and-their-motion).
+Mars through Pluto denote system barycenters (4–9). For example, 4
+includes the Martian moons. DE440s lacks a separate 499 center offset.
+
+```rust
+use wanxiang::astro::{Body, De440s, StateCenter, StateTarget};
+
+let bytes = std::fs::read("de440s.bsp")?;
+let kernel = De440s::new(&bytes)?;
+let moon = StateTarget::Body(Body::Moon);
+let tdb = 0.0; // JD 2451545.0 TDB
+let state = kernel.geometric_state(moon, StateCenter::Earth, tdb)?;
+assert!((state.distance_km() - 402448.63988732727).abs() < 1e-9);
+let [lunar, solar] = kernel.geometric_positions(
+    [moon, StateTarget::Body(Body::Sun)], StateCenter::Earth, tdb,
+)?;
+assert_eq!(lunar, state.position_km);
+assert!(solar[0] > 0.0);
+```
+
+The time argument counts seconds from JD 2451545.0 **TDB**. For a
+resolved civil instant pass [`epoch.tdb_seconds()`](astronomy.md#supply-one-instant-and-two-corrections).
+`epoch.tt_seconds()` counts from JD 2451545.0 **TT** and omits the
+geocentric TDB−TT correction. With TDB supplied directly, the full
+kernel interval `[-4734072000, 4735368000]` is available. The civil
+input limits on `Epoch` are unchanged. Nonfinite or out-of-range
+seconds yield `Error::OutsideEphemeris`, even for an empty batch.
+
+Both vectors use target minus center at the same instant, with no
+light time, deflection, aberration or rotation to the axes of date.
+`position_km` gives (x, y, z) in km and `velocity_km_s` gives their
+derivatives in km per TDB second. A target at its own center gives
+two zero vectors. For the geocentric Moon the reader cancels the
+common 0→3 term before subtraction, as for [true nodes](nodes.md).
+`geometric_positions` skips the derivative and preserves input order
+and repeated targets.
+
+The [tests](../tests/luminaries.rs) check four vectors with the
+independent jplephem 2.24 reader using the **same** kernel. The
+tolerances measure numerical agreement at these samples only.
+Split whole days from the remainder to preserve fractional seconds.
+
+```python
+import numpy as np
+from jplephem.spk import SPK
+np.set_printoptions(precision=17)
+
+with SPK.open("de440s.bsp") as kernel:
+    def state(t, a, b):
+        days, seconds = divmod(t, 86400.0)
+        r, v = kernel[a, b].compute_and_differentiate(
+            2451545.0 + days, seconds / 86400.0
+        )
+        return np.array([r, v / 86400.0])
+
+    t = -4734072000.0
+    print(state(t, 0, 3) + state(t, 3, 399))
+    print(state(0, 3, 301) - state(0, 3, 399))
+    t = 123456789.25
+    print(state(t, 0, 1) + state(t, 1, 199) - state(t, 0, 10))
+    t = 4735368000.0
+    print(state(t, 0, 9) - (state(t, 0, 3) + state(t, 3, 399)))
+```
 
 ## Apparent directions
 

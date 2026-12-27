@@ -12,9 +12,10 @@ The core crate covers Four Pillars, modern Chinese calendar conversion,
 stem–branch relations, ten-year periods, Zi Wei natal charts and six-line
 figures. The optional `astro` feature enables four modules.
 
-- [astro](../src/astro.rs) owns time scales, apparent positions, local
-  angles, solar horizon crossings, lunar nodes, both zodiac origins and
-  longitude searches. The event solver takes a longitude function.
+- [astro](../src/astro.rs) owns time scales, geometric states,
+  apparent positions, local angles, solar horizon crossings, lunar nodes,
+  both zodiac origins and longitude searches. The event solver takes a
+  longitude function.
   Tests can supply analytic tracks without loading a planetary kernel.
 - [western](../src/western.rs) uses those measurements to build tropical
   charts, place bodies in houses, pair aspects and find transits, returns
@@ -52,6 +53,7 @@ supplies Gregorian dates, times and offsets with its system clock disabled.
 | Which instant does a local time identify? | [zone.rs](../src/zone.rs), optional `iana` | `resolve_local` uses tz-rs and the embedded tzdb. A known fixed offset skips this step. |
 | What local label describes a TT event? | [clock.rs](../src/astro/clock.rs), optional `astro` | [Invert the clock model](astronomy.md#event-time), then project the instant with a fixed offset or `Tz::at`. |
 | Where do the eastern horizon and upper meridian intersect the ecliptic? | [astro.rs](../src/astro.rs), optional `astro` | Use the original instant, explicit or estimated [time corrections](astronomy.md), geodetic latitude and east longitude. Apply the zodiac offset after finding the directions. |
+| What is the state relative to the Sun, Earth or solar system barycenter? | [spk.rs](../src/astro/spk.rs) | [Geometric Cartesian vectors](luminaries.md#geometric-states) for the ten targets and Earth at one TDB instant. |
 | Where are the ten targets? | [luminaries.rs](../src/astro/luminaries.rs) and [spk.rs](../src/astro/spk.rs) | Geocentric [positions and motion](luminaries.md#ten-bodies-and-their-motion) with verified local DE440s bytes. Analytical positions are available for the Sun and Moon. No site input. |
 | Where are the lunar nodes? | [nodes.rs](../src/astro/nodes.rs) | Choose the [mean argument or the osculating lunar plane](nodes.md). Only the latter needs DE440s. |
 | Where are the house boundaries? | [houses.rs](../src/western/houses.rs) | Use the rising sign, rising degree or [Placidus semi-arcs](houses.md). |

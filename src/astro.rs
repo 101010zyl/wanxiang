@@ -1,4 +1,4 @@
-//! Earth rotation, local angles, apparent positions and lunar nodes.
+//! Earth rotation, local angles, geometric states, apparent positions and lunar nodes.
 //!
 //! Wanxiang uses routines and computations derived from IAU SOFA under
 //! license via unmodified sofars 0.6.3. Wanxiang is neither provided nor
@@ -48,7 +48,7 @@ pub(crate) use luminaries::{BODIES, motion};
 pub use luminaries::{Body, Luminaries, Motion, Planet, Position};
 pub use nodes::LunarNodes;
 pub use solar_day::SolarDay;
-pub use spk::De440s;
+pub use spk::{De440s, GeometricState, StateCenter, StateTarget};
 
 /// How the automatic clock estimate treats the resolved Greenwich label.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -265,7 +265,7 @@ impl Epoch {
         self.tt_seconds
     }
 
-    /// Geocentric TDB seconds from J2000.0 for a planetary ephemeris.
+    /// Seconds since JD 2451545.0 TDB, using the geocentric TDB−TT correction.
     pub fn tdb_seconds(self) -> f64 {
         let correction = dtdb(self.midnight, self.tt, 0.0, 0.0, 0.0, 0.0);
         (self.midnight - DJ00) * DAYSEC + (self.tt * DAYSEC + correction)

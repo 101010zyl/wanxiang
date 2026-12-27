@@ -112,3 +112,126 @@ fn positions_and_motion_in_both_zodiacs() {
         at(label).planets(&kernel).unwrap();
     }
 }
+
+#[test]
+#[ignore = "supply the original DE440s file via DE440S"]
+fn geometric_states_and_position_batches() {
+    use wanxiang::astro::{StateCenter as Center, StateTarget as Target};
+
+    let bytes = std::fs::read(std::env::var_os("DE440S").unwrap()).unwrap();
+    let kernel = De440s::new(&bytes).unwrap();
+    let sun = Target::Body(Body::Sun);
+    let moon = Target::Body(Body::Moon);
+    let ssb = Center::SolarSystemBarycenter;
+    let first = -4_734_072_000.0_f64;
+    let last = 4_735_368_000.0_f64;
+    // jplephem 2.24 with the same DE440s bytes, see docs/luminaries.md.
+    for (target, center, t, r, v, tolerance_km) in [
+        (
+            Target::Earth,
+            ssb,
+            first,
+            [-16063331.732230648, 133915176.49904916, 58119413.16435031],
+            [
+                -30.083331039219033,
+                -3.0852546246232566,
+                -1.3397542379340406,
+            ],
+            1e-7,
+        ),
+        (
+            moon,
+            Center::Earth,
+            0.0,
+            [-291608.38463343546, -266716.83339423337, -76102.48709990202],
+            [
+                0.6435313877190327,
+                -0.6660876840916304,
+                -0.30132570498227307,
+            ],
+            1e-9,
+        ),
+        (
+            Target::Body(Body::Mercury),
+            Center::Sun,
+            123456789.25,
+            [45375396.127127744, -34807169.65624399, -23298326.100562148],
+            [23.109445132815075, 34.791309047698405, 16.187876735746986],
+            1e-7,
+        ),
+        (
+            Target::Body(Body::Pluto),
+            Center::Earth,
+            last,
+            [1368647593.5494082, 6534387189.00447, 1634720995.614455],
+            [22.5680598069782, 13.42306987528312, 6.984399451799998],
+            3e-6,
+        ),
+    ] {
+        let state = kernel.geometric_state(target, center, t).unwrap();
+        for i in 0..3 {
+            assert!(
+                (state.position_km[i] - r[i]).abs() < tolerance_km,
+                "{target:?} {i}"
+            );
+            assert!(
+                (state.velocity_km_s[i] - v[i]).abs() < 1e-12,
+                "{target:?} {i}"
+            );
+        }
+        if target == moon {
+            assert!((state.distance_km() - 402448.63988732727).abs() < 1e-9);
+        }
+    }
+
+    let targets = [
+        moon,
+        sun,
+        Target::Earth,
+        Target::Body(Body::Mercury),
+        Target::Body(Body::Venus),
+        Target::Body(Body::Mars),
+        Target::Body(Body::Jupiter),
+        Target::Body(Body::Saturn),
+        Target::Body(Body::Uranus),
+        Target::Body(Body::Neptune),
+        Target::Body(Body::Pluto),
+        moon,
+    ];
+    for center in [ssb, Center::Sun, Center::Earth] {
+        for t in [first, -43200.0, noon().tdb_seconds(), last] {
+            let positions = kernel.geometric_positions(targets, center, t).unwrap();
+            for (target, position) in targets.into_iter().zip(positions) {
+                let state = kernel.geometric_state(target, center, t).unwrap();
+                assert_eq!(position, state.position_km);
+                if (target, center) == (sun, Center::Sun)
+                    || (target, center) == (Target::Earth, Center::Earth)
+                {
+                    assert_eq!(position, [0.0; 3]);
+                    assert_eq!(state.velocity_km_s, [0.0; 3]);
+                }
+            }
+        }
+    }
+    assert_eq!(kernel.geometric_positions([], ssb, 0.0), Ok([]));
+    for t in [
+        first.next_down(),
+        last.next_up(),
+        f64::NAN,
+        f64::INFINITY,
+        f64::NEG_INFINITY,
+    ] {
+        assert_eq!(
+            kernel.geometric_state(sun, Center::Sun, t),
+            Err(Error::OutsideEphemeris)
+        );
+        assert_eq!(
+            kernel.geometric_positions([moon], Center::Earth, t),
+            Err(Error::OutsideEphemeris)
+        );
+        assert_eq!(
+            kernel.geometric_positions([], ssb, t),
+            Err(Error::OutsideEphemeris)
+        );
+    }
+}
