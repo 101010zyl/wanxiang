@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def check_links():
     count = 0
-    for pattern in ("*.md", "app/*.md", "bindings/*.md", "docs/**/*.md"):
+    for pattern in ("*.md", "app/**/*.md", "bindings/*.md", "docs/**/*.md"):
         for path in ROOT.glob(pattern):
             doc = path.read_text(encoding="utf-8")
             links = re.findall(r'\]\(([^)\s]+)\)', doc) + re.findall(r'^\[.*?\]:\s*(\S+)', doc, re.M)

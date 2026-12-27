@@ -61,6 +61,43 @@ per half day and less than 90° of longitude travel per segment.
 It can miss shorter unresolved reversals. A rate touching zero
 without reversing is outside this search.
 
+### Screening the sign of a residual
+
+The search first tests grid signs with the 77-term IAU 2000B
+nutation in longitude. The ephemeris, TDB, light time and ecliptic
+rotation stay the same. On the Lahiri path the same nutation enters
+both the direction and the moving origin, so it cancels up to rounding.
+
+Use the full IAU 2006/2000A model to recheck grid points whose angular
+distance from any target is within 0.000005° of 0°, 90° or 180°.
+For a grid rate use twice this margin over 120 s, or 0.0072°/day,
+since the two errors can have opposite signs. Refine turns and evaluate
+their longitudes with the full model. In a crossing bisection, switch
+to the full model at the first midpoint inside the margin, rechecking
+that midpoint before choosing a side. The grazing tolerance and the
+time bracket above apply unchanged.
+
+The 0.000005° margin is 18 milliarcseconds (mas). To reproduce the
+bound, use the `nut00a`, `nut00b` and `nut06a` series in
+[sofars 0.6.3](https://docs.rs/crate/sofars/0.6.3/source/src/pnp/).
+The padded dates satisfy |T| < 1.01 Julian centuries from J2000.
+
+- For each longitude term (a + bT) sin θ + c cos θ, take
+  A = |a| + 1.01 |b| + |c|. Summing A for the 601 omitted luni-solar
+  terms gives < 6.71 mas. The 687 planetary terms give < 5.54 mas.
+  Allow another 0.135 mas for the fixed 2000B offset.
+- The first 77 terms share coefficients. Dropping the nonlinear parts
+  of the five arguments (l, l′, F, D, Ω) changes them by less than
+  (33, 1, 14, 7, 8) arcseconds respectively. Multiply these limits in
+  radians by the absolute argument multipliers in each term and sum
+  to bound |Δθ|. Sine and cosine each change by at most |Δθ|, so the
+  sum of A |Δθ| bounds this contribution by 1.20 mas.
+- The 2006 adjustment contributes < 0.065 mas, using the full amplitude
+  sum below 19,500 mas and a relative change below 3.28 × 10⁻⁶.
+
+These model differences total less than 14 mas before rounding.
+Recheck the bound if the series or the date range changes.
+
 ## Western transits and solar returns
 
 Use `birth.western_transits(&kernel, moving, start, end)` on the birth

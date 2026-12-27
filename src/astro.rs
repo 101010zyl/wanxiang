@@ -21,7 +21,7 @@ use chrono::Datelike;
 use sofars::{
     consts::{DAYSEC, DJ00},
     erst::gst06,
-    pnp::{nut80, pn06a},
+    pnp::{nut06a, nut80, pn06},
     ts::{dat, dtdb},
 };
 
@@ -199,7 +199,17 @@ impl Epoch {
     }
 
     fn from_days(midnight: f64, ut1: f64, tt: f64, tt_seconds: f64) -> Self {
-        let (dpsi, deps, eps, _, _, _, _, rotation) = pn06a(midnight, tt);
+        Self::from_nutation(midnight, ut1, tt, tt_seconds, nut06a(midnight, tt))
+    }
+
+    fn from_nutation(
+        midnight: f64,
+        ut1: f64,
+        tt: f64,
+        tt_seconds: f64,
+        (dpsi, deps): (f64, f64),
+    ) -> Self {
+        let (eps, _, _, _, _, rotation) = pn06(midnight, tt, dpsi, deps);
         Self {
             ut1,
             midnight,

@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>万象 · 四盘对照</title>
+<link rel="stylesheet" href="./reader.css">
+<script src="./reader.js" type="module"></script>
+<header>
+  <button class="brand" id="home" aria-label="万象，回到上海示例">
+    <svg width="38" height="38" viewBox="-20 -20 40 40" aria-hidden="true" fill="none" stroke="#1c6355" stroke-width="1.3">
+    <circle r="16"/><ellipse rx="7" ry="18" transform="rotate(45)"/><ellipse rx="7" ry="18" transform="rotate(-45)"/><path d="M0-19V19M-19 0H19" stroke="#996333"/><circle r="2.8" fill="#f7e0af"/></svg>万象
+  </button>
+  <nav aria-label="排盘"><button id="example" hidden>上海示例</button><button class="solid" id="new">填写出生资料</button></nav>
+</header>
+<main>
+  <noscript>四盘对照需要浏览器启用 JavaScript 和 WebAssembly。</noscript>
+  <section id="editor" hidden>
+    <h1 id="form-heading" tabindex="-1">出生资料</h1>
+    <p class="hint">一次填写，四套命盘共用。出生资料只在当前页面计算，不会随星历请求发送。</p>
+    <form id="birth" autocomplete="off" method="dialog">
+      <fieldset class="fields">
+        <legend>出生时间</legend>
+        <label>时间精度<select name="accuracy"><option value="known">准确时间</option><option value="range">大致时间 · 比较时段</option><option value="unknown">时间不详 · 只查历日</option></select></label>
+        <label><span id="dayLabel">当地公历日期</span><input type="date" name="date" min="1900-01-01" max="2052-12-31" required></label>
+        <label data-known><span id="hourLabel">当地出生时间</span><input type="time" name="time" step="1" required></label>
+        <label data-known>时区或当时的 UTC 偏移<input name="zone" placeholder="Asia/Shanghai 或 +08:00" list="zones" required spellcheck="false"></label>
+        <datalist id="zones"><option>Asia/Shanghai</option><option>Asia/Hong_Kong</option><option>Asia/Taipei</option><option>Asia/Tokyo</option><option>America/Los_Angeles</option><option>America/Chicago</option><option>America/New_York</option><option>Europe/London</option><option>+08:00</option><option>+00:00</option></datalist>
+        <label data-range>时段起点（含）<input type="datetime-local" name="start" step="1" required></label>
+        <label data-range>时段终点（不含）<input type="datetime-local" name="end" step="1" required></label>
+        <p class="wide hint" data-range>最多 24 小时。四张盘按所选假设时刻展示。扫描分界需要完整星历和经纬度，纬度须在南北纬 66° 之间。</p>
+        <p class="wide hint" data-unknown>请确认填写的已是东八区历日。这里只换算公历和农历，不会推定出生时刻。</p>
+      </fieldset>
+      <fieldset class="fields" data-known>
+        <legend>出生地点</legend>
+        <label>经度 · 东正西负<input type="number" step="any" name="longitude" min="-180" max="180" placeholder="可留空，例如 121.5"></label>
+        <label>纬度 · 北正南负<input type="number" step="any" name="latitude" min="-90" max="90" placeholder="可留空，例如 31.2"></label>
+        <p class="wide hint">经纬度同时留空时，仍能看八字、紫微和日月落座。上升、宫位及完整本命盘需要地点。</p>
+      </fieldset>
+      <fieldset class="fields" data-known>
+        <legend>排盘口径</legend>
+        <label>男命或女命<select name="sex"><option value="">仅本命 · 不排运限</option><option value="male">男命</option><option value="female">女命</option></select></label>
+        <label>精算数据<select name="model"><option value="site">站内加载原版 DE440s</option><option value="file">选择自己的 DE440s 文件</option><option value="builtin">内置日月简表 · 免下载</option></select></label>
+        <p class="wide hint">男命或女命用于八字大运顺逆和紫微大小限。西洋和印度本命盘无需此项。</p>
+        <label id="fileRow" class="wide">原始星历文件<input type="file" name="kernel" accept=".bsp"></label>
+        <p class="wide hint" id="modelHint"></p>
+      </fieldset>
+      <details data-known id="settings">
+        <summary>调整换日、宫制和交点</summary>
+        <div class="fields">
+          <label>八字时钟<select name="clock"><option value="civil">民用时间</option><option value="mean">平太阳时</option><option value="apparent">真太阳时</option></select></label>
+          <label>八字换日<select name="boundary"><option value="midnight">零点换日</option><option value="zi_start">子初换日</option><option value="split">晚子时 · 日不换，时按次日</option></select></label>
+          <label>八字大运<select name="direction"><option value="">按上方男命或女命选项</option><option value="forward">手动顺排</option><option value="reverse">手动逆排</option></select></label>
+          <label>紫微东八区历日<select name="early"><option value="">零点换日</option><option value="yes">子初换日 · 23 时起算次日</option></select></label>
+          <label>紫微闰月<select name="leap"><option value="repeat">按本月</option><option value="following">按下月</option></select></label>
+          <label>紫微四化<select name="table"><option value="quan_shu">紫微斗数全书</option><option value="dou_shu_juan">斗数卷五</option><option value="yun_zhong_qing">云中清</option></select></label>
+          <label>西洋宫制<select name="houses"><option value="whole_sign">整宫制</option><option value="equal">等宫制</option><option value="placidus">Placidus</option></select></label>
+          <label>印度月交点<select name="nodes"><option value="mean">平均交点</option><option value="true">真交点</option></select></label>
+          <label>印度盘式<select name="layout"><option value="south">南印式</option><option value="north">北印式</option></select></label>
+        </div>
+      </details>
+      <div class="actions"><button type="submit" class="solid" id="draw">查看四盘</button><button type="button" id="clear-form">清空资料</button></div>
+    </form>
+  </section>
+  <div class="progress"><p id="status" role="status"></p><button id="cancel" hidden>取消计算</button></div>
+  <section id="results" hidden>
+    <div class="intro">
+      <div><h1 id="title" tabindex="-1"></h1><div class="place"><span id="tag"></span><span id="record"></span></div></div>
+      <div id="switcher"><p class="small" id="choose">切换出生时间，看看哪些结果会变</p>
+        <div class="controls" role="group" aria-labelledby="choose"><button>19:30</button><button>20:00</button><button>20:30</button></div></div>
+      <button id="edit" class="outline" hidden>修改资料与排法</button>
+    </div>
+    <p id="warning" role="alert" hidden></p>
+    <div class="reading" id="overview">
+      <section><div class="byline"><h2>四盘总览</h2><span class="small">展开命盘与依据</span></div>
+      <div id="cards"></div><p id="caption" class="small" aria-live="polite"></p></section>
+      <figure id="compare">
+        <h2>同一个月亮，两套黄道</h2>
+        <svg id="dial" viewBox="-180 -180 360 360" role="img" aria-labelledby="why"></svg>
+        <div class="key"><div><span class="gold">外圈 · 回归黄道</span><b id="trop"></b></div><div><span>内圈 · 恒星黄道</span><b id="sid"></b></div></div>
+        <figcaption id="why"></figcaption>
+      </figure>
+    </div>
+    <div id="dates" hidden></div>
+    <section id="detail" tabindex="-1" hidden></section>
+    <section id="changes" hidden></section>
+    <div class="actions" id="export"><button class="outline" id="print">打印本页</button><button id="save">保存 JSON</button><span class="small">包含出生资料与盘面，请妥善保管。</span></div>
+  </section>
+</main>
+<footer>
+  <div><strong>万象</strong>　<span id="cache">星历未载入</span> <button id="release" hidden>释放星历</button></div>
+  <details><summary>数据来源与隐私</summary>
+    <p>排盘数据在本页计算。站内加载只请求固定的程序和星历文件。个人资料不写入本地存储。换人前请清空资料，关闭页面即可释放计算数据。</p>
+    <p>星历来自 <a href="https://ssd.jpl.nasa.gov/ftp/eph/planets/bsp/de440s.bsp" rel="noreferrer">NASA/JPL Solar System Dynamics · DE440s</a>，分段传输后按原样重组并校验。所用模型不代表 NASA、JPL 或 IAU 认可本项目。传统排盘用于文化研究与个人阅读。</p>
+    <p>采用源自 IAU SOFA 的计算。<a href="./licenses.txt" target="_blank" rel="noopener">软件许可与致谢</a></p>
+  </details>
+</footer>
+</html>

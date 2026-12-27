@@ -46,6 +46,8 @@ impl LongitudeEvent {
 
 const STEP: f64 = DAYSEC / 2.;
 const CONTACT: f64 = 1e-9;
+// Bound the longitude change from nut00b to nut06a, including padding (docs/events.md).
+const GUARD: f64 = 5e-6;
 
 // Short signed arc, without adding a half turn to small differences.
 pub(crate) fn distance(longitude: f64, target: f64) -> f64 {
@@ -57,7 +59,7 @@ pub(crate) fn bisect(
     mut left: f64,
     mut right: f64,
     negative_left: bool,
-    value: impl Fn(f64) -> Result<f64, Error>,
+    mut value: impl FnMut(f64) -> Result<f64, Error>,
 ) -> Result<f64, Error> {
     while right - left > 0.001 {
         let mid = (left + right) / 2.;
@@ -111,10 +113,16 @@ impl De440s<'_> {
         select: impl Fn(Position) -> f64,
         birth: Option<(f64, f64)>,
     ) -> Result<Vec<LongitudeEvent>, Error> {
-        search(start, end, targets, birth, |t| {
+        search(start, end, targets, birth, |t, full| {
             // Geocentric directions use TT alone. No Earth rotation or site enters.
             let day = (t / DAYSEC).floor();
-            let epoch = Epoch::from_days(DJ00 + day, 0., (t - day * DAYSEC) / DAYSEC, t);
+            let jd = DJ00 + day;
+            let tt = (t - day * DAYSEC) / DAYSEC;
+            let epoch = if full {
+                Epoch::from_days(jd, 0., tt, t)
+            } else {
+                Epoch::from_nutation(jd, 0., tt, t, sofars::pnp::nut00b(jd, tt))
+            };
             Ok(select(epoch.directions(Some(self), [body])?[0]))
         })
     }
@@ -125,7 +133,7 @@ fn search(
     end: f64,
     targets: &[f64],
     birth: Option<(f64, f64)>,
-    longitude: impl Fn(f64) -> Result<f64, Error>,
+    longitude: impl Fn(f64, bool) -> Result<f64, Error>,
 ) -> Result<Vec<LongitudeEvent>, Error> {
     if !(start >= TT_RANGE.start && end <= TT_RANGE.end && start < end)
         || end - start > 366. * DAYSEC
@@ -137,8 +145,17 @@ fn search(
     {
         return Err(Error::InvalidEventSearch);
     }
-    let velocity =
-        |t: f64| -> Result<f64, Error> { Ok(rate(longitude(t - 60.)?, longitude(t + 60.)?)) };
+    let velocity = |t: f64, full| -> Result<f64, Error> {
+        Ok(rate(longitude(t - 60., full)?, longitude(t + 60., full)?))
+    };
+    let grid_rate = |t| {
+        let v = velocity(t, false)?;
+        if v.abs() <= 2. * GUARD * (DAYSEC / 120.) {
+            velocity(t, true)
+        } else {
+            Ok(v)
+        }
+    };
     // Anchor and pad the grid so splitting the query at a returned time
     // preserves the same brackets and half-open ownership.
     let first = (start / STEP).floor() as i32 - 1;
@@ -146,13 +163,13 @@ fn search(
     let mut events = Vec::new();
     let mut knots = Vec::new();
     let mut left = f64::from(first) * STEP;
-    let mut previous = velocity(left)?;
+    let mut previous = grid_rate(left)?;
     for i in first + 1..=last {
         let right = f64::from(i) * STEP;
-        let next = velocity(right)?;
+        let next = grid_rate(right)?;
         if (previous < 0.) != (next < 0.) {
-            let t = bisect(left, right, previous < 0., velocity)?;
-            let lon = longitude(t)?;
+            let t = bisect(left, right, previous < 0., |t| velocity(t, true))?;
+            let lon = longitude(t, true)?;
             let kind = if next < 0. {
                 EventKind::StationRetrograde
             } else {
@@ -187,7 +204,15 @@ fn search(
                 .iter()
                 .any(|(s, _, _)| (s - t).abs() < STEP / 2.)
             {
-                knots.push((t, longitude(t)?, false));
+                let mut x = longitude(t, false)?;
+                // Protect the short-arc cutoff and the antipode as well as the target.
+                if targets.iter().any(|&target| {
+                    let d = distance(x, target).abs();
+                    d <= GUARD || (d - 90.).abs() <= GUARD || d >= 180. - GUARD
+                }) {
+                    x = longitude(t, true)?;
+                }
+                knots.push((t, x, false));
             }
         }
         knots.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -204,7 +229,15 @@ fn search(
                 let mut t = if u == 0. {
                     a
                 } else if v != 0. && (u < 0.) != (v < 0.) {
-                    bisect(a, b, u < 0., |t| Ok(distance(longitude(t)?, target)))?
+                    let mut full = false;
+                    bisect(a, b, u < 0., |t| {
+                        let d = distance(longitude(t, full)?, target);
+                        if !full && d.abs() <= GUARD {
+                            full = true;
+                            return Ok(distance(longitude(t, true)?, target));
+                        }
+                        Ok(d)
+                    })?
                 } else {
                     continue;
                 };
@@ -266,7 +299,7 @@ mod tests {
         let target = 30. - 1. / 16.;
         let near = 30. - 5e-10;
         let find = |a, b| {
-            search(a, b, &[target, 30., near], None, |t| {
+            search(a, b, &[target, 30., near], None, |t, _| {
                 Ok(30. - (t / STEP - 0.5).powi(2))
             })
             .unwrap()
@@ -288,10 +321,43 @@ mod tests {
     }
 
     #[test]
+    fn recheck_uncertain_rates_grid_hits_and_midpoints() {
+        // A 1 µ° rise in 120 s. Opposite errors at ±60 s suggest a 6 µ° fall.
+        let midpoint = STEP / 2.;
+        let target = midpoint / 120. * 1e-6;
+        let rows = search(-STEP, STEP, &[0., target], None, |t, full| {
+            let error = if full { 0. } else { -t.signum() * 3.5e-6 };
+            Ok((t / 120. * 1e-6 + error).rem_euclid(360.))
+        })
+        .unwrap();
+        assert_eq!(
+            rows,
+            [event(0., 0., Direct), event(midpoint, target, Direct)]
+        );
+    }
+
+    #[test]
+    fn screening_cannot_create_a_crossing_at_the_antipode() {
+        // Travel just under 90° per step, ending on either side of 180°.
+        for start in [89.999999, 90.000002] {
+            let rows = search(0., STEP, &[0.], None, |t, full| {
+                let error = if full {
+                    0.
+                } else {
+                    (t - STEP / 2.).signum() * 3e-6
+                };
+                Ok((start + t / STEP * 89.999999 + error).rem_euclid(360.))
+            })
+            .unwrap();
+            assert!(rows.is_empty());
+        }
+    }
+
+    #[test]
     fn only_the_pass_on_the_birth_side_of_a_turn_is_anchored() {
         let at = 2.;
-        let longitude = |t: f64| Ok(30. + (t / STEP - 0.5).powi(2));
-        let target = longitude(at).unwrap();
+        let longitude = |t: f64, _| Ok(30. + (t / STEP - 0.5).powi(2));
+        let target = longitude(at, true).unwrap();
         let find = |a, b| search(a, b, &[target], Some((at, target)), longitude).unwrap();
         assert!(find(0., at).is_empty());
         let rows = find(at, STEP);
@@ -305,7 +371,7 @@ mod tests {
 
     #[test]
     fn zero_crossing_is_counted_once_and_the_antipode_is_skipped() {
-        let rows = search(-STEP, STEP, &[0., 180.], None, |t| {
+        let rows = search(-STEP, STEP, &[0., 180.], None, |t, _| {
             Ok((t / STEP).rem_euclid(360.))
         })
         .unwrap();
@@ -329,7 +395,7 @@ mod tests {
             (0., 1., &too_many),
         ] {
             assert_eq!(
-                search(start, end, targets, None, |_| unreachable!()),
+                search(start, end, targets, None, |_, _| unreachable!()),
                 Err(Error::InvalidEventSearch)
             );
         }

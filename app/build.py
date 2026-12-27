@@ -51,7 +51,8 @@ def notices():
 def build():
     html = (HERE / "index.html").read_text(encoding="utf-8")
     js = "\n".join((HERE / name).read_text(encoding="utf-8")
-                   for name in ("app.js", "natal.js", "wheel.js", "varga.js", "timeline.js", "periods.js"))
+                   for name in ("charts.js", "app.js", "natal.js", "wheel.js", "varga.js",
+                                "timeline.js", "periods.js"))
     loader = "data:text/javascript;base64," + payload("wanxiang_bindings.js")
     worker = (HERE / "worker.js").read_text(encoding="utf-8").replace("@wanxiang", loader)
     js = js.replace("@wanxiang", loader).replace("@worker", "data:text/javascript;base64," + b64encode(worker.encode()).decode("ascii"))

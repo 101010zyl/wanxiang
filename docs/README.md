@@ -4,9 +4,9 @@
 [Trace a calculation](architecture.md) · [Look up a JSON request](../bindings/README.md#json-calls)
 
 The Rust API and optional Python and WebAssembly bindings are experimental.
-The viewer column describes the local Chinese HTML build. No hosted version
-is listed. The [viewer design proposal](../app/design.md) describes possible
-changes. For current controls, use the [viewer guide](../app/README.md).
+The viewer column describes the local Chinese HTML build. The separate
+[static reader](../app/reader/README.md) implements a shared birth record
+and four summaries from the [design proposal](../app/design.md). For current controls, use the [viewer guide](../app/README.md).
 
 **DE440s** marks a calculation that needs the original [JPL ephemeris
 file](luminaries.md#state-sources). The library checks its contents.

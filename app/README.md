@@ -1,5 +1,9 @@
 # Wanxiang offline viewer
 
+For one shared birth record and a four-chart overview, see the
+[static reader](reader/README.md). The instructions below build the
+standalone file with separate forms and timeline searches.
+
 Build the [web bindings](../bindings/README.md#browser-and-node) with the
 locked dependencies. From the repository root, use Python 3.10+ to run
 

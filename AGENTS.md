@@ -71,6 +71,9 @@ For the [local viewer](app/README.md), run `node app/test_periods.mjs`, rebuild 
 with Playwright and Chromium. Keep the generated HTML under the ignored
 bindings target directory.
 
+For the [static reader](app/reader/README.md), run `node app/reader/test.mjs`
+after the binding build, both with and without the original kernel.
+
 ## Regenerate the tables
 
 Never hand-edit the generated Rust files. To check reproducibility,
