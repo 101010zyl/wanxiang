@@ -137,6 +137,7 @@ one [possible error](#errors) at a supported entry point. TT means
 | `from_tt` | Either | TT seconds and zone | Local date and time with the event offset | `clock_gap` |
 | `luminaries` | Either | Civil time and optional corrections | Sun, Moon, lunar mansion and quarter using built-in or DE440s positions | `outside_ephemeris` |
 | `mean_nodes` | Either | Same as `luminaries` | IERS mean lunar nodes and rates | `invalid_time` |
+| `observe` | Kernel | Civil time, WGS84 site, body ID and orientation | [Airless observation](#observations-from-earth) and station state | `outside_eop` |
 | `geometric_state` | Kernel | Target and center IDs, TDB seconds | J2000 position, velocity and distance | `outside_ephemeris` |
 | `planets` | Kernel | Same as `luminaries` | Ten directions, rates and motions, lunar mansion and quarter | `unknown_zone` |
 | `true_nodes` | Kernel | Same as `luminaries` | Osculating lunar nodes and rates | `invalid_time_correction` |
@@ -303,6 +304,56 @@ async function readLights(file, input) {
   }
 }
 ```
+
+### Observations from Earth
+
+This Moon observation uses explicit corrections and zero polar motion.
+See the [worked example](../docs/observer.md) for the numerical result.
+
+```json
+{"observe":{"local":"2024-01-01T14:00:00","zone":{"offset_seconds":0},"naif":301,"longitude":121.5,"latitude":31.2,"height_m":0,"orientation":{"explicit":{"ut1_minus_clock_seconds":0.008615642,"delta_t_seconds":69.175384358,"xp_arcsec":0,"yp_arcsec":0}}}}
+```
+
+Use east-positive longitude and geodetic latitude in degrees, WGS84
+ellipsoidal height in meters, and one of the [ten NAIF IDs](#ten-bodies).
+IDs 4–9 denote system barycenters. `orientation` requires one choice.
+
+- `explicit` supplies both time corrections in seconds and both pole
+  components in arcseconds.
+- `{"estimate":{"xp_arcsec":0,"yp_arcsec":0}}` selects the
+  [offline clock](../docs/astronomy.md#estimate-both-offline). Replace
+  both zeros to supply measured polar motion.
+- `iers` supplies [daily records](../docs/eop.md) for the resolved UTC
+  date and its successor, even when the local date differs. Only at UTC
+  midnight can `tomorrow` be omitted. From the root, `python tools/eop.py
+  2016-12-31` produces the `orientation` object in this leap-day example.
+
+```json
+{"observe":{"local":"2016-12-31T12:00:00.5","zone":{"offset_seconds":0},"naif":301,"longitude":121.5,"latitude":31.2,"height_m":0,"orientation":{"iers":{
+  "source_sha256":"d0d9c214fb11f4d1f9418f4075ec4310005f906674a0c4fa3a28232d4d9dd38d",
+  "today":{"mjd":57753,"dut1_seconds":-0.4077601,"xp_arcsec":0.0814,"yp_arcsec":0.263094,"dut1_predicted":false,"polar_motion_predicted":false},
+  "tomorrow":{"mjd":57754,"dut1_seconds":0.5912821,"xp_arcsec":0.080504,"yp_arcsec":0.263145,"dut1_predicted":false,"polar_motion_predicted":false}
+}}}}
+```
+
+The result includes `naif`, `ephemeris`, the resolved clock fields as
+in `luminaries`, `tt_seconds`, `xp_arcsec` and `yp_arcsec`. In IERS mode
+`time_model` is `iers`. The `iers` object gives the starting `mjd`,
+elapsed UTC day `fraction`, `tai_minus_utc_seconds`, both prediction
+flags for the contributing samples and the supplied `source_sha256`.
+The adapter checks the 64 hexadecimal digits. Only the extraction tool
+checks the underlying bytes. A missing day, date mismatch or unsupported
+leap schedule gives `outside_eop`. Invalid UT1−UTC, height or pole values
+give `invalid_dut1`, `invalid_height` or `invalid_polar_motion`. No fallback.
+
+- `station.position_km` and `station.velocity_km_s` give the geocentric
+  station state on GCRS axes, including Earth's rotation.
+- `right_ascension_deg` and `declination_deg` refer to the true equator
+  and equinox of date. `azimuth_deg` runs east from north and is `null`
+  at the poles or a singular direction. `altitude_deg` excludes refraction.
+- `range_km` and `light_time_seconds` describe the geometric light path.
+  Inspect [`solar_deflection_limited`](../docs/observer.md#solar-alignment)
+  before interpreting a direction near solar conjunction.
 
 ### Geometric states
 

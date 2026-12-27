@@ -90,6 +90,10 @@ pub enum Error {
     InvalidHeight,
     /// Pole coordinates must be finite and within ±10 arcseconds.
     InvalidPolarMotion,
+    /// UT1 minus UTC must be finite and within ±0.9 seconds.
+    InvalidDut1,
+    /// Missing or mismatched Earth orientation samples or unknown leap coverage.
+    OutsideEop,
     /// Birth windows require a latitude between −66 and +66 degrees.
     UnsupportedLatitude,
     /// A time correction was nonfinite or at least a day in magnitude.
@@ -130,6 +134,8 @@ impl std::fmt::Display for Error {
             Self::InvalidLatitude => "expected a finite latitude from -90 to 90 degrees",
             Self::InvalidHeight => "expected a finite height within 100000 meters of the ellipsoid",
             Self::InvalidPolarMotion => "expected finite pole coordinates within ±10 arcseconds",
+            Self::InvalidDut1 => "expected finite UT1 minus UTC within ±0.9 seconds",
+            Self::OutsideEop => "missing UTC midnight sample or outside leap coverage",
             Self::InvalidTimeCorrection => "expected finite time corrections smaller than one day",
             Self::UndefinedMidpoint => "no unique spherical midpoint for the sites",
             Self::UndefinedSolarDay => "no complete local sunrise day at this site and time",

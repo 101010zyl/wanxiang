@@ -46,6 +46,7 @@ fn low_moon_at_two_heights_and_in_the_southern_hemisphere() {
             .observe(&kernel, Body::Moon, site, PolarMotion::ZERO)
             .unwrap();
         assert_eq!(moon.body, Body::Moon);
+        assert!(!moon.solar_deflection_limited);
         assert_eq!(moon.polar_motion, PolarMotion::ZERO);
         let actual = [
             moon.right_ascension_deg,
@@ -61,4 +62,30 @@ fn low_moon_at_two_heights_and_in_the_southern_hemisphere() {
         assert_eq!(moon.light_time_seconds, moon.range_km / 299_792.458);
     }
     assert_eq!(epoch.luminaries(Some(&kernel)).unwrap(), geocentric);
+}
+
+#[test]
+#[ignore = "supply the original DE440s file via DE440S"]
+fn solar_limiter_distinguishes_a_background_target_from_the_sun() {
+    let bytes = std::fs::read(std::env::var_os("DE440S").unwrap()).unwrap();
+    let kernel = De440s::new(&bytes).unwrap();
+    // The straight-line dot products in docs/observer.md bracket the ld floor.
+    let site = Site {
+        east_deg: 0.,
+        latitude_deg: 0.,
+        height_m: 0.,
+    };
+    for (day, expected) in [("04", true), ("05", false)] {
+        let t = DateTime::parse_from_rfc3339(&format!("2029-06-{day}T16:24:00Z")).unwrap();
+        let epoch = Epoch::new(t, 0., 0.).unwrap();
+        for (body, limited) in [(Body::Sun, false), (Body::Uranus, expected)] {
+            assert_eq!(
+                epoch
+                    .observe(&kernel, body, site, PolarMotion::ZERO)
+                    .unwrap()
+                    .solar_deflection_limited,
+                limited
+            );
+        }
+    }
 }

@@ -98,9 +98,33 @@ const span = {start_tt_seconds:0,end_tt_seconds:800,longitude:0,latitude:51.5,ho
 assert.equal(ask({birth_changes:span}).error, "ephemeris_required");
 assert.equal(ask({birth_changes:{...span,house_system:null}}).error, "invalid_request");
 assert.equal(ask({birth_changes:{...span,include_placements:null}}).error, "invalid_request");
+// Halfway through a 86401-second day. See tests/eop.rs.
+const iers = {
+  source_sha256:"d0d9c214fb11f4d1f9418f4075ec4310005f906674a0c4fa3a28232d4d9dd38d",
+  today:{mjd:57753,dut1_seconds:-0.4077601,xp_arcsec:0.0814,yp_arcsec:0.263094,
+    dut1_predicted:false,polar_motion_predicted:false},
+  tomorrow:{mjd:57754,dut1_seconds:0.5912821,xp_arcsec:0.080504,yp_arcsec:0.263145,
+    dut1_predicted:false,polar_motion_predicted:false}
+};
+const observe = {local:"2016-12-31T12:00:00.5",zone:{offset_seconds:0},naif:301,
+                 longitude:121.5,latitude:31.2,height_m:0,orientation:{iers}};
+assert.equal(ask({observe}).error,"ephemeris_required");
 if (process.env.DE440S) {
   const kernel = load_de440s(await readFile(process.env.DE440S));
   const run = q => JSON.parse(kernel.calculate(JSON.stringify(q))).ok;
+  const seen = run({observe});
+  assert.equal(seen.time_model,"iers");
+  assert.equal(seen.iers.fraction,0.5);
+  assert.equal(seen.iers.source_sha256,iers.source_sha256);
+  assert.equal(seen.iers.tai_minus_utc_seconds,36);
+  assert.ok(Math.abs(seen.ut1_minus_clock_seconds+0.408239)<1e-14);
+  assert.ok(Math.abs(seen.xp_arcsec-0.080952)<1e-14);
+  for (const [edit,code] of [[{today:{...iers.today,dut1_seconds:1}},"invalid_dut1"],
+      [{tomorrow:undefined},"outside_eop"],[{tomorrow:{...iers.tomorrow,mjd:57755}},"outside_eop"],
+      [{source_sha256:"bogus"},"invalid_request"]]) {
+    const q = {observe:{...observe,orientation:{iers:{...iers,...edit}}}};
+    assert.deepEqual(JSON.parse(kernel.calculate(JSON.stringify(q))),{error:code});
+  }
   // Geocentric J2000 Moon vector from tests/luminaries.rs.
   const input = {naif:301, center_naif:399, tdb_seconds:0};
   const moon = run({geometric_state:input});
@@ -118,6 +142,7 @@ if (process.env.DE440S) {
     const subset = load_civil_subset(bytes);
     bytes.fill(0);
     assert.deepEqual(JSON.parse(subset.calculate(JSON.stringify({planets}))).ok, sky);
+    assert.deepEqual(JSON.parse(subset.calculate(JSON.stringify({observe}))).ok, seen);
     const edge = {geometric_state:{...input, tdb_seconds:1673006400}};
     assert.deepEqual(JSON.parse(subset.calculate(JSON.stringify(edge))), {error:"outside_ephemeris"});
     subset.free();

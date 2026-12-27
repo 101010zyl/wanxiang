@@ -51,6 +51,11 @@ let moon = epoch.observe(&kernel, Body::Moon, site, PolarMotion::ZERO)?;
   cover the Moon (301). Both the original and the verified
   [civil subset](luminaries.md#civil-subset) supply the needed states.
 
+For [daily Earth orientation](eop.md), use the same interpolated record
+for both clock corrections and polar motion. The [Python and WASM
+operation](../bindings/README.md#observations-from-earth) requires an
+explicit choice of orientation source.
+
 The numeric site and pole bounds check units and reject nonfinite inputs.
 They cannot establish the accuracy of any reading.
 
@@ -87,6 +92,46 @@ gravitational delay and deflectors other than the Sun. It uses no local
 relativistic clock or spatial transformation. The result alone cannot
 establish visibility. Existing geometric states and geocentric positions
 keep their separate origins and projections.
+
+## Solar alignment
+
+`solar_deflection_limited` is true when the finite-distance solar
+deflection routine floors its denominator at 10⁻⁶. False for the Sun.
+A limited direction is particularly sensitive to the deflection model.
+This flag tests a different condition from the geocentric
+[`near_sun`](luminaries.md#ten-bodies-and-their-motion) proximity warning.
+Neither flag certifies visibility or accuracy. Mars through Pluto refer
+to system barycenters. Near a station, even the direction of motion
+can depend on the chosen center.
+
+The extra field on `Observation` requires an update for callers that
+construct the struct or match every field. For read-only patterns use
+`..` to ignore unused fields.
+
+For the [alignment test](../tests/observer.rs), let `r` point from the
+observer at reception to the target at emission and `s` from the Sun
+at reception to the observer. With unit vectors `q = unit(s + r)` and
+`e = unit(s)`, the test compares `q · (q + e)` with the floor used by
+`sofars::astro::ld`. For the Uranus system seen at 0° longitude and
+latitude and 0 m height at 16:24 TT, 2029 June 4 and 5, the values are
+about 1.35 × 10⁻⁹ and 1.36 × 10⁻⁴. Reproduce with the Skyfield setup
+below, setting ΔT and polar motion to zero for these synthetic clocks.
+
+```python
+import os
+from skyfield.api import load, load_file, wgs84
+
+e = load_file(os.environ["DE440S"])
+for day in (4, 5):
+    t = load.timescale(builtin=True).tt(2029, 6, day, 16, 24)
+    t.delta_t = 0.
+    observer = (e[399] + wgs84.latlon(0, 0)).at(t)
+    r = observer.observe(e[7]).xyz.km
+    s = observer.xyz.km - e[10].at(t).xyz.km
+    q = (s + r) / ((s + r) @ (s + r))**0.5
+    print(q @ (q + s / (s @ s)**0.5))
+e.close()
+```
 
 ## Reproduce the checks
 

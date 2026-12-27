@@ -1,6 +1,7 @@
 //! Optional, offline adapter shared by Python and JavaScript.
 mod charts;
 mod details;
+mod observer;
 mod placements;
 mod relationships;
 mod timeline;
@@ -30,6 +31,7 @@ enum Request {
     ToTt(#[serde(deserialize_with = "object")] SkyInput),
     FromTt(#[serde(deserialize_with = "object")] EventTime),
     Luminaries(#[serde(deserialize_with = "object")] SkyInput),
+    Observe(#[serde(deserialize_with = "object")] observer::Input),
     GeometricState(#[serde(deserialize_with = "object")] StateInput),
     Planets(#[serde(deserialize_with = "object")] SkyInput),
     MeanNodes(#[serde(deserialize_with = "object")] SkyInput),
@@ -225,6 +227,10 @@ fn error(e: Error) -> Code {
         Error::InvalidLongitude => "invalid_longitude",
         Error::UnsupportedLatitude => "unsupported_latitude",
         Error::InvalidLatitude => "invalid_latitude",
+        Error::InvalidHeight => "invalid_height",
+        Error::InvalidPolarMotion => "invalid_polar_motion",
+        Error::InvalidDut1 => "invalid_dut1",
+        Error::OutsideEop => "outside_eop",
         Error::InvalidTimeCorrection => "invalid_time_correction",
         Error::UndefinedMidpoint => "undefined_midpoint",
         Error::UndefinedSolarDay => "undefined_solar_day",
@@ -705,6 +711,7 @@ fn run(input: &str, kernel: Option<&De440s<'_>>) -> Result<Value, Code> {
         Request::Luminaries(input) => luminaries(input, kernel),
         Request::MeanNodes(input) => nodes(input, None),
         Request::TrueNodes(input) => nodes(input, Some(required?)),
+        Request::Observe(input) => input.calculate(required?),
         Request::GeometricState(input) => geometric_state(input, required?),
         Request::Planets(input) => planets(input, required?),
         Request::BirthChanges(input) => input.calculate(required?),

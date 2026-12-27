@@ -825,3 +825,35 @@ fn relationship_time_needs_explicit_methods_and_two_independent_sites() {
         assert_eq!(get(json!({op:query})), invalid);
     }
 }
+
+#[test]
+fn observe_requires_a_named_orientation_and_dated_records() {
+    let site = json!({"local":"2024-01-01T14:00:00","zone":{"offset_seconds":0},
+        "longitude":121.5,"latitude":31.2,"height_m":0,"naif":301});
+    let mut input = site.clone();
+    let digest = "a".repeat(64);
+    let sample = json!({"mjd":60310,"dut1_seconds":0.1,"xp_arcsec":0.2,"yp_arcsec":0.3,
+        "dut1_predicted":false,"polar_motion_predicted":false});
+    assert_eq!(get(json!({"observe":site}))["error"], "invalid_request");
+    for orientation in [
+        json!({"estimate":{"xp_arcsec":0,"yp_arcsec":0}}),
+        json!({"iers":{"source_sha256":digest,"today":sample}}),
+    ] {
+        input["orientation"] = orientation;
+        assert_eq!(get(json!({"observe":input}))["error"], "ephemeris_required");
+    }
+    for orientation in [
+        json!(null),
+        json!({"estimate":null}),
+        json!({"estimate":[0,0]}),
+        json!({"estimate":{"xp_arcsec":0}}),
+        json!({"explicit":{"xp_arcsec":0,"yp_arcsec":0}}),
+        json!({"iers":{"source_sha256":digest,"today":[60310,0,0,0,false,false]}}),
+        json!({"iers":{"source_sha256":digest,"today":sample,"tomorrow":null}}),
+        json!({"iers":{"today":sample}}),
+        json!({"estimate":{"xp_arcsec":0,"yp_arcsec":0},"iers":{"source_sha256":digest,"today":sample}}),
+    ] {
+        input["orientation"] = orientation;
+        assert_eq!(get(json!({"observe":input}))["error"], "invalid_request");
+    }
+}

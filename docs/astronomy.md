@@ -17,7 +17,8 @@ solar clock or a lunar date cannot stand in for the instant.
    conventions supply the appropriate difference explicitly.
 2. Add `ut1_minus_clock_seconds` to get UT1 for Earth rotation.
    With UTC input this quantity is DUT1. Obtain it for the instant
-   from an [Earth orientation series][iers]. Across a leap insertion
+   from an [Earth orientation series][iers]. [Daily interpolation](eop.md)
+   handles UTC days of different lengths. Across a leap insertion
    interpolate a continuous scale such as UT1−TAI, then use the
    TAI−UTC value valid at the instant. We reject leap-second labels.
 3. Add `delta_t_seconds` (TT−UT1) to UT1 for terrestrial time.

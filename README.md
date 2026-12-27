@@ -265,6 +265,9 @@ For a [lunar mansion and quarter](docs/nakshatra.md), pass the Moon's
 
 For [a view from a WGS84 site](docs/observer.md), supply the site's
 height and polar motion to `epoch.observe(&kernel, body, site, pole)`.
+Use [daily IERS samples](docs/eop.md) for Earth rotation or provide
+your own corrections. [Python and WASM](bindings/README.md#observations-from-earth)
+accept the same three choices of clock source as Rust.
 The [Rust example](examples/observer.rs) gives the Moon's apparent
 equatorial and airless horizontal coordinates, range and light time.
 Natal charts continue to use geocentric planetary positions.

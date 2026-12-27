@@ -36,6 +36,13 @@ impl PolarMotion {
         xp_arcsec: 0.,
         yp_arcsec: 0.,
     };
+
+    pub(super) fn validate(self) -> Result<(), Error> {
+        if !(self.xp_arcsec.abs() <= 10. && self.yp_arcsec.abs() <= 10.) {
+            return Err(Error::InvalidPolarMotion);
+        }
+        Ok(())
+    }
 }
 
 /// Geocentric state of the terrestrial station at reception in GCRS axes.
@@ -56,6 +63,9 @@ pub struct Observation {
     pub polar_motion: PolarMotion,
     /// Geocentric station in GCRS axes. Rotation velocity uses UT1 seconds.
     pub station: Station,
+    /// The solar deflection denominator was limited. The direction is
+    /// model-sensitive near this alignment. This is not a visibility test.
+    pub solar_deflection_limited: bool,
     /// Right ascension from the true equinox of date, in [0°, 360°).
     pub right_ascension_deg: f64,
     /// Declination above the true equator of date, in degrees.
@@ -99,6 +109,7 @@ impl Epoch {
             body,
             polar_motion,
             station: frame.station,
+            solar_deflection_limited: ray.solar_deflection_limited,
             right_ascension_deg: wrap(ra.to_degrees()),
             declination_deg: dec.to_degrees(),
             azimuth_deg,
@@ -118,9 +129,7 @@ impl Epoch {
         if !(-100_000.0..=100_000.0).contains(&site.height_m) {
             return Err(Error::InvalidHeight);
         }
-        if !(pole.xp_arcsec.abs() <= 10. && pole.yp_arcsec.abs() <= 10.) {
-            return Err(Error::InvalidPolarMotion);
-        }
+        pole.validate()?;
         let xp = pole.xp_arcsec * DAS2R;
         let yp = pole.yp_arcsec * DAS2R;
         let sp = sp00(self.midnight, self.tt);

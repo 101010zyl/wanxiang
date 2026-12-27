@@ -141,6 +141,7 @@ pub struct Luminaries {
 
 #[derive(Clone, Copy, Default)]
 pub(super) struct Ray {
+    pub solar_deflection_limited: bool,
     pub direction: [f64; 3],
     pub range_km: f64,
 }
@@ -235,11 +236,16 @@ impl Epoch {
             }
             let (range_km, mut direction) = pn(&ray);
             let au = distance / AU_KM;
+            let mut solar_deflection_limited = false;
             if body != Body::Sun {
+                const LIMIT: f64 = 1e-6;
                 let from_sun = pn(&ppp(&pmp(&observer, &sun), &ray)).1;
-                direction = ld(1.0, direction, from_sun, observer_dir, au, 1e-6);
+                // Track the same denominator as sofars::astro::ld before its floor.
+                solar_deflection_limited = pdp(&from_sun, &ppp(&from_sun, &observer_dir)) < LIMIT;
+                direction = ld(1.0, direction, from_sun, observer_dir, au, LIMIT);
             }
             *out = Ray {
+                solar_deflection_limited,
                 direction: ab(&direction, &v, au, bm1),
                 range_km,
             };

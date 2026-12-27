@@ -35,6 +35,7 @@ pub use crate::{
 };
 mod clock;
 mod delta_t;
+mod eop;
 mod events;
 mod luminaries;
 mod nodes;
@@ -43,6 +44,7 @@ mod solar_day;
 mod spk;
 pub use clock::clock_from_tt;
 pub(crate) use clock::{TT_RANGE, epoch_at};
+pub use eop::{EarthOrientation, EopSample, earth_orientation};
 pub use events::{EventKind, LongitudeEvent};
 pub(crate) use events::{bisect, distance};
 pub(crate) use luminaries::{BODIES, motion};
@@ -85,10 +87,15 @@ fn delta_t_seconds(seconds: i64, nanos: u32) -> f64 {
     (f64::from(a) + fraction * f64::from(b - a)) / 1000.0
 }
 
+const TT_MINUS_TAI: f64 = 32.184;
+
+fn tai_minus_utc(date: crate::NaiveDate) -> Result<f64, Error> {
+    dat(date.year(), date.month() as i32, date.day() as i32, 0.0)
+        .map_err(|_| Error::InvalidTimeCorrection)
+}
+
 fn tt_minus_utc(date: crate::NaiveDate) -> Result<f64, Error> {
-    let tai = dat(date.year(), date.month() as i32, date.day() as i32, 0.0)
-        .map_err(|_| Error::InvalidTimeCorrection)?;
-    Ok(tai + 32.184)
+    Ok(tai_minus_utc(date)? + TT_MINUS_TAI)
 }
 
 /// Estimate clock corrections without consulting the system or network.

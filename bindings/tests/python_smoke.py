@@ -91,8 +91,27 @@ assert ask(true_nodes=epoch) == {"error": "ephemeris_required"}
 span = dict(start_tt_seconds=0, end_tt_seconds=800, longitude=0, latitude=51.5, house_system="whole_sign")
 assert ask(birth_changes=span) == {"error": "ephemeris_required"}
 assert ask(birth_changes=dict(span, node_model="mean")) == {"error": "invalid_request"}
+# Shanghai lunar example in docs/observer.md.
+observe = dict(local="2024-01-01T22:00:00", zone={"iana": "Asia/Shanghai"}, naif=301,
+               longitude=121.5, latitude=31.2, height_m=0, orientation={"explicit": dict(
+                   ut1_minus_clock_seconds=.008615642, delta_t_seconds=69.175384358,
+                   xp_arcsec=0, yp_arcsec=0)})
+assert ask(observe=observe) == {"error": "ephemeris_required"}
 if "DE440S" in os.environ:
     kernel = load_de440s(Path(os.environ["DE440S"]).read_bytes())
+    def observation(**change):
+        return json.loads(kernel.calculate(json.dumps({"observe": observe | change})))
+
+    seen = observation()["ok"]
+    assert seen["time_model"] == "explicit" and seen["offset_seconds"] == 28800
+    assert abs(seen["right_ascension_deg"] - 166.22049106) < 1e-8
+    assert abs(seen["altitude_deg"] - 1.33883238) < 1e-8
+    assert abs(seen["range_km"] - 404674.990) < .0005
+    assert observation(latitude=90)["ok"]["azimuth_deg"] is None
+    assert observation(naif=499) == {"error": "invalid_request"}
+    assert observation(height_m=100001) == {"error": "invalid_height"}
+    assert observation(orientation={"estimate": dict(xp_arcsec=11, yp_arcsec=0)}) == {
+        "error": "invalid_polar_motion"}
     # Same geocentric Moon control as the Rust state vectors at J2000 TDB.
     state = dict(naif=301, center_naif=399, tdb_seconds=0)
     moon = json.loads(kernel.calculate(json.dumps(dict(geometric_state=state))))["ok"]
@@ -107,6 +126,7 @@ if "DE440S" in os.environ:
         assert load_de440s(data) is None
         subset = load_civil_subset(data)
         assert json.loads(subset.calculate(json.dumps({"planets": planets})))["ok"] == sky
+        assert json.loads(subset.calculate(json.dumps({"observe": observe})))["ok"] == seen
         edge = dict(geometric_state=dict(state, tdb_seconds=1673006400))
         assert json.loads(subset.calculate(json.dumps(edge))) == {"error": "outside_ephemeris"}
     assert [p["naif"] for p in sky["bodies"]] == [10, 301, 199, 299, 4, 5, 6, 7, 8, 9]
