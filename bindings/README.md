@@ -102,7 +102,9 @@ bad files and missing-kernel errors. It skips successful calls on a verified
 handle, including complete natal charts and searches. Setting `DE440S`
 enables those smoke cases and [viewer cases](../app/README.md#browser-tests).
 The [native kernel tests](../docs/README.md#run-the-examples) also need
-`--include-ignored`. The adapter itself never reads this variable.
+`--include-ignored`. With `DE440S` set, optionally set `DE440S_CIVIL`
+to the absolute path of the [civil subset](../docs/luminaries.md#civil-subset)
+to compare both loaders. The adapter itself reads neither variable.
 
 ## JSON calls
 
@@ -114,10 +116,10 @@ Choose the entry point for each request in Python or JavaScript.
 
 - **Plain** (8) uses module-level `calculate`. A kernel handle returns `invalid_request`.
 - **Either** (4) accepts both. Only `luminaries` changes model with the entry point.
-- **Kernel** (23) uses `kernel.calculate` after [loading DE440s](#sun-and-moon).
+- **Kernel** (24) uses `kernel.calculate` after [loading DE440s](#sun-and-moon).
   A valid request through the plain calculator returns `ephemeris_required`.
 
-The table covers all 35 [requests](src/lib.rs). The last column gives
+The table covers all 36 [requests](src/lib.rs). The last column gives
 one [possible error](#errors) at a supported entry point. TT means
 [Terrestrial Time](#event-time), measured in seconds from J2000 TT.
 
@@ -135,6 +137,7 @@ one [possible error](#errors) at a supported entry point. TT means
 | `from_tt` | Either | TT seconds and zone | Local date and time with the event offset | `clock_gap` |
 | `luminaries` | Either | Civil time and optional corrections | Sun, Moon, lunar mansion and quarter using built-in or DE440s positions | `outside_ephemeris` |
 | `mean_nodes` | Either | Same as `luminaries` | IERS mean lunar nodes and rates | `invalid_time` |
+| `geometric_state` | Kernel | Target and center IDs, TDB seconds | J2000 position, velocity and distance | `outside_ephemeris` |
 | `planets` | Kernel | Same as `luminaries` | Ten directions, rates and motions, lunar mansion and quarter | `unknown_zone` |
 | `true_nodes` | Kernel | Same as `luminaries` | Osculating lunar nodes and rates | `invalid_time_correction` |
 | `tropical_events` | Kernel | Body ID, TT interval and tropical targets | Stations, crossings and possible tangencies | `invalid_event_search` |
@@ -270,6 +273,12 @@ reuse the handle. It owns a verified copy. Invalid bytes return
 table](#json-calls) for compatible requests. An unavailable time
 returns `outside_ephemeris` without switching models.
 
+For the [civil subset](../docs/luminaries.md#civil-subset), use
+`load_civil_subset` in either language and check for 16,660,376 bytes
+in the browser example. Each loader verifies its own file format and
+digest. Both handles identify the model as `de440s`. Only `load_de440s`
+provides the full time range.
+
 ```python
 from pathlib import Path
 from wanxiang_bindings import load_de440s
@@ -294,6 +303,26 @@ async function readLights(file, input) {
   }
 }
 ```
+
+### Geometric states
+
+```json
+{"geometric_state":{"naif":301,"center_naif":399,"tdb_seconds":0}}
+```
+
+Use [simultaneous geometric vectors](../docs/luminaries.md#geometric-states)
+for inertial coordinates. The instant counts seconds from JD 2451545.0
+**TDB**. A `to_tt` result is on a different time scale. The target can
+be Earth (399) or a [chart body](#ten-bodies), including system
+barycenters 4–9. Choose a center of 0 (solar system barycenter),
+10 (Sun) or 399 (Earth). Other IDs give `invalid_request` with a
+handle. Times beyond the loaded data give `outside_ephemeris`.
+
+The response echoes the inputs with `ephemeris` set to `de440s`, `frame`
+set to `J2000`, two Cartesian arrays `position_km` and `velocity_km_s`
+in x, y, z order, and `distance_km`. The example puts the Moon about
+402448.64 km from Earth. There is no light-time or apparent-place
+correction.
 
 ### Ten bodies
 

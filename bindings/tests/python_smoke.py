@@ -3,7 +3,7 @@ import json
 import os
 from pathlib import Path
 
-from wanxiang_bindings import calculate, load_de440s
+from wanxiang_bindings import calculate, load_civil_subset, load_de440s
 
 from check_docs import check_examples, check_links
 
@@ -76,6 +76,7 @@ lights = ask(luminaries=dict(local=site["local"], zone=site["zone"]))["ok"]
 assert lights["ephemeris"] == "builtin"
 assert lights["nakshatra"] == dict(name="Swati", number=15, pada=4)
 assert load_de440s(b"") is None
+assert load_civil_subset(b"") is None
 
 planets = dict(local="2024-04-01T22:14:00", zone={"offset_seconds": 0})
 assert ask(planets=planets) == {"error": "ephemeris_required"}
@@ -92,7 +93,22 @@ assert ask(birth_changes=span) == {"error": "ephemeris_required"}
 assert ask(birth_changes=dict(span, node_model="mean")) == {"error": "invalid_request"}
 if "DE440S" in os.environ:
     kernel = load_de440s(Path(os.environ["DE440S"]).read_bytes())
+    # Same geocentric Moon control as the Rust state vectors at J2000 TDB.
+    state = dict(naif=301, center_naif=399, tdb_seconds=0)
+    moon = json.loads(kernel.calculate(json.dumps(dict(geometric_state=state))))["ok"]
+    assert abs(moon["position_km"][0] + 291608.38463343546) < 1e-8
+    assert abs(moon["distance_km"] - 402448.63988732727) < 1e-8
+    state.update(naif=399)
+    earth = json.loads(kernel.calculate(json.dumps(dict(geometric_state=state))))["ok"]
+    assert earth["position_km"] == earth["velocity_km_s"] == [0, 0, 0]
     sky = json.loads(kernel.calculate(json.dumps({"planets": planets})))["ok"]
+    if "DE440S_CIVIL" in os.environ:
+        data = Path(os.environ["DE440S_CIVIL"]).read_bytes()
+        assert load_de440s(data) is None
+        subset = load_civil_subset(data)
+        assert json.loads(subset.calculate(json.dumps({"planets": planets})))["ok"] == sky
+        edge = dict(geometric_state=dict(state, tdb_seconds=1673006400))
+        assert json.loads(subset.calculate(json.dumps(edge))) == {"error": "outside_ephemeris"}
     assert [p["naif"] for p in sky["bodies"]] == [10, 301, 199, 299, 4, 5, 6, 7, 8, 9]
     assert sky["bodies"][2]["tropical_motion"] == "direct"
     assert sky["bodies"][2]["lahiri_motion"] == "retrograde"

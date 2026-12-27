@@ -13,8 +13,9 @@ The optional Python and WebAssembly bindings share one JSON interface.
 | Reproduce a result | Run the [examples and tests](docs/README.md#run-the-examples), inspect the [public vectors](docs/spec/README.md) or [replay a viewer export](app/README.md#replay-an-export). |
 
 Full Western and Indian natal charts and astronomical searches need
-the original [JPL DE440s file](docs/luminaries.md#state-sources).
-Supply the bytes yourself. The library verifies them before use.
+[JPL DE440s](docs/luminaries.md#state-sources). Supply the original file
+or, in Rust and the bindings, a [fixed civil subset](docs/luminaries.md#civil-subset)
+derived from it. The library verifies the bytes before use.
 See [scope and limits](#scope-and-limits) for supported dates and clocks.
 
 ## Quick start
@@ -333,7 +334,7 @@ use `epoch.progressed_houses` with an explicit angle method.
 For [Vimshottari](docs/vimshottari.md)
 pass the Moon's sidereal longitude and the chosen year length to
 `astro::vimshottari`. The [timeline requests](bindings/README.md#timelines)
-use the same original DE440s file as the natal requests.
+use the same verified DE440s handle as the natal requests.
 
 To [display an event locally](docs/astronomy.md#event-time), pass its
 `tt_seconds` to `astro::clock_from_tt`. With the `iana` feature, use

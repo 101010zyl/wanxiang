@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import init, { calculate, load_de440s } from "../target/web/wanxiang_bindings.js";
+import init, { calculate, load_civil_subset, load_de440s } from "../target/web/wanxiang_bindings.js";
 
 const path = new URL("../target/web/wanxiang_bindings_bg.wasm", import.meta.url);
 await init({ module_or_path: await readFile(path) });
@@ -82,6 +82,7 @@ const lights = ask({luminaries:{local:site.local, zone:site.zone}}).ok;
 assert.equal(lights.ephemeris, "builtin");
 assert.deepEqual(lights.nakshatra, {name:"Swati", number:15, pada:4});
 assert.equal(load_de440s(new Uint8Array()), undefined);
+assert.equal(load_civil_subset(new Uint8Array()), undefined);
 
 const planets = { local:"2024-04-01T22:14:00", zone:{offset_seconds:0} };
 assert.equal(ask({planets}).error, "ephemeris_required");
@@ -100,7 +101,27 @@ assert.equal(ask({birth_changes:{...span,include_placements:null}}).error, "inva
 if (process.env.DE440S) {
   const kernel = load_de440s(await readFile(process.env.DE440S));
   const run = q => JSON.parse(kernel.calculate(JSON.stringify(q))).ok;
+  // Geocentric J2000 Moon vector from tests/luminaries.rs.
+  const input = {naif:301, center_naif:399, tdb_seconds:0};
+  const moon = run({geometric_state:input});
+  assert.equal(moon.frame,"J2000");
+  assert.ok(Math.abs(moon.distance_km - 402448.63988732727) < 1e-8);
+  assert.ok(Math.abs(moon.velocity_km_s[0] - 0.6435313877190327) < 1e-12);
+  for (const [change,code] of [[{naif:499},"invalid_request"],[{center_naif:3},"invalid_request"],
+                              [{tdb_seconds:4735368001},"outside_ephemeris"]]) {
+    assert.deepEqual(JSON.parse(kernel.calculate(JSON.stringify({geometric_state:{...input,...change}}))),{error:code});
+  }
   const sky = run({planets});
+  if (process.env.DE440S_CIVIL) {
+    const bytes = await readFile(process.env.DE440S_CIVIL);
+    assert.equal(load_de440s(bytes), undefined);
+    const subset = load_civil_subset(bytes);
+    bytes.fill(0);
+    assert.deepEqual(JSON.parse(subset.calculate(JSON.stringify({planets}))).ok, sky);
+    const edge = {geometric_state:{...input, tdb_seconds:1673006400}};
+    assert.deepEqual(JSON.parse(subset.calculate(JSON.stringify(edge))), {error:"outside_ephemeris"});
+    subset.free();
+  }
   assert.deepEqual(sky.bodies.map(p => p.naif), [10,301,199,299,4,5,6,7,8,9]);
   assert.equal(sky.bodies[2].tropical_motion, "direct");
   assert.equal(sky.bodies[2].lahiri_motion, "retrograde");

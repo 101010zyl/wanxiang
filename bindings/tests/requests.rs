@@ -468,6 +468,25 @@ fn luminaries_are_geocentric_and_replayable() {
 }
 
 #[test]
+fn geometric_states_require_a_kernel_and_explicit_tdb() {
+    let input = json!({"naif":301,"center_naif":399,"tdb_seconds":0});
+    assert_eq!(
+        get(json!({"geometric_state":input}))["error"],
+        "ephemeris_required"
+    );
+    for bad in [
+        json!({"naif":301,"center_naif":399,"tt_seconds":0}),
+        json!({"naif":301,"center_naif":399,"tdb_seconds":0,"tt_seconds":0}),
+        json!([301, 399, 0]),
+    ] {
+        assert_eq!(
+            get(json!({"geometric_state":bad}))["error"],
+            "invalid_request"
+        );
+    }
+}
+
+#[test]
 fn ten_bodies_require_a_verified_kernel() {
     let input = json!({"local":"2000-01-01T12:00:00","zone":{"offset_seconds":0}});
     assert_eq!(

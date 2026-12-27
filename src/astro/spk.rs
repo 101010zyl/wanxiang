@@ -1,4 +1,4 @@
-//! Pinned little-endian [DAF] with J2000 [SPK] type 2 segments.
+//! Pinned little-endian [DAF] and civil subset with J2000 [SPK] type 2 segments.
 //!
 //! [DAF]: https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/req/daf.html
 //! [SPK]: https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/req/spk.html
@@ -13,6 +13,13 @@ const SIZE: usize = 32_726_016;
 const SHA256: [u8; 32] = [
     0xc1, 0xc7, 0xfe, 0xea, 0xb8, 0x82, 0x26, 0x3f, 0xc4, 0x93, 0xa9, 0xd5, 0xa5, 0xb2, 0xdd, 0xd7,
     0x1b, 0x54, 0x82, 0x6c, 0xdf, 0x65, 0xd8, 0xd1, 0x7a, 0x76, 0x12, 0x6b, 0x26, 0x0a, 0x49, 0xf2,
+];
+
+// tools/civil_subset.py pins the complete WX440S01 file, including its directory.
+const CIVIL_SIZE: usize = 16_660_376;
+const CIVIL_SHA256: [u8; 32] = [
+    0x6d, 0x03, 0x06, 0xda, 0x69, 0x0a, 0x60, 0x6a, 0x2d, 0x96, 0x14, 0x00, 0xfc, 0xab, 0x7b, 0xa6,
+    0x13, 0x28, 0x0a, 0xc3, 0x31, 0xbe, 0x00, 0x75, 0x41, 0x3e, 0x9c, 0xff, 0x7b, 0xa9, 0x05, 0x7d,
 ];
 
 /// A DE440s target, including Earth independently of the ten chart bodies.
@@ -64,16 +71,44 @@ impl<'a> De440s<'a> {
         Ok(Self(Cow::Borrowed(bytes)))
     }
 
+    /// Verify the complete original file and keep its allocation.
+    pub fn from_owned(bytes: Vec<u8>) -> Result<De440s<'static>, Error> {
+        De440s::new(&bytes)?;
+        Ok(De440s(Cow::Owned(bytes)))
+    }
+
+    /// Verify the fixed WX440S01 subset produced by `tools/civil_subset.py`.
+    /// It covers TDB seconds `[-3156408000, 1673006400)`. Any size or
+    /// SHA-256 mismatch returns [Error::InvalidEphemeris].
+    pub fn from_civil_subset(bytes: impl Into<Cow<'a, [u8]>>) -> Result<Self, Error> {
+        let bytes = bytes.into();
+        if bytes.len() != CIVIL_SIZE || Sha256::digest(&bytes)[..] != CIVIL_SHA256 {
+            return Err(Error::InvalidEphemeris);
+        }
+        Ok(Self(bytes))
+    }
+
     /// Keep the verified bytes beyond the input buffer's lifetime.
     pub fn into_owned(self) -> De440s<'static> {
         De440s(Cow::Owned(self.0.into_owned()))
+    }
+
+    fn check_time(&self, et: f64) -> Result<(), Error> {
+        // The subset ends at a join owned by the first omitted lunar record.
+        let covered = if self.0.len() == CIVIL_SIZE {
+            (-3_156_408_000.0..1_673_006_400.0).contains(&et)
+        } else {
+            (-4_734_072_000.0..=4_735_368_000.0).contains(&et)
+        };
+        covered.then_some(()).ok_or(Error::OutsideEphemeris)
     }
 
     /// Geometric J2000 state at seconds since JD 2451545.0 TDB. Use
     /// [Epoch::tdb_seconds](super::Epoch::tdb_seconds) for a resolved instant.
     /// No light time, aberration, deflection or rotation to the axes of date.
     /// A target at its own center gives zero. Nonfinite times and times outside
-    /// the closed interval `[-4734072000, 4735368000]` give [Error::OutsideEphemeris].
+    /// the loaded range give [Error::OutsideEphemeris]. The original covers
+    /// `[-4734072000, 4735368000]`, [Self::from_civil_subset] a shorter interval.
     pub fn geometric_state(
         &self,
         target: StateTarget,
@@ -108,10 +143,7 @@ impl<'a> De440s<'a> {
         center: StateCenter,
         et: f64,
     ) -> Result<[[[f64; 3]; 2]; N], Error> {
-        // All 14 segments of the verified file have the same closed interval.
-        if !(-4_734_072_000.0..=4_735_368_000.0).contains(&et) {
-            return Err(Error::OutsideEphemeris);
-        }
+        self.check_time(et)?;
         let state = |target, origin| self.state_from::<VELOCITY>(target, origin, et);
         let mut origin = None;
         let mut states = [[[0.0; 3]; 2]; N];
@@ -137,6 +169,7 @@ impl<'a> De440s<'a> {
 
     /// Barycentric J2000 position (km) and velocity (km/s) at TDB seconds past J2000.
     pub(super) fn state(&self, target: i32, et: f64) -> Result<[[f64; 3]; 2], Error> {
+        self.check_time(et)?;
         self.state_from::<true>(target, 0, et)
     }
 
@@ -147,9 +180,13 @@ impl<'a> De440s<'a> {
         origin: i32,
         et: f64,
     ) -> Result<[[f64; 3]; 2], Error> {
-        // Record 62 contains three control words and 14 five-word summaries.
+        // Summaries follow the subset version word or three control words in DAF record 62.
+        let first = if self.0.len() == CIVIL_SIZE {
+            1
+        } else {
+            61 * 128 + 3
+        };
         // Each center precedes its satellites, so a backward pass reaches the SSB.
-        let first = 61 * 128 + 3;
         let mut state = [[0.0; 3]; 2];
         let words = self.0.as_chunks::<8>().0;
         let (summaries, _) = words[first..first + 14 * 5].as_chunks::<5>();
@@ -246,6 +283,12 @@ mod tests {
     fn rejects_wrong_size_and_digest() {
         for bytes in [&[][..], &vec![0; SIZE][..]] {
             assert!(matches!(De440s::new(bytes), Err(Error::InvalidEphemeris)));
+        }
+        for bytes in [&[][..], &vec![0; CIVIL_SIZE][..]] {
+            assert!(matches!(
+                De440s::from_civil_subset(bytes),
+                Err(Error::InvalidEphemeris)
+            ));
         }
     }
 }

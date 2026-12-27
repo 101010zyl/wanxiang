@@ -37,7 +37,8 @@ Use unrounded values to classify the [lunar mansion and quarter](nakshatra.md).
 - **DE440s.** Obtain the unmodified [JPL SSD file](https://ssd.jpl.nasa.gov/ftp/eph/planets/bsp/de440s.bsp)
   separately. See [Park et al.](https://ssd.jpl.nasa.gov/doc/de440_de441.html)
   and [NAIF](https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/).
-  Wanxiang ships no kernel. A different file fails with `InvalidEphemeris`.
+  Wanxiang ships no kernel. `De440s::new` and `De440s::from_owned`
+  accept only the original file. Other bytes give `InvalidEphemeris`.
   The [reader](../src/astro/spk.rs) uses the exact layout below, so keep
   checksum verification in front of all record access. The kernel can be
   borrowed or copied into owned storage for reuse.
@@ -54,6 +55,41 @@ Use the right-hand polynomial at an internal join and include the
 last endpoint. Differentiate the Chebyshev series and divide by its
 time radius for velocity in km/s. This is a numerical data reader.
 No SPICE toolkit code is needed.
+
+## Civil subset
+
+For a smaller local file, extract the same complete records for every
+birth date with [this Python 3 standard-library tool](../tools/civil_subset.py).
+Run from the repository root with the original JPL DE440s file.
+The tool checks both digests and refuses to replace an existing file.
+
+```sh
+export DE440S=/absolute/path/to/de440s.bsp
+mkdir -p target
+python3 tools/civil_subset.py "$DE440S" target/de440s-civil.bin
+cargo test --locked --release --features astro --test civil_subset -- --include-ignored
+```
+
+| File | Bytes | SHA-256 |
+| --- | ---: | --- |
+| de440s-civil.bin | 16,660,376 | `6d0306da690a606a2d961400fcab7ba613280ac331be0075413e9cff7ba9057d` |
+
+Pass the bytes to `De440s::from_civil_subset` or
+[`load_civil_subset`](../bindings/README.md#sun-and-moon). The digest covers
+the eight ASCII bytes `WX440S01`, 14 relocated five-word summaries and
+each segment's original records followed by its updated four-word
+directory. Word layout and segment order follow the original. The file
+is a Wanxiang extract of JPL DE440s (Park et al., [2021](https://doi.org/10.3847/1538-3881/abd414)).
+Keep the binary out of Git and review upstream terms before distribution.
+
+The tool selects whole records intersecting 1900–2052 with five days
+on each side in TDB. Rounding out to record boundaries leaves eight days
+before 1900 and five after 2052 in the common interval
+`[-3156408000, 1673006400)` seconds from J2000 TDB. The right endpoint
+belongs to the first omitted Earth and Moon records. The same interval
+applies to every target and empty batches. A calculation needing any
+sample outside this range returns `OutsideEphemeris`. Use the original
+file for wider coverage.
 
 ## Geometric states
 
@@ -83,8 +119,8 @@ assert!(solar[0] > 0.0);
 The time argument counts seconds from JD 2451545.0 **TDB**. For a
 resolved civil instant pass [`epoch.tdb_seconds()`](astronomy.md#supply-one-instant-and-two-corrections).
 `epoch.tt_seconds()` counts from JD 2451545.0 **TT** and omits the
-geocentric TDB−TT correction. With TDB supplied directly, the full
-kernel interval `[-4734072000, 4735368000]` is available. The civil
+geocentric TDB−TT correction. With the original file and TDB supplied
+directly, the full interval `[-4734072000, 4735368000]` is available. The civil
 input limits on `Epoch` are unchanged. Nonfinite or out-of-range
 seconds yield `Error::OutsideEphemeris`, even for an empty batch.
 

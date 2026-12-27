@@ -102,7 +102,7 @@ pub enum Error {
     InvalidAspect,
     /// A TT search interval or list of longitude targets is invalid.
     InvalidEventSearch,
-    /// Supplied bytes are not the supported JPL DE440s kernel.
+    /// Supplied bytes do not match the selected DE440s format.
     InvalidEphemeris,
     /// A position at reception or emission is unavailable for this model.
     OutsideEphemeris,
@@ -132,7 +132,7 @@ impl std::fmt::Display for Error {
             Self::UndefinedHouses => "Placidus houses are undefined at this site and time",
             Self::InvalidAspect => "invalid aspect longitude, speed or orb",
             Self::InvalidEventSearch => "invalid TT interval or longitude targets",
-            Self::InvalidEphemeris => "expected the original JPL DE440s kernel",
+            Self::InvalidEphemeris => "unexpected bytes for the selected DE440s format",
             Self::OutsideEphemeris => "time outside the selected ephemeris",
             Self::LeapSecond => "leap-second input is unsupported",
             Self::ClockGap => "no civil label at the 1972 time model change",

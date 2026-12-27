@@ -8,8 +8,8 @@ The viewer column describes the local Chinese HTML build. The separate
 [static reader](../app/reader/README.md) implements a shared birth record
 and four summaries from the [design proposal](../app/design.md). For current controls, use the [viewer guide](../app/README.md).
 
-**DE440s** marks a calculation that needs the original [JPL ephemeris
-file](luminaries.md#state-sources). The library checks its contents.
+**DE440s** marks a calculation that needs the [JPL ephemeris](luminaries.md#state-sources).
+Rust and both bindings can also use a verified [civil subset](luminaries.md#civil-subset).
 The [operation table](../bindings/README.md#json-calls) tells you which
 calculator to call. All examples use synthetic inputs.
 
@@ -34,7 +34,7 @@ Enable `astro` for this section and both chart traditions below. Use
 | Rules and limits | Rust | Python / WebAssembly | Offline viewer | Tests |
 | --- | --- | --- | --- | --- |
 | [Time scales, angles and zodiac origins](astronomy.md) | [Epoch](../src/astro.rs), [clock](../src/astro/clock.rs) | [Explicit or estimated corrections](../bindings/README.md#chart-angles), [TT conversion](../bindings/README.md#event-time) | [双黄道对照](../app/README.md#input-conventions) uses estimates. Provide a site for angles. | [Time and angles](../tests/astro.rs) |
-| [Geometric positions, distances and velocities](luminaries.md#geometric-states) · **DE440s** | [De440s](../src/astro/spk.rs) | Unavailable | Unavailable | [State vectors](../tests/luminaries.rs) |
+| [Geometric positions, distances and velocities](luminaries.md#geometric-states) · **DE440s** | [De440s](../src/astro/spk.rs) | [`geometric_state`](../bindings/README.md#geometric-states) | Unavailable | [State vectors](../tests/luminaries.rs) |
 | [Sun and Moon](luminaries.md) have a built-in approximation. Ten bodies and [true nodes](nodes.md) need **DE440s**. | [Positions](../src/astro/luminaries.rs), [nodes](../src/astro/nodes.rs) | [Sun and Moon](../bindings/README.md#sun-and-moon), [ten bodies](../bindings/README.md#ten-bodies), [nodes](../bindings/README.md#lunar-nodes) | [Positions and motion](../app/README.md#ephemeris-and-motion). Node choice in Indian natal charts only. | [Positions](../tests/luminaries.rs), [nodes](../tests/nodes.rs) |
 | [Turns and crossings](events.md) · **DE440s** | [Events](../src/astro/events.rs) | [Targets in either zodiac](../bindings/README.md#timelines) | [Timelines](../app/README.md#timelines) with preset targets | [Events](../tests/events.rs) |
 | [Birth-time windows](events.md#birth-time-windows) · **DE440s**. Up to 24 TT hours at latitudes within ±66°. | [Sensitivity](../src/sensitivity.rs) | [Window search](../bindings/README.md#birth-time-windows) | [Signs, houses and quarters](../app/README.md#birth-time-sensitivity), excluding nodes and aspects | [Windows](../tests/events.rs) |
