@@ -15,9 +15,10 @@ of date conversion from birth times.
 | Event time and local labels | [Time conversion](docs/astronomy.md#event-time) | `cargo test --locked --all-features --test astro` |
 | Geocentric positions, motion and lunar mansions | [Positions](docs/luminaries.md), [nakshatra](docs/nakshatra.md) | `cargo test --locked --features astro --test luminaries --test nakshatra` |
 | Native natal charts | [Architecture](docs/architecture.md) | `cargo test --locked --features astro --test natal` (add `-- --include-ignored` with DE440S) |
-| Houses and divisional placements | [Houses](docs/houses.md), [D1 and D9](docs/nakshatra.md) | `cargo test --locked --features astro --test houses --test nakshatra` |
+| Houses and divisional placements | [Houses](docs/houses.md), [Sixteen divisions](docs/nakshatra.md#sixteen-parashari-divisions) | `cargo test --locked --features astro --test houses --test nakshatra --test varga` |
 | Western major aspects and D1 graha drishti | [Aspects](docs/aspects.md) | `cargo test --locked --features astro --test aspects` |
 | Tropical and Lahiri turns, transits and returns | [Events](docs/events.md) | `cargo test --locked --features astro --lib --test events` |
+| Secondary progressions and true solar arc | [Progressions](docs/progressions.md) | `cargo test --locked --features astro --lib --test progressions` (add `-- --include-ignored` with DE440S) |
 | Birth-time windows | [Changes](docs/events.md#birth-time-windows) | `cargo test --locked --features astro --lib --test events` |
 | Vimshottari periods | [Vimshottari](docs/vimshottari.md) | `cargo test --locked --features astro --test vimshottari` |
 | Mean and true lunar nodes | [Lunar nodes](docs/nodes.md) | `cargo test --locked --features astro --test nodes` |

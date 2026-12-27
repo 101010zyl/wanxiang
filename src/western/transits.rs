@@ -1,7 +1,7 @@
 use super::aspects::MAJOR_OFFSETS;
 use crate::{
     Error,
-    astro::{BODIES, Body, De440s, Epoch, EventKind, LongitudeEvent, advance},
+    astro::{BODIES, Body, De440s, Epoch, EventKind, LongitudeEvent, advance, distance},
 };
 
 /// A moving body's contact with one of the ten fixed tropical natal directions.
@@ -22,6 +22,16 @@ fn contact(event: &LongitudeEvent) -> bool {
     )
 }
 
+// The entire supported age span maps to less than 154 ephemeris days.
+// The Sun travels less than half a turn, including a crossing of 0°.
+pub(super) fn directed(base: f64, natal_sun: f64, sun: f64) -> f64 {
+    if base == natal_sun {
+        sun
+    } else {
+        advance(base, distance(sun, natal_sun))
+    }
+}
+
 impl Epoch {
     /// Search for the five major tropical aspects of `moving` to all ten
     /// bodies at this birth epoch. Keep repeated passes and every natal
@@ -33,14 +43,27 @@ impl Epoch {
         start: f64,
         end: f64,
     ) -> Result<Vec<Transit>, Error> {
+        self.natal_contacts(kernel, moving, start, end, false)
+    }
+
+    pub(super) fn natal_contacts(
+        self,
+        kernel: &De440s<'_>,
+        moving: Body,
+        start: f64,
+        end: f64,
+        solar_arc: bool,
+    ) -> Result<Vec<Transit>, Error> {
         let natal = self.directions(Some(kernel), BODIES)?;
         let mut labels = Vec::new();
         let mut targets = Vec::new();
-        let mut birth = None;
+        let index = BODIES
+            .iter()
+            .position(|&b| b == moving)
+            .expect("ten bodies");
+        let base = natal[index].tropical_deg;
+        let sun = natal[0].tropical_deg;
         for (body, position) in BODIES.into_iter().zip(natal) {
-            if body == moving {
-                birth = Some((self.tt_seconds(), position.tropical_deg));
-            }
             for offset in MAJOR_OFFSETS {
                 let target = advance(position.tropical_deg, f64::from(offset));
                 labels.push((target, body, offset.min(360 - offset)));
@@ -49,7 +72,21 @@ impl Epoch {
                 }
             }
         }
-        let events = kernel.events(moving, start, end, &targets, |p| p.tropical_deg, birth)?;
+        let driver = if solar_arc { Body::Sun } else { moving };
+        let events = kernel.events(
+            driver,
+            start,
+            end,
+            &targets,
+            |p| {
+                if solar_arc {
+                    directed(base, sun, p.tropical_deg)
+                } else {
+                    p.tropical_deg
+                }
+            },
+            Some((self.tt_seconds(), base)),
+        )?;
         let mut hits = Vec::new();
         for event in events.into_iter().filter(contact) {
             for &(target, natal, angle_deg) in &labels {

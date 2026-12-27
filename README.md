@@ -275,6 +275,8 @@ with `astro::HouseSystem::WholeSign`, `Equal` or `Placidus`.
 For [D1 and D9](docs/nakshatra.md#d1-and-d9-placements) classify the
 Lahiri Ascendant and each sidereal position with `Nakshatra`. Use
 `Body::graha_drishti` for [full D1 aspects](docs/aspects.md#indian-full-graha-drishti).
+For [all sixteen divisions](docs/nakshatra.md#sixteen-parashari-divisions)
+use `indian::Division::new(n)` with the original sidereal degrees.
 Use the same epoch and verified kernel for both complete charts. The
 [natal requests](bindings/README.md#natal-placements) in Python and
 WebAssembly use these Rust constructors.
@@ -288,6 +290,9 @@ fn compare(epoch: Epoch, kernel: &De440s<'_>) -> Result<(), wanxiang::Error> {
     let moon = india.placement(Body::Moon).unwrap();
     println!("Moon signs in tropical and Lahiri D1: {} and {}",
         west.placement(Body::Moon).unwrap().sign, moon.placement.d1_sign);
+    let d10 = indian::Division::new(10).unwrap();
+    let tenth = d10.placement(moon.planet.position.lahiri_deg, india.axes.ascendant).unwrap();
+    println!("D10 Moon in house {}", tenth.house);
     println!("Major aspects within six degrees: {}", west.aspects(6.)?.len());
     Ok(())
 }
@@ -303,6 +308,9 @@ For [turns and crossings](docs/events.md) pass the body's
 `kernel.tropical_events` or `kernel.lahiri_events`. With a birth epoch,
 use [Western transits and solar returns](docs/events.md#western-transits-and-solar-returns)
 or [Lahiri sign entries counted from the natal Moon](docs/events.md#indian-transits).
+For [secondary progressions and true solar arc](docs/progressions.md)
+use `epoch.western_progressions` at a target instant or
+`epoch.progression_events` for contacts with the natal chart over a TT interval.
 For [Vimshottari](docs/vimshottari.md)
 pass the Moon's sidereal longitude and the chosen year length to
 `astro::vimshottari`. The [timeline requests](bindings/README.md#timelines)

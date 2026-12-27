@@ -87,6 +87,8 @@ const planets = { local:"2024-04-01T22:14:00", zone:{offset_seconds:0} };
 assert.equal(ask({planets}).error, "ephemeris_required");
 const epoch = { local:"2000-01-01T12:00:00", zone:{offset_seconds:0},
                 corrections:{ut1_minus_clock_seconds:0, delta_t_seconds:0} };
+assert.deepEqual(ask({varga:{division:30, longitude_deg:10, ascendant_deg:35}}).ok,
+                 {division:30, part:3, sign:9, house:4});
 const mean = ask({mean_nodes:epoch}).ok;
 assert.equal(mean.node_model, "mean_iers_2003");
 assert.ok(Math.abs(mean.ascending.tropical_deg - 125.0406850092) < 1e-8);
@@ -118,6 +120,24 @@ if (process.env.DE440S) {
   assert.equal(india.ascendant.d9_house, 1);
   assert.equal(west.aspects, undefined);
   const placidus = {...site, house_system:"placidus", aspect_orb_deg:6};
+  const divided = run({indian_natal:{...site, node_model:"true", divisions:[30,9,60]}});
+  for (const p of [divided.ascendant, ...divided.bodies, divided.rahu, divided.ketu]) {
+    assert.deepEqual(p.divisions.map(v => v.division), [30,9,60]);
+    assert.equal(p.divisions[1].house, p.d9_house);
+    assert.equal(p.divisions[1].sign, p.d9_sign);
+  }
+  // Synthetic TT examples from docs/progressions.md.
+  const progress = {birth:{...epoch, local:"2000-03-18T00:00:00"}, target_tt_seconds:322178852.16};
+  const arc = run({western_progressions:{...progress, method:"solar_arc"}});
+  const secondary = run({western_progressions:{...progress, method:"secondary", aspect_orb_deg:1}});
+  assert.ok(Math.abs(arc.solar_arc_deg - 9.916566423) < 1e-7);
+  assert.equal(arc.progressed_tt_seconds, 7473600);
+  assert.deepEqual(arc.bodies[0], secondary.bodies[0]);
+  assert.ok(secondary.aspects.length > 0);
+  const progressedContacts = run({progression_events:{birth:{...epoch, local:"2000-02-12T00:00:00"},
+    method:"secondary", naif:199, start_tt_seconds:3585600, end_tt_seconds:1672574400}});
+  assert.deepEqual(progressedContacts.events.filter(h => h.natal_naif === 6 && h.angle_deg === 60)
+    .map(h => h.kind), ["direct", "retrograde", "direct"]);
   const chartP = run({western_natal:placidus});
   assert.equal(chartP.cusps_deg[9], chartP.tropical.midheaven);
   assert.ok(chartP.aspects.length > 0);

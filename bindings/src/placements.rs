@@ -35,6 +35,8 @@ pub(super) struct Indian {
     node_model: Nodes,
     #[serde(default)]
     graha_drishti: bool,
+    #[serde(default)]
+    divisions: Vec<u8>,
 }
 
 #[derive(Deserialize)]
@@ -44,20 +46,23 @@ enum Nodes {
     True,
 }
 
-fn orb<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<f64>, D::Error> {
+pub(super) fn orb<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<f64>, D::Error> {
     f64::deserialize(d).map(Some)
 }
 
-fn aspect(pair: western::AspectPair) -> Value {
-    let hit = pair.aspect;
-    let phase = match hit.phase {
+pub(super) fn phase(value: AspectPhase) -> &'static str {
+    match value {
         AspectPhase::Exact => "exact",
         AspectPhase::Applying => "applying",
         AspectPhase::Separating => "separating",
         AspectPhase::Unresolved => "unresolved",
-    };
+    }
+}
+
+fn aspect(pair: western::AspectPair) -> Value {
+    let hit = pair.aspect;
     json!({"a_naif":pair.a as i32, "b_naif":pair.b as i32,
-        "angle_deg":hit.angle_deg,"orb_deg":hit.orb_deg,"phase":phase})
+        "angle_deg":hit.angle_deg,"orb_deg":hit.orb_deg,"phase":phase(hit.phase)})
 }
 
 impl System {
@@ -149,12 +154,46 @@ impl Western {
     }
 }
 
-fn place(row: &mut Value, p: indian::Placement) {
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct VargaInput {
+    division: u8,
+    longitude_deg: f64,
+    ascendant_deg: f64,
+}
+
+impl VargaInput {
+    pub(super) fn calculate(self) -> Result<Value, Code> {
+        let d = indian::Division::new(self.division).ok_or("invalid_division")?;
+        varga(d, self.longitude_deg, self.ascendant_deg)
+    }
+}
+
+fn varga(d: indian::Division, lon: f64, asc: f64) -> Result<Value, Code> {
+    let v = d.placement(lon, asc).ok_or("invalid_longitude")?;
+    Ok(json!({"division":d.factor(), "part":v.part, "sign":v.sign, "house":v.house}))
+}
+
+fn place(
+    row: &mut Value,
+    p: indian::Placement,
+    lon: f64,
+    asc: f64,
+    divisions: &[indian::Division],
+) -> Result<(), Code> {
     row["nakshatra"] = mansion(p.nakshatra);
     row["d1_sign"] = json!(p.d1_sign);
     row["d1_house"] = json!(p.d1_house);
     row["d9_sign"] = json!(p.d9_sign);
     row["d9_house"] = json!(p.d9_house);
+    if !divisions.is_empty() {
+        let rows = divisions
+            .iter()
+            .map(|&d| varga(d, lon, asc))
+            .collect::<Result<_, _>>()?;
+        row["divisions"] = Value::Array(rows);
+    }
+    Ok(())
 }
 
 impl Indian {
@@ -164,15 +203,36 @@ impl Indian {
             Nodes::Mean => NodeModel::Mean,
             Nodes::True => NodeModel::True,
         };
+        let mut divisions = Vec::new();
+        for factor in self.divisions {
+            let d = indian::Division::new(factor).ok_or("invalid_division")?;
+            if divisions.contains(&d) {
+                return Err("invalid_division");
+            }
+            divisions.push(d);
+        }
         let chart = indian::Chart::new(epoch, kernel, self.longitude, self.latitude, model)
             .map_err(error)?;
         result["ephemeris"] = json!("de440s");
         result["lahiri"] = angles(chart.axes);
-        place(&mut result["ascendant"], chart.ascendant);
+        let asc = chart.axes.ascendant;
+        place(
+            &mut result["ascendant"],
+            chart.ascendant,
+            asc,
+            asc,
+            &divisions,
+        )?;
         let mut rows = Vec::with_capacity(chart.bodies().len());
         for p in chart.bodies() {
             let mut row = planet(p.planet);
-            place(&mut row, p.placement);
+            place(
+                &mut row,
+                p.placement,
+                p.planet.position.lahiri_deg,
+                asc,
+                &divisions,
+            )?;
             if self.graha_drishti {
                 row["graha_drishti"] = Value::Array(
                     chart
@@ -191,7 +251,7 @@ impl Indian {
         ] {
             let mut row = position(pos);
             node_rates(&mut row, chart.nodes);
-            place(&mut row, placement);
+            place(&mut row, placement, pos.lahiri_deg, asc, &divisions)?;
             result[key] = row;
         }
         Ok(result)

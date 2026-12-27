@@ -108,7 +108,7 @@ impl De440s<'_> {
         start: f64,
         end: f64,
         targets: &[f64],
-        select: fn(Position) -> f64,
+        select: impl Fn(Position) -> f64,
         birth: Option<(f64, f64)>,
     ) -> Result<Vec<LongitudeEvent>, Error> {
         search(start, end, targets, birth, |t| {

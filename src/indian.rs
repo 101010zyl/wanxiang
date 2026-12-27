@@ -1,7 +1,8 @@
-//! Lahiri natal charts, D1 and D9 placements and full graha drishti.
+//! Lahiri natal charts, divisional placements and full graha drishti.
 
 mod nakshatra;
 mod transits;
+mod varga;
 mod vimshottari;
 use crate::{
     Error,
@@ -9,7 +10,20 @@ use crate::{
 };
 pub use nakshatra::Nakshatra;
 pub use transits::{Ingress, Transits};
+pub use varga::{Division, Varga};
 pub use vimshottari::{DashaLord, DashaPeriod, DashaYear, Mahadasha, vimshottari};
+
+// Zero-based index across the zodiac for `factor` equal parts per sign.
+fn equal_part(degrees: f64, factor: u8) -> Option<u16> {
+    if !(0.0..360.0).contains(&degrees) {
+        return None;
+    }
+    // Scaling can round across a boundary. Compare in degrees at the nearest edge.
+    let factor = f64::from(factor);
+    let k = (degrees * factor / 30.0).round() as u16;
+    let edge = f64::from(k) * 30.0 / factor;
+    Some(if degrees < edge { k - 1 } else { k })
+}
 
 /// Which lunar orbit to use for both Rahu and Ketu.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

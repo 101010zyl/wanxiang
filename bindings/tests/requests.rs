@@ -616,3 +616,55 @@ fn timeline_options_are_explicit() {
         assert_eq!(get(json!({op:malformed})), invalid);
     }
 }
+
+#[test]
+fn sidereal_varga_needs_no_ephemeris() {
+    // At 10° Aries the third D30 band starts in Sagittarius. At 35°
+    // the second Taurus band rises in Virgo. See docs/nakshatra.md.
+    let mut q = json!({"division":30,"longitude_deg":10,"ascendant_deg":35});
+    assert_eq!(
+        get(json!({"varga":q})),
+        json!({"ok":{"division":30,"part":3,"sign":9,"house":4}})
+    );
+    for (key, bad, code) in [
+        ("division", json!(5), "invalid_division"),
+        ("division", json!(256), "invalid_request"),
+        ("longitude_deg", json!(-1), "invalid_longitude"),
+        ("ascendant_deg", json!(360), "invalid_longitude"),
+        ("unknown", Value::Null, "invalid_request"),
+    ] {
+        let mut wrong = q.clone();
+        wrong[key] = bad;
+        assert_eq!(get(json!({"varga":wrong})), json!({"error":code}));
+    }
+    q["division"] = Value::Null;
+    assert_eq!(get(json!({"varga":q})), json!({"error":"invalid_request"}));
+}
+
+#[test]
+fn progressions_require_a_method_and_a_kernel() {
+    let birth = json!({"local":"2000-01-01T12:00:00","zone":{"offset_seconds":0}});
+    let invalid = json!({"error":"invalid_request"});
+    for (op, mut q) in [
+        (
+            "western_progressions",
+            json!({"birth":birth,"target_tt_seconds":30}),
+        ),
+        (
+            "progression_events",
+            json!({"birth":birth,"start_tt_seconds":0,"end_tt_seconds":30,"naif":199}),
+        ),
+    ] {
+        assert_eq!(get(json!({op:q})), invalid);
+        for method in [Value::Null, json!("other"), json!({"secondary":null})] {
+            q["method"] = method;
+            assert_eq!(get(json!({op:q})), invalid);
+        }
+        for method in ["secondary", "solar_arc"] {
+            q["method"] = json!(method);
+            assert_eq!(get(json!({op:q})), json!({"error":"ephemeris_required"}));
+        }
+        q["aspect_orb_deg"] = Value::Null;
+        assert_eq!(get(json!({op:q})), invalid);
+    }
+}

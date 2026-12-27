@@ -79,6 +79,8 @@ planets = dict(local="2024-04-01T22:14:00", zone={"offset_seconds": 0})
 assert ask(planets=planets) == {"error": "ephemeris_required"}
 epoch = dict(local="2000-01-01T12:00:00", zone={"offset_seconds": 0},
              corrections=dict(ut1_minus_clock_seconds=0, delta_t_seconds=0))
+assert ask(varga=dict(division=30, longitude_deg=10, ascendant_deg=35)) == {
+    "ok": dict(division=30, part=3, sign=9, house=4)}
 mean = ask(mean_nodes=epoch)["ok"]
 assert mean["node_model"] == "mean_iers_2003"
 assert abs(mean["ascending"]["tropical_deg"] - 125.0406850092) < 1e-8
@@ -113,6 +115,31 @@ if "DE440S" in os.environ:
 
     def natal(**query):
         return json.loads(kernel.calculate(json.dumps(query)))
+
+    base = dict(site, node_model="mean")
+    assert natal(indian_natal=dict(base, divisions=[]))["ok"] == india
+    for bad in [[9, 9], [6]]:
+        assert natal(indian_natal=dict(base, divisions=bad)) == {"error": "invalid_division"}
+    divided = natal(indian_natal=dict(base, divisions=[60, 9, 30]))["ok"]
+    for item in [*divided["bodies"], divided["ascendant"], divided["rahu"], divided["ketu"]]:
+        rows = item["divisions"]
+        assert [v["division"] for v in rows] == [60, 9, 30]
+        assert (rows[1]["sign"], rows[1]["house"]) == (item["d9_sign"], item["d9_house"])
+
+    # Synthetic TT examples derived in docs/progressions.md.
+    birth = dict(epoch, local="2000-03-18T00:00:00")
+    progress = dict(birth=birth, method="solar_arc", target_tt_seconds=322178852.16)
+    arc = natal(western_progressions=progress)["ok"]
+    assert abs(arc["solar_arc_deg"] - 9.916566423) < 1e-7 and "aspects" not in arc
+    assert arc["birth_tt_seconds"] == 6609600 and arc["progressed_tt_seconds"] == 7473600
+    secondary = natal(western_progressions=dict(progress, method="secondary", aspect_orb_deg=1))["ok"]
+    assert arc["bodies"][0] == secondary["bodies"][0] and "solar_arc_deg" not in secondary
+    assert abs(secondary["bodies"][1]["tropical_deg"] - 277.451085688) < 1e-7
+    assert secondary["aspects"] and secondary["year_days"] == 365.24219
+    window = dict(birth=epoch, method="solar_arc", naif=301, start_tt_seconds=0, end_tt_seconds=1)
+    own, = natal(progression_events=window)["ok"]["events"]
+    assert own["tt_seconds"] == own["progressed_tt_seconds"] == own["angle_deg"] == 0
+    assert own["natal_naif"] == 301 and own["kind"] == "direct"
 
     placidus = dict(site, house_system="placidus", aspect_orb_deg=6)
     chart_p = natal(western_natal=placidus)["ok"]

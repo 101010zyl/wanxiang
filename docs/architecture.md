@@ -14,10 +14,11 @@ figures. The optional `astro` feature enables four modules.
   event solver takes a longitude function. Tests can supply analytic
   tracks without loading a planetary kernel.
 - [western](../src/western.rs) uses those measurements to build tropical
-  charts, place bodies in houses, pair aspects and find transits and returns.
+  charts, place bodies in houses, pair aspects and find transits, returns
+  and progressed contacts.
 - [indian](../src/indian.rs) uses the same measurements for Lahiri natal
-  charts, lunar quarters, D1/D9 placements, graha drishti, Vimshottari
-  periods and transits.
+  charts, lunar quarters, sixteen divisional placements, graha drishti,
+  Vimshottari periods and transits.
 - [sensitivity](../src/sensitivity.rs) combines house and sign changes
   with Lahiri quarter changes for a birth window.
 
@@ -54,6 +55,8 @@ supplies Gregorian dates, times and offsets with its system clock disabled.
 | What changes during a possible birth interval? | [sensitivity.rs](../src/sensitivity.rs) | Combine [sign and quarter crossings](events.md#birth-time-windows) with moving houses and automatic Earth rotation at one site. |
 | What does the moving body cross relative to the natal chart? | [Western](../src/western/transits.rs) and [Indian](../src/indian/transits.rs) | Use tropical [natal targets and solar returns](events.md#western-transits-and-solar-returns) or [D1 entries](events.md#indian-transits) with the Lahiri offset evaluated at each sample. |
 | Which Vimshottari periods contain birth? | [vimshottari.rs](../src/indian/vimshottari.rs) | [Major and minor periods](vimshottari.md) use lunar longitude, a fixed year length and offsets from birth. |
+| What moves in secondary progressions or solar arc? | [progressions.rs](../src/western/progressions.rs) | Map [target TT to ephemeris TT](progressions.md) and reuse the transit solver for moving-to-natal contacts. |
+| Which divisional sign and house? | [varga.rs](../src/indian/varga.rs) | Use [the same division](nakshatra.md#sixteen-parashari-divisions) for a point and the rising longitude. |
 | Which lunar mansion, quarter and D1/D9 placements? | [nakshatra.rs](../src/indian/nakshatra.rs) | Classify the unrounded [sidereal longitude](nakshatra.md). |
 | Which solar year and month have started? | [lib.rs](../src/lib.rs) | Compare the original timestamp with the stored [solar terms](ephemeris.md). |
 | Which day and double hour apply? | [solar.rs](../src/solar.rs) and [lib.rs](../src/lib.rs) | Read the [selected clock](solar-time.md), then apply [DayBoundary](calculation.md). Only apparent time needs the equation of time. |

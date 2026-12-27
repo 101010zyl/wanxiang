@@ -24,13 +24,7 @@ impl Nakshatra {
     /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```
     pub fn from_sidereal(degrees: f64) -> Option<Self> {
-        if !(0.0..360.0).contains(&degrees) {
-            return None;
-        }
-        // Scaling can round across a boundary. Compare in degrees at the nearest edge.
-        let k = (degrees * 3.0 / 10.0).round() as u8;
-        let edge = f64::from(k) * 10.0 / 3.0;
-        Some(Self(if degrees < edge { k - 1 } else { k }))
+        Some(Self(super::equal_part(degrees, 9)? as u8))
     }
 
     /// One-based nakshatra number, from Ashwini (1) to Revati (27).

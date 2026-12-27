@@ -1,7 +1,8 @@
 use super::*;
 use wanxiang::{
-    astro::{EventKind, LongitudeEvent},
+    astro::{EventKind, LongitudeEvent, zodiac_sign},
     indian::{DashaLord, DashaPeriod, DashaYear, vimshottari},
+    western::{PROGRESSION_YEAR_DAYS, ProgressionMethod, Transit},
 };
 
 #[derive(Deserialize)]
@@ -153,15 +154,7 @@ impl Transits {
                 self.end_tt_seconds,
             )
             .map_err(error)?;
-        let events = hits
-            .into_iter()
-            .map(|hit| {
-                let mut r = row(hit.event);
-                r["natal_naif"] = json!(hit.natal as i32);
-                r["angle_deg"] = json!(hit.angle_deg);
-                r
-            })
-            .collect();
+        let events = hits.into_iter().map(transit_row).collect();
         Ok(timeline(result, self.naif, events))
     }
 
@@ -213,5 +206,109 @@ impl Returns {
             Body::Sun as i32,
             events.into_iter().map(row).collect(),
         ))
+    }
+}
+
+fn transit_row(hit: Transit) -> Value {
+    let mut r = row(hit.event);
+    r["natal_naif"] = json!(hit.natal as i32);
+    r["angle_deg"] = json!(hit.angle_deg);
+    r
+}
+
+#[derive(Deserialize)]
+#[serde(field_identifier, rename_all = "snake_case")]
+enum Method {
+    Secondary,
+    SolarArc,
+}
+
+impl Method {
+    fn resolve(self, birth: Epoch, result: &mut Value) -> ProgressionMethod {
+        let (name, method) = match self {
+            Method::Secondary => ("secondary", ProgressionMethod::Secondary),
+            Method::SolarArc => ("solar_arc", ProgressionMethod::SolarArc),
+        };
+        result["birth_tt_seconds"] = json!(birth.tt_seconds());
+        result["method"] = json!(name);
+        result["year_days"] = json!(PROGRESSION_YEAR_DAYS);
+        method
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Progressions {
+    #[serde(deserialize_with = "object")]
+    birth: SkyInput,
+    target_tt_seconds: f64,
+    method: Method,
+    #[serde(default, deserialize_with = "placements::orb")]
+    aspect_orb_deg: Option<f64>,
+}
+
+impl Progressions {
+    pub(super) fn calculate(self, kernel: &De440s<'_>) -> Result<Value, Code> {
+        let (epoch, mut result) = sky_epoch(self.birth)?;
+        let method = self.method.resolve(epoch, &mut result);
+        let chart = epoch
+            .western_progressions(kernel, self.target_tt_seconds, method)
+            .map_err(error)?;
+        result["ephemeris"] = json!("de440s");
+        result["target_tt_seconds"] = json!(self.target_tt_seconds);
+        result["progressed_tt_seconds"] = json!(chart.progressed_tt_seconds);
+        if let Some(arc) = chart.solar_arc_deg {
+            result["solar_arc_deg"] = json!(arc);
+        }
+        result["bodies"] = Value::Array(chart.bodies.iter().map(|p| json!({
+            "naif":p.body as i32,"natal_deg":p.natal_deg,"tropical_deg":p.tropical_deg,
+            "tropical_deg_per_day":p.tropical_deg_per_day,"sign":zodiac_sign(p.tropical_deg)
+        })).collect());
+        if let Some(orb) = self.aspect_orb_deg {
+            let hits = chart.aspects(orb).map_err(error)?;
+            result["aspect_orb_deg"] = json!(orb);
+            result["aspects"] = Value::Array(hits.into_iter().map(|pair| {
+                let hit = pair.aspect;
+                json!({"naif":pair.a as i32, "natal_naif":pair.b as i32,
+                    "angle_deg":hit.angle_deg,"orb_deg":hit.orb_deg,"phase":placements::phase(hit.phase)})
+            }).collect());
+        }
+        Ok(result)
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct ProgressionEvents {
+    #[serde(deserialize_with = "object")]
+    birth: SkyInput,
+    naif: i32,
+    start_tt_seconds: f64,
+    end_tt_seconds: f64,
+    method: Method,
+}
+
+impl ProgressionEvents {
+    pub(super) fn calculate(self, kernel: &De440s<'_>) -> Result<Value, Code> {
+        let (epoch, mut result) = sky_epoch(self.birth)?;
+        let method = self.method.resolve(epoch, &mut result);
+        let hits = epoch
+            .progression_events(
+                kernel,
+                body(self.naif)?,
+                self.start_tt_seconds,
+                self.end_tt_seconds,
+                method,
+            )
+            .map_err(error)?;
+        let events = hits
+            .into_iter()
+            .map(|hit| {
+                let mut r = transit_row(hit.contact);
+                r["progressed_tt_seconds"] = json!(hit.progressed_tt_seconds);
+                r
+            })
+            .collect();
+        Ok(timeline(result, self.naif, events))
     }
 }

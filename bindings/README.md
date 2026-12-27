@@ -333,6 +333,25 @@ of the seven bodies. The `graha_drishti` array in each body contains
 Omission or `false` skips the arrays. These options belong to their
 respective requests and reject explicit nulls.
 
+To request more divisions, add e.g. `"divisions":[10,30,60]` alongside
+`node_model`. Every point including both nodes and the Ascendant gains
+a `divisions` array in input order. An empty array or omission preserves
+the original response. Use distinct [supported D numbers](../docs/nakshatra.md#sixteen-parashari-divisions).
+A duplicate or unsupported byte gives `invalid_division`. Null, fractions
+and numbers outside 0–255 give `invalid_request`.
+
+For known sidereal longitudes, use **module-level** `calculate` without
+a kernel. Both angles must be in [0°, 360°) or the error is
+`invalid_longitude`.
+
+```json
+{"varga":{"division":30,"longitude_deg":10,"ascendant_deg":35}}
+```
+
+The result is `{"ok":{"division":30,"part":3,"sign":9,"house":4}}`.
+The same four keys identify each natal division. Part, sign and house
+start at 1. D30 has five unequal parts.
+
 ### Event time
 
 The plain calculator and the kernel handle accept these calls.
@@ -443,6 +462,33 @@ on the operation.
 | `western_transits` | `natal_naif` and `angle_deg` (0, 60, 90, 120 or 180) |
 | `indian_transits`, `indian_events` | `sign` entered and `from_moon`, both one-based or both `null` for `grazing` |
 | `solar_returns` | No extra fields |
+
+For [progressions](../docs/progressions.md), choose `secondary` or
+`solar_arc` and use a `birth` as above. Both requests return birth time
+metadata, `birth_tt_seconds`, `ephemeris`, `method` and `year_days`
+(365.24219). Target times must be on or after birth and in 1900–2052 TT.
+Only an exclusive end may reach 2053-01-01. Invalid bounds or body IDs
+give `invalid_event_search`.
+
+```json
+{"western_progressions":{"birth":{"local":"2000-03-18T00:00:00","zone":{"offset_seconds":0},"corrections":{"ut1_minus_clock_seconds":0,"delta_t_seconds":0}},"target_tt_seconds":322178852.16,"method":"solar_arc","aspect_orb_deg":1}}
+```
+
+The snapshot returns `target_tt_seconds`, `progressed_tt_seconds`
+(the ephemeris time), `solar_arc_deg` for solar arc only and ten `bodies`.
+Rows contain `naif`, `natal_deg`, `tropical_deg`, `sign` and
+`tropical_deg_per_day` per target day. Optional `aspect_orb_deg` (0–10,
+otherwise `invalid_aspect`) adds the orb setting and `aspects` with moving
+`naif`, fixed `natal_naif`, `angle_deg`, `orb_deg` and `phase`.
+
+```json
+{"progression_events":{"birth":{"local":"2000-02-12T00:00:00","zone":{"offset_seconds":0},"corrections":{"ut1_minus_clock_seconds":0,"delta_t_seconds":0}},"method":"secondary","naif":199,"start_tt_seconds":3585600,"end_tt_seconds":1672574400}}
+```
+
+The search returns `naif` and `events` as for `western_transits`. Each row
+adds `progressed_tt_seconds`. Use `tt_seconds` for event dates and for
+splitting the interval. For example, Mercury passes the sextile to natal
+Saturn three times in this interval.
 
 ```json
 {"vimshottari":{"birth":{"local":"2000-01-01T20:00:00","zone":{"iana":"Asia/Shanghai"}},"year":"gregorian"}}

@@ -1,7 +1,8 @@
-//! Tropical natal houses, body placements and major longitude aspects.
+//! Tropical natal houses, major aspects, transits and progressions.
 
 mod aspects;
 mod houses;
+mod progressions;
 mod transits;
 use crate::{
     Error,
@@ -9,6 +10,9 @@ use crate::{
 };
 pub use aspects::{Aspect, AspectPhase, major_aspect};
 pub use houses::{HouseSystem, Houses};
+pub use progressions::{
+    PROGRESSION_YEAR_DAYS, ProgressedBody, ProgressionEvent, ProgressionMethod, Progressions,
+};
 pub use transits::Transit;
 
 /// One body's tropical sign and house.
@@ -22,7 +26,7 @@ pub struct Placement {
     pub house: u8,
 }
 
-/// One unordered pair within the requested orb.
+/// One pair within the requested orb, in the order specified by the caller.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct AspectPair {
     /// First body in chart order.
