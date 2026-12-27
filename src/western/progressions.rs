@@ -68,14 +68,31 @@ impl Progressions {
     /// Compare each moving point (a) against each fixed natal point (b).
     /// Includes self-contacts. The phase threshold is in ephemeris days.
     pub fn aspects(&self, orb_deg: f64) -> Result<Vec<AspectPair>, Error> {
+        self.cross_aspects(self, false, orb_deg)
+    }
+
+    pub(super) fn cross_aspects(
+        &self,
+        other: &Self,
+        both: bool,
+        orb_deg: f64,
+    ) -> Result<Vec<AspectPair>, Error> {
         let mut hits = Vec::new();
         for a in &self.bodies {
-            for b in &self.bodies {
+            for b in &other.bodies {
+                let (longitude, rate) = if both {
+                    (
+                        b.tropical_deg,
+                        b.tropical_deg_per_day * PROGRESSION_YEAR_DAYS,
+                    )
+                } else {
+                    (b.natal_deg, 0.)
+                };
                 if let Some(aspect) = major_aspect(
                     a.tropical_deg,
                     a.tropical_deg_per_day * PROGRESSION_YEAR_DAYS,
-                    b.natal_deg,
-                    0.,
+                    longitude,
+                    rate,
                     orb_deg,
                 )? {
                     hits.push(AspectPair {

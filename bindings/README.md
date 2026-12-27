@@ -99,6 +99,12 @@ Do not send positional arrays, duplicate keys or host date objects.
 | `western_natal` | Birth, site, house system and verified handle | Tropical angles, cusps, ten signs and houses |
 | `western_synastry` | Two birth sites, house system, orb and verified handle | Cross-chart aspects and reciprocal house placements |
 | `western_composite` | Two birth sites, whole-sign or equal houses, orb and verified handle | Midpoint axes, cusps, bodies and aspects |
+| `western_davison` | Two sites with births, method, house system, orb and verified handle | Chart at midpoint TT and chosen geographic midpoint |
+| `composite_transit_chart` | Two sites with births, house system, target TT, orb and verified handle | Moving placements and aspects to a fixed composite |
+| `composite_transits` | Two sites with births, house system, moving body, TT interval and verified handle | Exact and grazing contacts with composite bodies and axes |
+| `progressed_synastry` | Two sites with births, methods, house system, target TT, orb and verified handle | Three comparisons with phases and reciprocal overlays |
+| `ashtakavarga` | Birth, site and verified handle | Seven rows, contributor grids, reductions, pindas and raw sign totals |
+| `bhava_bala` | Birth, site and verified handle | Twelve house centers, rulers, components and totals |
 | `shadbala` | Birth, site and verified handle | Solar day, six strengths, components and totals for seven planets |
 | `indian_natal` | Birth, site, node model, optional divisions and verified handle | Lahiri placements, optional divisions, D1 yogas and divisional strength |
 | `varga` | Division, sidereal point and rising longitude, plain calculator | Part, divisional sign and house |
@@ -401,6 +407,33 @@ with their respective `total`, then `dig`, `chesta`, `naisargika` and
 `drik`. Read `total_virupas`, `rupas`, `required_virupas` and `ratio`
 directly. Here the Sun's 529.622721 virupas give a ratio of 1.765409.
 
+### Ashtakavarga and house strength
+
+Reuse the `shadbala` input with either operation name below. Both
+require a verified handle. Each returns timing information, Lahiri
+offset and axes. Both examples use the same synthetic equatorial site.
+
+```json
+{"ashtakavarga":{"birth":{"local":"2000-01-01T12:00:00","zone":{"offset_seconds":0},"corrections":{"ut1_minus_clock_seconds":0,"delta_t_seconds":0}},"longitude":0,"latitude":0}}
+```
+
+[Ashtakavarga](../docs/ashtakavarga.md) returns seven `bodies` with
+`naif`, eight rows of `prastara`, `bindus`, `trikona`, `ekadhipatya`,
+`rashi_pinda`, `graha_pinda` and `shodhya_pinda`. Read each sign array
+from Aries. Contributor order matches the seven bodies with the Ascendant
+last. The top-level `sarva` here is
+`[25,27,23,25,35,29,29,26,33,26,31,28]`. No solar day is required.
+
+```json
+{"bhava_bala":{"birth":{"local":"2000-01-01T12:00:00","zone":{"offset_seconds":0},"corrections":{"ut1_minus_clock_seconds":0,"delta_t_seconds":0}},"longitude":0,"latitude":0}}
+```
+
+[Bhava Bala](../docs/bhava.md) shares the Shadbala `clock` and
+`undefined_solar_day` error. Its twelve `houses` give `house`,
+`madhya_deg`, `sign`, `lord_naif`, `adhipati`, `dig`, `drik`,
+`total_virupas` and `rupas`. House 1 here has Jupiter as its ruler
+and 588.390013 virupas. Invalid quadrants give `undefined_houses`.
+
 ### Synastry and midpoint composites
 
 Both [operations](../docs/relationships.md) require a verified handle,
@@ -424,6 +457,54 @@ It adds top-level `tropical` axes, `cusps_deg` and `bodies`. Its aspects
 compare the 45 distinct pairs within those ten bodies. The example
 gives a composite Sun at 326.307359°. Choose `equal` or `whole_sign`.
 A Placidus composite gives `invalid_request`.
+
+### Relationship timing
+
+These [four requests](../docs/davison.md) use the same two birth sites
+as synastry and a verified handle. Times are TT seconds from J2000.
+An orb is required in [0°, 10°] except for the exact transit search.
+
+```json
+{"western_davison":{"a":{"birth":{"local":"2000-01-01T12:00:00","zone":{"offset_seconds":0},"corrections":{"ut1_minus_clock_seconds":0,"delta_t_seconds":0}},"longitude":121.5,"latitude":31.2},"b":{"birth":{"local":"2000-03-18T00:00:00","zone":{"offset_seconds":0},"corrections":{"ut1_minus_clock_seconds":0,"delta_t_seconds":0}},"longitude":-74,"latitude":40.7},"house_system":"equal","method":"uncorrected","aspect_orb_deg":2}}
+```
+
+Choose `uncorrected` or `spherical`. The Davison result includes both
+input times (`a_tt_seconds`, `b_tt_seconds`), midpoint `tt_seconds`,
+`longitude`, `latitude`, `tropical` axes, `cusps_deg`, `bodies` with
+`tropical_deg_per_day`, and natal-style `aspects` with phase. It uses
+all three natal house systems. The spherical method can return
+`undefined_midpoint` near antipodes or `undefined_axes` at a pole.
+
+```json
+{"composite_transit_chart":{"a":{"birth":{"local":"2000-01-01T12:00:00","zone":{"offset_seconds":0},"corrections":{"ut1_minus_clock_seconds":0,"delta_t_seconds":0}},"longitude":121.5,"latitude":31.2},"b":{"birth":{"local":"2000-03-18T00:00:00","zone":{"offset_seconds":0},"corrections":{"ut1_minus_clock_seconds":0,"delta_t_seconds":0}},"longitude":-74,"latitude":40.7},"house_system":"equal","target_tt_seconds":760650954.022,"aspect_orb_deg":1}}
+```
+
+The snapshot gives ten moving `bodies` in the composite houses and
+`aspects` with moving `naif`, `angle_deg`, `orb_deg` and `phase`.
+Each aspect or event names its fixed target by `composite_naif` or
+`axis` (`ascendant`, `descendant`, `midheaven`, `imum_coeli`).
+
+```json
+{"composite_transits":{"a":{"birth":{"local":"2000-01-01T12:00:00","zone":{"offset_seconds":0},"corrections":{"ut1_minus_clock_seconds":0,"delta_t_seconds":0}},"longitude":121.5,"latitude":31.2},"b":{"birth":{"local":"2000-03-18T00:00:00","zone":{"offset_seconds":0},"corrections":{"ut1_minus_clock_seconds":0,"delta_t_seconds":0}},"longitude":-74,"latitude":40.7},"house_system":"equal","naif":10,"start_tt_seconds":760650950,"end_tt_seconds":760650960}}
+```
+
+This search returns the moving `naif` and `events` with `kind`,
+`tt_seconds`, `longitude_deg`, `angle_deg` and the target. The example
+contains the Sun conjunct the composite Sun. Both composite operations
+accept `whole_sign` and `equal` only. A Placidus request is invalid.
+
+```json
+{"progressed_synastry":{"a":{"birth":{"local":"2000-01-01T12:00:00","zone":{"offset_seconds":0},"corrections":{"ut1_minus_clock_seconds":0,"delta_t_seconds":0}},"longitude":121.5,"latitude":31.2},"b":{"birth":{"local":"2000-03-18T00:00:00","zone":{"offset_seconds":0},"corrections":{"ut1_minus_clock_seconds":0,"delta_t_seconds":0}},"longitude":-74,"latitude":40.7},"house_system":"equal","method":"secondary","angle_method":"naibod_ra","target_tt_seconds":322178852.16,"aspect_orb_deg":3}}
+```
+
+Choose `secondary` or `solar_arc` and `naibod_ra` or `solar_arc_mc`.
+The two [progressed charts](../docs/progressions.md) appear under `a`
+and `b`, including angles and cusps. Each comparison gives `overlays`
+and `aspects` with phase. `a_to_b` compares progressed A to natal B.
+In `b_to_a`, the first operand (`a_naif` and the first body in `a_in_b`)
+is progressed B and the second is natal A. `both` compares progressed
+A with progressed B. The example gives 11, 15 and 17 hits respectively.
+A target before either birth returns `invalid_event_search`.
 
 ### Event time
 

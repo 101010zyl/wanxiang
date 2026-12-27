@@ -741,3 +741,68 @@ fn relationship_and_shadbala_requests_are_strict() {
         assert_eq!(get(json!({op:pair})), *expected);
     }
 }
+
+#[test]
+fn ashtakavarga_and_bhava_only_accept_a_named_site() {
+    let birth = json!({"local":"2000-01-01T12:00:00","zone":{"offset_seconds":0}});
+    for op in ["ashtakavarga", "bhava_bala"] {
+        let mut site = json!({"birth":birth,"latitude":30,"longitude":60});
+        assert_eq!(get(json!({op:site})), json!({"error":"ephemeris_required"}));
+        site["node_model"] = json!("true");
+        assert_eq!(get(json!({op:site})), json!({"error":"invalid_request"}));
+        assert_eq!(
+            get(json!({op:[birth,30,60]})),
+            json!({"error":"invalid_request"})
+        );
+    }
+}
+
+#[test]
+fn relationship_time_needs_explicit_methods_and_two_independent_sites() {
+    let site = json!({"birth":{"local":"2000-01-01T12:00:00","zone":{"offset_seconds":0}},"latitude":0,"longitude":0});
+    let invalid = json!({"error":"invalid_request"});
+    let required = json!({"error":"ephemeris_required"});
+    for (op, mut query) in [
+        (
+            "western_davison",
+            json!({"method":"spherical","aspect_orb_deg":2}),
+        ),
+        (
+            "composite_transits",
+            json!({"naif":10,"start_tt_seconds":0,"end_tt_seconds":1}),
+        ),
+        (
+            "composite_transit_chart",
+            json!({"target_tt_seconds":0,"aspect_orb_deg":4}),
+        ),
+        (
+            "progressed_synastry",
+            json!({"target_tt_seconds":0,"method":"secondary","angle_method":"naibod_ra","aspect_orb_deg":3}),
+        ),
+    ] {
+        query["a"] = site.clone();
+        query["b"] = site.clone();
+        query["house_system"] = json!("whole_sign");
+        assert_eq!(get(json!({op:query})), required);
+        for key in query.as_object().unwrap().keys() {
+            let mut q = query.clone();
+            q.as_object_mut().unwrap().remove(key);
+            assert_eq!(get(json!({op:q})), invalid);
+            q[key] = Value::Null;
+            assert_eq!(get(json!({op:q})), invalid);
+        }
+        query["house_system"] = json!("placidus");
+        let expected = if op.starts_with("composite_") {
+            &invalid
+        } else {
+            &required
+        };
+        assert_eq!(get(json!({op:query})), *expected);
+        query["house_system"] = json!("equal");
+        query["a"]["birth"] = json!(["2000-01-01T12:00:00",{"offset_seconds":0}]);
+        assert_eq!(get(json!({op:query})), invalid);
+        query["a"] = site.clone();
+        query["method"] = json!({"spherical":null});
+        assert_eq!(get(json!({op:query})), invalid);
+    }
+}

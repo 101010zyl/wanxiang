@@ -155,7 +155,7 @@ fn directional(body: Body, lon: f64, axes: Axes) -> f64 {
 }
 
 // Raman §§110–115, forward arc from the aspecting planet to the receiver.
-fn aspect(body: Body, x: f64) -> f64 {
+pub(super) fn aspect(body: Body, x: f64) -> f64 {
     let base = match x {
         30.0..60.0 => (x - 30.) / 2.,
         60.0..90.0 => x - 45.,

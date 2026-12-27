@@ -12,7 +12,30 @@ pub(super) struct Site {
 }
 
 impl Site {
-    pub(super) fn shadbala(self, kernel: &De440s<'_>) -> Result<Value, Code> {
+    pub(super) fn ashtakavarga(self, kernel: &De440s<'_>) -> Result<Value, Code> {
+        let (epoch, mut result) = sky_epoch(self.birth)?;
+        let chart = wanxiang::indian::Chart::new(
+            epoch,
+            kernel,
+            self.longitude,
+            self.latitude,
+            NodeModel::Mean,
+        )
+        .map_err(error)?;
+        let scores = chart.ashtakavarga();
+        result["ephemeris"] = json!("de440s");
+        result["birth_tt_seconds"] = json!(epoch.tt_seconds());
+        result["lahiri"] = angles(chart.axes);
+        result["sarva"] = json!(scores.sarva);
+        result["bodies"]=json!(scores.bodies.map(|p|json!({
+            "naif":p.body as i32,"prastara":p.prastara,"bindus":p.bindus,
+            "trikona":p.trikona,"ekadhipatya":p.ekadhipatya,
+            "rashi_pinda":p.rashi_pinda,"graha_pinda":p.graha_pinda,"shodhya_pinda":p.shodhya_pinda()
+        })));
+        Ok(result)
+    }
+
+    pub(super) fn shadbala(self, kernel: &De440s<'_>, houses: bool) -> Result<Value, Code> {
         let (epoch, mut result) = sky_epoch(self.birth)?;
         let chart = epoch
             .shadbala(kernel, self.longitude, self.latitude)
@@ -26,6 +49,14 @@ impl Site {
             "sunrise_tt_seconds":c.sunrise_tt_seconds, "sunset_tt_seconds":c.sunset_tt_seconds,
             "next_sunrise_tt_seconds":c.next_sunrise_tt_seconds,"apparent_hour":c.apparent_hour
         });
+        if houses {
+            let rows = chart.bhava_bala().ok_or("undefined_houses")?;
+            result["houses"]=json!(rows.map(|h|json!({
+                "house":h.house,"madhya_deg":h.madhya_deg,"sign":h.sign,"lord_naif":h.lord as i32,
+                "adhipati":h.adhipati,"dig":h.dig,"drik":h.drik,"total_virupas":h.total_virupas(),"rupas":h.rupas()
+            })));
+            return Ok(result);
+        }
         result["bodies"] = json!(chart.bodies.map(|p| {
             let s = p.sthana;
             let k = p.kala;
@@ -44,6 +75,18 @@ impl Site {
             })
         }));
         Ok(result)
+    }
+
+    pub(super) fn western(self) -> Result<(wanxiang::western::Birth, Value), Code> {
+        let (epoch, metadata) = sky_epoch(self.birth)?;
+        Ok((
+            wanxiang::western::Birth {
+                epoch,
+                longitude: self.longitude,
+                latitude: self.latitude,
+            },
+            metadata,
+        ))
     }
 
     fn natal(self, kernel: &De440s<'_>, system: HouseSystem) -> Result<(Chart, Value), Code> {
@@ -94,11 +137,10 @@ impl Pair {
         composite: bool,
     ) -> Result<Value, Code> {
         let (name, system) = self.house_system.resolve();
-        let houses = match (composite, system) {
-            (false, _) => None,
-            (true, HouseSystem::Equal) => Some(CompositeHouses::Equal),
-            (true, HouseSystem::WholeSign) => Some(CompositeHouses::WholeSign),
-            (true, HouseSystem::Placidus) => return Err("invalid_request"),
+        let houses = if composite {
+            Some(composite_houses(system)?)
+        } else {
+            None
         };
         let kernel = kernel.ok_or("ephemeris_required")?;
         let orb = self.aspect_orb_deg;
@@ -119,18 +161,28 @@ impl Pair {
             chart.aspects
         } else {
             let synastry = a.synastry(&b, orb).map_err(error)?;
-            result["overlays"] = Value::Array(
-                synastry
-                    .overlays
-                    .into_iter()
-                    .map(|p| json!({"naif":p.body as i32,"a_in_b":p.a_in_b,"b_in_a":p.b_in_a}))
-                    .collect(),
-            );
+            result["overlays"] = overlays(synastry.overlays);
             synastry.aspects
         };
         result["aspects"]=Value::Array(aspects.into_iter().map(|p|
             json!({"a_naif":p.a as i32,"b_naif":p.b as i32,"angle_deg":p.angle_deg,"orb_deg":p.orb_deg})
         ).collect());
         Ok(result)
+    }
+}
+
+pub(super) fn overlays(rows: Vec<wanxiang::western::Overlay>) -> Value {
+    Value::Array(
+        rows.into_iter()
+            .map(|p| json!({"naif":p.body as i32,"a_in_b":p.a_in_b,"b_in_a":p.b_in_a}))
+            .collect(),
+    )
+}
+
+pub(super) fn composite_houses(system: HouseSystem) -> Result<CompositeHouses, Code> {
+    match system {
+        HouseSystem::Equal => Ok(CompositeHouses::Equal),
+        HouseSystem::WholeSign => Ok(CompositeHouses::WholeSign),
+        HouseSystem::Placidus => Err("invalid_request"),
     }
 }

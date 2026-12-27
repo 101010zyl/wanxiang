@@ -124,6 +124,25 @@ if (process.env.DE440S) {
   const composite = run({western_composite:charts});
   assert.deepEqual(composite.bodies, syn.a.bodies);
   assert.deepEqual(composite.cusps_deg, west.cusps_deg);
+  const av = run({ashtakavarga:site});
+  assert.equal(av.sarva.reduce((x, y) => x + y), 337);
+  assert.ok(av.bodies.every(p => p.prastara.length === 8));
+  const bhava = run({bhava_bala:{...site, latitude:0}});
+  assert.equal(bhava.houses.length, 12);
+  assert.equal(bhava.houses[0].adhipati, strength.bodies[5].total_virupas);
+  const rel = {a:{...site, longitude:121.5, latitude:31.2}, house_system:"equal",
+               b:{birth:{...epoch, local:"2000-03-18T00:00:00"}, longitude:-74, latitude:40.7}};
+  const dav = run({western_davison:{...rel, method:"spherical", aspect_orb_deg:3}});
+  assert.ok(Math.abs(dav.latitude - 78.505059843) < 1e-7);
+  const moving = run({composite_transit_chart:{...rel, target_tt_seconds:760650954.022, aspect_orb_deg:1}});
+  assert.equal(moving.aspects[0].composite_naif, 10);
+  const passages = run({composite_transits:{...rel, naif:10, start_tt_seconds:778878232, end_tt_seconds:778878242}});
+  assert.deepEqual(passages.events.map(h => h.axis).sort(), ["ascendant", "descendant"]);
+  const ps = run({progressed_synastry:{...rel, method:"solar_arc", angle_method:"solar_arc_mc",
+                                      target_tt_seconds:322178852.16, aspect_orb_deg:3}});
+  assert.equal(ps.b.progressed_tt_seconds, 7473600);
+  assert.ok(ps.both.aspects.some(h => h.phase === "applying"));
+  assert.equal(ps.b_to_a.overlays.length, 10);
   const india = run({indian_natal:{...site, node_model:"true"}});
   assert.equal(india.rahu.lahiri_deg, pair.ascending.lahiri_deg);
   assert.equal(india.ketu.lahiri_deg, pair.descending.lahiri_deg);

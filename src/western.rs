@@ -1,7 +1,10 @@
 //! Tropical natal houses, major aspects, transits and progressions.
 
 mod aspects;
+mod composite_transits;
+mod davison;
 mod houses;
+mod progressed_synastry;
 mod progressions;
 mod relationships;
 mod transits;
@@ -10,7 +13,10 @@ use crate::{
     astro::{Axes, Body, De440s, Epoch, Planet, zodiac_sign},
 };
 pub use aspects::{Aspect, AspectPhase, major_aspect};
+pub use composite_transits::{CompositePoint, CompositeTransit, TransitAspect, TransitChart};
+pub use davison::{Birth, Davison, DavisonMethod};
 pub use houses::{HouseSystem, Houses};
+pub use progressed_synastry::{ProgressedChart, ProgressedSynastry};
 pub use progressions::{
     AngleMethod, PROGRESSION_YEAR_DAYS, ProgressedBody, ProgressedHouses, ProgressionEvent,
     ProgressionMethod, Progressions,
@@ -29,6 +35,17 @@ pub struct Placement {
     pub sign: u8,
     /// House numbered from 1 to 12 in the selected system.
     pub house: u8,
+}
+
+impl Placement {
+    fn new(planet: Planet, houses: &Houses) -> Result<Self, Error> {
+        let deg = planet.position.tropical_deg;
+        Ok(Self {
+            planet,
+            sign: zodiac_sign(deg).ok_or(Error::InvalidLongitude)?,
+            house: houses.house_of(deg).ok_or(Error::UndefinedHouses)?,
+        })
+    }
 }
 
 /// One pair within the requested orb, in the order specified by the caller.
@@ -67,12 +84,7 @@ impl Chart {
         let planets = epoch.planets(kernel)?;
         let mut bodies = Vec::with_capacity(planets.len());
         for planet in planets {
-            let deg = planet.position.tropical_deg;
-            bodies.push(Placement {
-                planet,
-                sign: zodiac_sign(deg).ok_or(Error::InvalidLongitude)?,
-                house: houses.house_of(deg).ok_or(Error::UndefinedHouses)?,
-            });
+            bodies.push(Placement::new(planet, &houses)?);
         }
         Ok(Self {
             axes,

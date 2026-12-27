@@ -1,5 +1,7 @@
 //! Lahiri natal charts, divisional placements and full graha drishti.
 
+mod ashtakavarga;
+mod bhava;
 mod kala;
 mod nakshatra;
 mod shadbala;
@@ -12,6 +14,8 @@ use crate::{
     Error,
     astro::{Axes, Body, De440s, Epoch, LunarNodes, Planet},
 };
+pub use ashtakavarga::{Ashtakavarga, Bhinnashtakavarga};
+pub use bhava::BhavaBala;
 pub use kala::KalaBala;
 pub use nakshatra::Nakshatra;
 pub use shadbala::{PlanetStrength, Shadbala, SthanaBala};

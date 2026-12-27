@@ -59,6 +59,8 @@ supplies Gregorian dates, times and offsets with its system clock disabled.
 | What moves in secondary progressions or solar arc? | [progressions.rs](../src/western/progressions.rs) | Map [target TT to ephemeris TT](progressions.md) and reuse the transit solver for moving-to-natal contacts. |
 | How are progressed houses calculated? | [houses.rs](../src/western/houses.rs) | Apply the chosen [meridian progression](progressions.md#angles-and-houses) before computing axes and cusps. |
 | How are two charts compared? | [relationships.rs](../src/western/relationships.rs) | Use [cross-chart pairs or zodiac midpoints](relationships.md) with static aspects. |
+| How do two charts change over time? | [Davison](../src/western/davison.rs), [composite transits](../src/western/composite_transits.rs), [progressed synastry](../src/western/progressed_synastry.rs) | Use a [midpoint epoch, a fixed composite or two progression clocks](davison.md). |
+| Which signs and houses receive strength? | [ashtakavarga.rs](../src/indian/ashtakavarga.rs), [bhava.rs](../src/indian/bhava.rs) | Score [D1 sign contributions](ashtakavarga.md) independently of the solar day. Use Shadbala at [house centers](bhava.md). |
 | How do the six strengths combine? | [shadbala.rs](../src/indian/shadbala.rs), [kala.rs](../src/indian/kala.rs) | Use [solar crossings](../src/astro/solar_day.rs) and Lahiri placements for the [six contributions](shadbala.md). |
 | Which D1 combinations apply? | [yogas.rs](../src/indian/yogas.rs) | Check [angular placements and adjacent signs](yogas.md) independently of strength. |
 | How do the divisions combine? | [strength.rs](../src/indian/strength.rs) | Apply [four weighting schemes](strength.md) to the seven classical planets using D1 relationships. |

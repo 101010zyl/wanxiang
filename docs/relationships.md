@@ -64,6 +64,10 @@ The Midheaven can fall away from the tenth cusp. This convention needs
 no reference site and uses no averaged birth instant. It supplies
 neither Placidus composite houses nor a Davison chart.
 
+See [relationship timing](davison.md) for the chart at a geographic
+and time midpoint, transits to these fixed composite positions, and
+comparisons of two people's progressions.
+
 ## Reproduction
 
 Run `cargo test --locked --features astro --lib western::relationships`

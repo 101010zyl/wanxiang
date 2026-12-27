@@ -307,10 +307,20 @@ For [Shadbala](docs/shadbala.md) call `epoch.shadbala(kernel, east, latitude)`.
 Each of the seven rows exposes the six strengths and a threshold ratio.
 The solar clock requires a complete sunrise-to-sunrise day.
 
+Use `india.ashtakavarga()` to trace the [eight contributors](docs/ashtakavarga.md)
+through both reductions and the sign and planet products. Call
+`bhava_bala()` on a Shadbala result for [twelve house strengths](docs/bhava.md).
+
 With two Western charts, `a.synastry(&b, 2.)` tests all 100 body
 pairs and gives reciprocal house placements. Use
 `a.midpoint_composite(&b, western::CompositeHouses::Equal, 2.)` for
 the [midpoint chart](docs/relationships.md). Both examples use a 2° orb.
+
+For a [Davison chart](docs/davison.md), use `western::Birth::davison`
+with a signed-coordinate or spherical midpoint. The fixed composite
+supports transit snapshots and exact searches. For [progressed synastry](docs/davison.md#progressed-synastry),
+advance each person's chart to the same target, then compare either
+progressed chart with the other natal chart or compare both progressions.
 
 When the birth time is uncertain, search [a window of up to 24 hours](docs/events.md#birth-time-windows)
 with `kernel.birth_changes(start, end, east, latitude, system)`.

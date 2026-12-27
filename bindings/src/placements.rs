@@ -63,7 +63,7 @@ pub(super) fn phase(value: AspectPhase) -> &'static str {
     }
 }
 
-fn aspect(pair: western::AspectPair) -> Value {
+pub(super) fn aspect(pair: western::AspectPair) -> Value {
     let hit = pair.aspect;
     json!({"a_naif":pair.a as i32, "b_naif":pair.b as i32,
         "angle_deg":hit.angle_deg,"orb_deg":hit.orb_deg,"phase":phase(hit.phase)})

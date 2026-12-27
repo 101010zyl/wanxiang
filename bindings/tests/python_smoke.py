@@ -129,6 +129,27 @@ if "DE440S" in os.environ:
     assert natal(western_synastry=dict(charts, aspect_orb_deg=11)) == {"error": "invalid_aspect"}
     assert natal(western_composite=dict(charts, house_system="placidus")) == {"error": "invalid_request"}
 
+    av = natal(ashtakavarga=dict(site, latitude=0))["ok"]
+    assert sum(av["sarva"]) == 337
+    assert [sum(p["bindus"]) for p in av["bodies"]] == [48, 49, 54, 52, 39, 56, 39]
+    assert "ok" in natal(ashtakavarga=dict(site, latitude=80))
+    assert natal(bhava_bala=dict(site, latitude=80)) == {"error": "undefined_solar_day"}
+    h = natal(bhava_bala=dict(site, latitude=0))["ok"]["houses"]
+    assert len(h) == 12 and h[0]["lord_naif"] == 5
+    assert abs(h[0]["total_virupas"] - 588.39001328) < 1e-6
+    rel = dict(a=dict(site, longitude=121.5, latitude=31.2), house_system="equal",
+               b=dict(site, longitude=-74, latitude=40.7, birth=dict(epoch, local="2000-03-18T00:00:00")))
+    dav = natal(western_davison=dict(rel, method="uncorrected", aspect_orb_deg=2))["ok"]
+    assert (dav["tt_seconds"], dav["longitude"], dav["latitude"]) == (3304800, 23.75, 35.95)
+    moving = natal(composite_transit_chart=dict(rel, target_tt_seconds=760650954.022, aspect_orb_deg=1))["ok"]
+    assert moving["aspects"][0]["composite_naif"] == 10
+    trans = natal(composite_transits=dict(rel, naif=10, start_tt_seconds=760650950, end_tt_seconds=760650960))["ok"]
+    assert len(trans["events"]) == 1 and trans["events"][0]["composite_naif"] == 10
+    ps = natal(progressed_synastry=dict(rel, method="secondary", angle_method="naibod_ra",
+                                       target_tt_seconds=322178852.16, aspect_orb_deg=3))["ok"]
+    assert ps["b"]["progressed_tt_seconds"] == 7473600
+    assert [len(ps[k]["aspects"]) for k in ("a_to_b", "b_to_a", "both")] == [11, 15, 17]
+
     base = dict(site, node_model="mean")
     assert natal(indian_natal=dict(base, divisions=[]))["ok"] == india
     for bad in [[9, 9], [6]]:

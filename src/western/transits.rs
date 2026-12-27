@@ -55,51 +55,38 @@ impl Epoch {
         solar_arc: bool,
     ) -> Result<Vec<Transit>, Error> {
         let natal = self.directions(Some(kernel), BODIES)?;
-        let mut labels = Vec::new();
-        let mut targets = Vec::new();
         let index = BODIES
             .iter()
             .position(|&b| b == moving)
             .expect("ten bodies");
         let base = natal[index].tropical_deg;
         let sun = natal[0].tropical_deg;
-        for (body, position) in BODIES.into_iter().zip(natal) {
-            for offset in MAJOR_OFFSETS {
-                let target = advance(position.tropical_deg, f64::from(offset));
-                labels.push((target, body, offset.min(360 - offset)));
-                if !targets.contains(&target) {
-                    targets.push(target);
-                }
-            }
-        }
         let driver = if solar_arc { Body::Sun } else { moving };
-        let events = kernel.events(
-            driver,
-            start,
-            end,
-            &targets,
-            |p| {
-                if solar_arc {
-                    directed(base, sun, p.tropical_deg)
-                } else {
-                    p.tropical_deg
-                }
+        let points = BODIES.into_iter().zip(natal.map(|p| p.tropical_deg));
+        contacts(
+            points,
+            |targets| {
+                kernel.events(
+                    driver,
+                    start,
+                    end,
+                    targets,
+                    |p| {
+                        if solar_arc {
+                            directed(base, sun, p.tropical_deg)
+                        } else {
+                            p.tropical_deg
+                        }
+                    },
+                    Some((self.tt_seconds(), base)),
+                )
             },
-            Some((self.tt_seconds(), base)),
-        )?;
-        let mut hits = Vec::new();
-        for event in events.into_iter().filter(contact) {
-            for &(target, natal, angle_deg) in &labels {
-                if target == event.longitude_deg {
-                    hits.push(Transit {
-                        natal,
-                        angle_deg,
-                        event,
-                    });
-                }
-            }
-        }
-        Ok(hits)
+            |natal, angle_deg, event| Transit {
+                natal,
+                angle_deg,
+                event,
+            },
+        )
     }
 
     /// All passages of the tropical Sun through its birth longitude in the
@@ -122,4 +109,36 @@ impl Epoch {
         events.retain(contact);
         Ok(events)
     }
+}
+
+// One search for distinct degrees, then restore every point and aspect label.
+// Opposite axes can share targets, as can coincident bodies.
+pub(super) fn contacts<T: Copy, R>(
+    points: impl Iterator<Item = (T, f64)>,
+    search: impl FnOnce(&[f64]) -> Result<Vec<LongitudeEvent>, Error>,
+    hit: impl Fn(T, u16, LongitudeEvent) -> R,
+) -> Result<Vec<R>, Error> {
+    let mut labels = Vec::new();
+    let mut targets = Vec::new();
+    for (point, longitude) in points {
+        if !(0.0..360.0).contains(&longitude) {
+            return Err(Error::InvalidLongitude);
+        }
+        for offset in MAJOR_OFFSETS {
+            let target = advance(longitude, f64::from(offset));
+            labels.push((target, point, offset.min(360 - offset)));
+            if !targets.contains(&target) {
+                targets.push(target);
+            }
+        }
+    }
+    let mut hits = Vec::new();
+    for event in search(&targets)?.into_iter().filter(contact) {
+        for &(target, point, angle_deg) in &labels {
+            if target == event.longitude_deg {
+                hits.push(hit(point, angle_deg, event));
+            }
+        }
+    }
+    Ok(hits)
 }

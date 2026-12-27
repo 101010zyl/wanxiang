@@ -2,6 +2,7 @@
 mod charts;
 mod details;
 mod placements;
+mod relationships;
 mod timeline;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -32,7 +33,15 @@ enum Request {
     MeanNodes(#[serde(deserialize_with = "object")] SkyInput),
     TrueNodes(#[serde(deserialize_with = "object")] SkyInput),
     BirthChanges(#[serde(deserialize_with = "object")] placements::BirthChanges),
+    Ashtakavarga(#[serde(deserialize_with = "object")] charts::Site),
+    BhavaBala(#[serde(deserialize_with = "object")] charts::Site),
     Shadbala(#[serde(deserialize_with = "object")] charts::Site),
+    WesternDavison(#[serde(deserialize_with = "object")] relationships::Davison),
+    CompositeTransits(#[serde(deserialize_with = "object")] relationships::CompositeTransits),
+    CompositeTransitChart(
+        #[serde(deserialize_with = "object")] relationships::CompositeTransitChart,
+    ),
+    ProgressedSynastry(#[serde(deserialize_with = "object")] timeline::ProgressedSynastry),
     WesternSynastry(#[serde(deserialize_with = "object")] charts::Pair),
     WesternComposite(#[serde(deserialize_with = "object")] charts::Pair),
     WesternNatal(#[serde(deserialize_with = "object")] placements::Western),
@@ -215,6 +224,7 @@ fn error(e: Error) -> Code {
         Error::UnsupportedLatitude => "unsupported_latitude",
         Error::InvalidLatitude => "invalid_latitude",
         Error::InvalidTimeCorrection => "invalid_time_correction",
+        Error::UndefinedMidpoint => "undefined_midpoint",
         Error::UndefinedSolarDay => "undefined_solar_day",
         Error::UndefinedAxes => "undefined_axes",
         Error::UndefinedHouses => "undefined_houses",
@@ -665,7 +675,13 @@ fn run(input: &str, kernel: Option<&De440s<'_>>) -> Result<Value, Code> {
         Request::TrueNodes(input) => nodes(input, Some(required?)),
         Request::Planets(input) => planets(input, required?),
         Request::BirthChanges(input) => input.calculate(required?),
-        Request::Shadbala(input) => input.shadbala(required?),
+        Request::Ashtakavarga(input) => input.ashtakavarga(required?),
+        Request::BhavaBala(input) => input.shadbala(required?, true),
+        Request::Shadbala(input) => input.shadbala(required?, false),
+        Request::WesternDavison(input) => input.calculate(required?),
+        Request::CompositeTransits(input) => input.calculate(kernel),
+        Request::CompositeTransitChart(input) => input.calculate(kernel),
+        Request::ProgressedSynastry(input) => input.calculate(required?),
         Request::WesternSynastry(input) => input.calculate(kernel, false),
         Request::WesternComposite(input) => input.calculate(kernel, true),
         Request::WesternNatal(input) => input.calculate(required?),

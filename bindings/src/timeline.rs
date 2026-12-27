@@ -75,7 +75,7 @@ pub(super) struct Events {
     include_signs: bool,
 }
 
-fn body(naif: i32) -> Result<Body, Code> {
+pub(super) fn body(naif: i32) -> Result<Body, Code> {
     Ok(match naif {
         10 => Body::Sun,
         301 => Body::Moon,
@@ -91,7 +91,7 @@ fn body(naif: i32) -> Result<Body, Code> {
     })
 }
 
-fn row(e: LongitudeEvent) -> Value {
+pub(super) fn row(e: LongitudeEvent) -> Value {
     let kind = match e.kind {
         EventKind::Direct => "direct",
         EventKind::Retrograde => "retrograde",
@@ -102,7 +102,7 @@ fn row(e: LongitudeEvent) -> Value {
     json!({"kind":kind,"tt_seconds":e.tt_seconds,"longitude_deg":e.longitude_deg})
 }
 
-fn timeline(mut result: Value, naif: i32, events: Vec<Value>) -> Value {
+pub(super) fn timeline(mut result: Value, naif: i32, events: Vec<Value>) -> Value {
     result["ephemeris"] = json!("de440s");
     result["naif"] = json!(naif);
     result["events"] = Value::Array(events);
@@ -216,7 +216,7 @@ fn transit_row(hit: Transit) -> Value {
     r
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Copy, Deserialize)]
 #[serde(field_identifier, rename_all = "snake_case")]
 enum Method {
     Secondary,
@@ -265,6 +265,60 @@ enum AngleKey {
     SolarArcMc,
 }
 
+impl AngleKey {
+    fn resolve(self) -> (&'static str, AngleMethod) {
+        match self {
+            AngleKey::NaibodRa => ("naibod_ra", AngleMethod::NaibodRa),
+            AngleKey::SolarArcMc => ("solar_arc_mc", AngleMethod::SolarArcMc),
+        }
+    }
+}
+
+fn positions(result: &mut Value, chart: &wanxiang::western::Progressions, target: f64) {
+    result["ephemeris"] = json!("de440s");
+    result["target_tt_seconds"] = json!(target);
+    result["progressed_tt_seconds"] = json!(chart.progressed_tt_seconds);
+    if let Some(arc) = chart.solar_arc_deg {
+        result["solar_arc_deg"] = json!(arc);
+    }
+    result["bodies"] = Value::Array(
+        chart
+            .bodies
+            .iter()
+            .map(|p| {
+                json!({
+                    "naif":p.body as i32,"natal_deg":p.natal_deg,"tropical_deg":p.tropical_deg,
+                    "tropical_deg_per_day":p.tropical_deg_per_day,"sign":zodiac_sign(p.tropical_deg)
+                })
+            })
+            .collect(),
+    );
+}
+fn house_rows(
+    result: &mut Value,
+    chart: &wanxiang::western::Progressions,
+    h: wanxiang::western::ProgressedHouses,
+    site: (f64, f64),
+    name: &str,
+    key: &str,
+) -> Result<(), Code> {
+    result["houses"] = json!({
+        "longitude":site.0, "latitude":site.1,
+        "house_system":name, "angle_method":key, "armc_deg":h.armc_deg,
+        "obliquity_deg":h.obliquity_deg, "tropical":angles(h.axes),
+        "cusps_deg":h.houses.cusps()
+    });
+    for (i, p) in chart.bodies.iter().enumerate() {
+        result["bodies"][i]["house"] = json!(
+            h.houses
+                .house_of(p.tropical_deg)
+                .ok_or("undefined_houses")?
+        );
+    }
+
+    Ok(())
+}
+
 impl Progressions {
     pub(super) fn calculate(self, kernel: &De440s<'_>) -> Result<Value, Code> {
         let (epoch, mut result) = sky_epoch(self.birth)?;
@@ -272,22 +326,10 @@ impl Progressions {
         let chart = epoch
             .western_progressions(kernel, self.target_tt_seconds, method)
             .map_err(error)?;
-        result["ephemeris"] = json!("de440s");
-        result["target_tt_seconds"] = json!(self.target_tt_seconds);
-        result["progressed_tt_seconds"] = json!(chart.progressed_tt_seconds);
-        if let Some(arc) = chart.solar_arc_deg {
-            result["solar_arc_deg"] = json!(arc);
-        }
-        result["bodies"] = Value::Array(chart.bodies.iter().map(|p| json!({
-            "naif":p.body as i32,"natal_deg":p.natal_deg,"tropical_deg":p.tropical_deg,
-            "tropical_deg_per_day":p.tropical_deg_per_day,"sign":zodiac_sign(p.tropical_deg)
-        })).collect());
+        positions(&mut result, &chart, self.target_tt_seconds);
         if let Some(site) = self.houses {
             let (name, system) = site.house_system.resolve();
-            let (key, angle_method) = match site.angle_method {
-                AngleKey::NaibodRa => ("naibod_ra", AngleMethod::NaibodRa),
-                AngleKey::SolarArcMc => ("solar_arc_mc", AngleMethod::SolarArcMc),
-            };
+            let (key, angle_method) = site.angle_method.resolve();
             let h = epoch
                 .progressed_houses(
                     kernel,
@@ -298,19 +340,8 @@ impl Progressions {
                     angle_method,
                 )
                 .map_err(error)?;
-            result["houses"] = json!({
-                "longitude":site.longitude, "latitude":site.latitude,
-                "house_system":name, "angle_method":key, "armc_deg":h.armc_deg,
-                "obliquity_deg":h.obliquity_deg, "tropical":angles(h.axes),
-                "cusps_deg":h.houses.cusps()
-            });
-            for (i, p) in chart.bodies.iter().enumerate() {
-                result["bodies"][i]["house"] = json!(
-                    h.houses
-                        .house_of(p.tropical_deg)
-                        .ok_or("undefined_houses")?
-                );
-            }
+            let place = (site.longitude, site.latitude);
+            house_rows(&mut result, &chart, h, place, name, key)?;
         }
         if let Some(orb) = self.aspect_orb_deg {
             let hits = chart.aspects(orb).map_err(error)?;
@@ -358,5 +389,60 @@ impl ProgressionEvents {
             })
             .collect();
         Ok(timeline(result, self.naif, events))
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct ProgressedSynastry {
+    #[serde(deserialize_with = "object")]
+    a: charts::Site,
+    #[serde(deserialize_with = "object")]
+    b: charts::Site,
+    target_tt_seconds: f64,
+    method: Method,
+    house_system: placements::System,
+    angle_method: AngleKey,
+    aspect_orb_deg: f64,
+}
+
+fn comparison(pair: wanxiang::western::ProgressedSynastry) -> Value {
+    let aspects: Vec<_> = pair.aspects.into_iter().map(placements::aspect).collect();
+    json!({"aspects":aspects,"overlays":charts::overlays(pair.overlays)})
+}
+
+impl ProgressedSynastry {
+    pub(super) fn calculate(self, kernel: &De440s<'_>) -> Result<Value, Code> {
+        let (name, system) = self.house_system.resolve();
+        let (key, angles) = self.angle_method.resolve();
+        let target = self.target_tt_seconds;
+        let orb = self.aspect_orb_deg;
+        let build = |s: charts::Site| -> Result<_, Code> {
+            let (birth, mut result) = s.western()?;
+            let method = self.method.resolve(birth.epoch, &mut result);
+            let c = birth
+                .progressed_chart(kernel, target, method, system, angles)
+                .map_err(error)?;
+            positions(&mut result, &c.positions, target);
+            house_rows(
+                &mut result,
+                &c.positions,
+                c.houses,
+                (birth.longitude, birth.latitude),
+                name,
+                key,
+            )?;
+            Ok((c, result))
+        };
+        let (a, first) = build(self.a)?;
+        let (b, second) = build(self.b)?;
+        let ab = comparison(a.to_natal(&b, orb).map_err(error)?);
+        let ba = comparison(b.to_natal(&a, orb).map_err(error)?);
+        let both = comparison(a.to_progressed(&b, orb).map_err(error)?);
+        Ok(
+            json!({"ephemeris":"de440s","method":first["method"],"year_days":PROGRESSION_YEAR_DAYS,
+            "target_tt_seconds":target,"aspect_orb_deg":orb,
+            "a":first,"b":second,"a_to_b":ab,"b_to_a":ba,"both":both}),
+        )
     }
 }

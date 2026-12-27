@@ -28,6 +28,16 @@ pub struct Overlay {
     pub b_in_a: u8,
 }
 
+impl Overlay {
+    pub(super) fn new(body: Body, a: f64, ha: &Houses, b: f64, hb: &Houses) -> Result<Self, Error> {
+        Ok(Self {
+            body,
+            a_in_b: hb.house_of(a).ok_or(Error::UndefinedHouses)?,
+            b_in_a: ha.house_of(b).ok_or(Error::UndefinedHouses)?,
+        })
+    }
+}
+
 /// Compare two tropical natal charts without merging their positions.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Synastry {
@@ -118,17 +128,13 @@ impl Chart {
         })?;
         let mut overlays = Vec::with_capacity(self.bodies.len());
         for (a, b) in self.bodies.iter().zip(other.bodies()) {
-            overlays.push(Overlay {
-                body: a.planet.body,
-                a_in_b: other
-                    .houses
-                    .house_of(a.planet.position.tropical_deg)
-                    .ok_or(Error::UndefinedHouses)?,
-                b_in_a: self
-                    .houses
-                    .house_of(b.planet.position.tropical_deg)
-                    .ok_or(Error::UndefinedHouses)?,
-            });
+            overlays.push(Overlay::new(
+                a.planet.body,
+                a.planet.position.tropical_deg,
+                &self.houses,
+                b.planet.position.tropical_deg,
+                &other.houses,
+            )?);
         }
         Ok(Synastry { aspects, overlays })
     }
