@@ -14,6 +14,7 @@ of date conversion from birth times.
 | Earth rotation, four angles and zodiac origins | [Astronomy](docs/astronomy.md) | `cargo test --locked --features astro --lib --test astro` |
 | Event time and local labels | [Time conversion](docs/astronomy.md#event-time) | `cargo test --locked --all-features --test astro` |
 | Geocentric positions, motion and lunar mansions | [Positions](docs/luminaries.md), [nakshatra](docs/nakshatra.md) | `cargo test --locked --features astro --test luminaries --test nakshatra` |
+| Earth-based observations | [Observer](docs/observer.md) | `cargo test --locked --features astro --lib --test observer` (add `-- --include-ignored` with DE440S) |
 | Native natal charts | [Architecture](docs/architecture.md) | `cargo test --locked --features astro --test natal` (add `-- --include-ignored` with DE440S) |
 | Houses and divisional placements | [Houses](docs/houses.md), [Sixteen divisions](docs/nakshatra.md#sixteen-parashari-divisions) | `cargo test --locked --features astro --test houses --test nakshatra --test varga` |
 | Western major aspects and D1 graha drishti | [Aspects](docs/aspects.md) | `cargo test --locked --features astro --test aspects` |

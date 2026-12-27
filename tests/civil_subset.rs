@@ -3,7 +3,7 @@
 
 use wanxiang::{
     DateTime, Error,
-    astro::{Body, De440s, Epoch, StateCenter, StateTarget},
+    astro::{Body, De440s, Epoch, PolarMotion, Site, StateCenter, StateTarget},
 };
 
 #[test]
@@ -83,9 +83,22 @@ fn civil_subset() {
     ] {
         let time = DateTime::parse_from_rfc3339(label).unwrap();
         let epoch = Epoch::new(time, correction, correction).unwrap();
-        assert_eq!(
-            epoch.planets(&subset).unwrap(),
-            epoch.planets(&full).unwrap()
-        );
+        let planets = epoch.planets(&full).unwrap();
+        assert_eq!(epoch.planets(&subset).unwrap(), planets);
+        let site = Site {
+            east_deg: -180.,
+            latitude_deg: -45.,
+            height_m: 1000.,
+        };
+        for planet in planets {
+            assert_eq!(
+                epoch
+                    .observe(&subset, planet.body, site, PolarMotion::ZERO)
+                    .unwrap(),
+                epoch
+                    .observe(&full, planet.body, site, PolarMotion::ZERO)
+                    .unwrap()
+            );
+        }
     }
 }

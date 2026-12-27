@@ -3,7 +3,7 @@
 //! aberration and rotation. The state selection and light-time solve are
 //! ours. SOFA does not provide or endorse Wanxiang. See bindings/NOTICE-SOFARS.txt.
 
-use super::{De440s, Epoch, wrap};
+use super::{De440s, Epoch, Station, wrap};
 use crate::Error;
 use sofars::{
     astro::{ab, ld},
@@ -14,7 +14,7 @@ use sofars::{
 };
 
 const AU_KM: f64 = DAU / 1000.0;
-const C: f64 = CMPS / 1000.0;
+pub(super) const C: f64 = CMPS / 1000.0;
 pub(super) const EARTH: i32 = 399;
 /// DE440s targets. Discriminants are NAIF identifiers.
 #[repr(i32)]
@@ -139,6 +139,12 @@ pub struct Luminaries {
     pub moon: Position,
 }
 
+#[derive(Clone, Copy, Default)]
+pub(super) struct Ray {
+    pub direction: [f64; 3],
+    pub range_km: f64,
+}
+
 impl Epoch {
     /// Compute both directions with a verified kernel, or use the approximate
     /// EPV00/Moon98 model for `None`. A local date at the start of 1900 may
@@ -174,25 +180,45 @@ impl Epoch {
         kernel: Option<&De440s<'_>>,
         bodies: [Body; N],
     ) -> Result<[Position; N], Error> {
+        let rays = self.apparent_rays(kernel, bodies, None)?;
+        let rotation = ecm06(self.midnight, self.tt);
+        let offset = self.lahiri_deg();
+        Ok(rays.map(|ray| {
+            let mut ecliptic = [0.0; 3];
+            rxp(&rotation, &ray.direction, &mut ecliptic);
+            let [x, y, z] = ecliptic;
+            let tropical_deg = wrap((y.atan2(x) + self.dpsi).to_degrees());
+            Position {
+                tropical_deg,
+                lahiri_deg: wrap(tropical_deg - offset),
+                latitude_deg: z.atan2(x.hypot(y)).to_degrees(),
+            }
+        }))
+    }
+
+    pub(super) fn apparent_rays<const N: usize>(
+        self,
+        kernel: Option<&De440s<'_>>,
+        bodies: [Body; N],
+        station: Option<Station>,
+    ) -> Result<[Ray; N], Error> {
         let et = self.tdb_seconds();
         let tt = ((self.midnight - DJ00) + self.tt) * DAYSEC;
         let state = |body, t| match kernel {
             Some(spk) => spk.state(body, t),
             None => analytic(body, t, et - tt),
         };
-        let [observer, velocity] = state(EARTH, et)?;
+        let [mut observer, mut velocity] = state(EARTH, et)?;
+        if let Some(site) = station {
+            observer = ppp(&observer, &site.position_km);
+            velocity = ppp(&velocity, &site.velocity_km_s);
+        }
         let sun = state(Body::Sun as i32, et)?[0];
-        let (distance, earth_dir) = pn(&pmp(&observer, &sun));
+        let (distance, observer_dir) = pn(&pmp(&observer, &sun));
         let v = sxp(1.0 / C, &velocity);
         let bm1 = (1.0 - pdp(&v, &v)).sqrt();
-        let rotation = ecm06(self.midnight, self.tt);
-        let offset = self.lahiri_deg();
-        let mut positions = [Position {
-            tropical_deg: 0.0,
-            lahiri_deg: 0.0,
-            latitude_deg: 0.0,
-        }; N];
-        for (out, body) in positions.iter_mut().zip(bodies) {
+        let mut rays = [Ray::default(); N];
+        for (out, body) in rays.iter_mut().zip(bodies) {
             let mut delay = 0.0;
             let mut ray = [0.0; 3];
             for _ in 0..5 {
@@ -207,24 +233,18 @@ impl Epoch {
                 }
                 delay = next;
             }
-            let mut direction = pn(&ray).1;
+            let (range_km, mut direction) = pn(&ray);
             let au = distance / AU_KM;
             if body != Body::Sun {
                 let from_sun = pn(&ppp(&pmp(&observer, &sun), &ray)).1;
-                direction = ld(1.0, direction, from_sun, earth_dir, au, 1e-6);
+                direction = ld(1.0, direction, from_sun, observer_dir, au, 1e-6);
             }
-            let apparent = ab(&direction, &v, au, bm1);
-            let mut ecliptic = [0.0; 3];
-            rxp(&rotation, &apparent, &mut ecliptic);
-            let [x, y, z] = ecliptic;
-            let tropical_deg = wrap((y.atan2(x) + self.dpsi).to_degrees());
-            *out = Position {
-                tropical_deg,
-                lahiri_deg: wrap(tropical_deg - offset),
-                latitude_deg: z.atan2(x.hypot(y)).to_degrees(),
+            *out = Ray {
+                direction: ab(&direction, &v, au, bm1),
+                range_km,
             };
         }
-        Ok(positions)
+        Ok(rays)
     }
 }
 

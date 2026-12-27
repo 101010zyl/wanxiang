@@ -8,7 +8,7 @@ The optional Python and WebAssembly bindings share one JSON interface.
 | I want to… | Start here |
 | --- | --- |
 | Read a chart | [Build the offline Chinese viewer](app/README.md) and [try the examples](app/README.md#try-the-examples). Four Pillars, Zi Wei and the Sun/Moon comparison work without a data file. |
-| Use the astronomy engine | Enable `astro` for [time and angles](#chart-angles), [positions](docs/luminaries.md) and [event searches](docs/events.md). |
+| Use the astronomy engine | Enable `astro` for [time and angles](#chart-angles), [positions](docs/luminaries.md), [observations from Earth](docs/observer.md) and [event searches](docs/events.md). |
 | Build a chart application | See the [feature guide](docs/README.md) for Rust, [Python and JavaScript](bindings/README.md#json-calls) and viewer coverage of Four Pillars, Zi Wei Dou Shu, Western and Indian charts. |
 | Reproduce a result | Run the [examples and tests](docs/README.md#run-the-examples), inspect the [public vectors](docs/spec/README.md) or [replay a viewer export](app/README.md#replay-an-export). |
 
@@ -262,6 +262,12 @@ Choose [mean or true lunar nodes](docs/nodes.md) with
 `epoch.mean_nodes()` or `epoch.true_nodes(&kernel)`.
 For a [lunar mansion and quarter](docs/nakshatra.md), pass the Moon's
 `lahiri_deg` to `astro::Nakshatra::from_sidereal`.
+
+For [a view from a WGS84 site](docs/observer.md), supply the site's
+height and polar motion to `epoch.observe(&kernel, body, site, pole)`.
+The [Rust example](examples/observer.rs) gives the Moon's apparent
+equatorial and airless horizontal coordinates, range and light time.
+Natal charts continue to use geocentric planetary positions.
 
 For [tropical houses](docs/houses.md) call `epoch.houses(east, 51.5, system)`
 with `astro::HouseSystem::WholeSign`, `Equal` or `Placidus`.

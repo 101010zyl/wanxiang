@@ -86,6 +86,10 @@ pub enum Error {
     InvalidLongitude,
     /// Geographic latitude must be finite and within ±90 degrees.
     InvalidLatitude,
+    /// WGS84 ellipsoidal height must be finite and within ±100 km.
+    InvalidHeight,
+    /// Pole coordinates must be finite and within ±10 arcseconds.
+    InvalidPolarMotion,
     /// Birth windows require a latitude between −66 and +66 degrees.
     UnsupportedLatitude,
     /// A time correction was nonfinite or at least a day in magnitude.
@@ -124,6 +128,8 @@ impl std::fmt::Display for Error {
             Self::OutOfRange => "supported civil years are 1900 through 2052",
             Self::InvalidLongitude => "expected a finite longitude from -180 to 180 degrees",
             Self::InvalidLatitude => "expected a finite latitude from -90 to 90 degrees",
+            Self::InvalidHeight => "expected a finite height within 100000 meters of the ellipsoid",
+            Self::InvalidPolarMotion => "expected finite pole coordinates within ±10 arcseconds",
             Self::InvalidTimeCorrection => "expected finite time corrections smaller than one day",
             Self::UndefinedMidpoint => "no unique spherical midpoint for the sites",
             Self::UndefinedSolarDay => "no complete local sunrise day at this site and time",

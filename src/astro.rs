@@ -38,6 +38,7 @@ mod delta_t;
 mod events;
 mod luminaries;
 mod nodes;
+mod observer;
 mod solar_day;
 mod spk;
 pub use clock::clock_from_tt;
@@ -47,6 +48,7 @@ pub(crate) use events::{bisect, distance};
 pub(crate) use luminaries::{BODIES, motion};
 pub use luminaries::{Body, Luminaries, Motion, Planet, Position};
 pub use nodes::LunarNodes;
+pub use observer::{Observation, PolarMotion, Site, Station};
 pub use solar_day::SolarDay;
 pub use spk::{De440s, GeometricState, StateCenter, StateTarget};
 

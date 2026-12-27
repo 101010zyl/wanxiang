@@ -28,3 +28,7 @@ proptest = { version = "1.9", default-features = false, features = ["std"] }
 [[example]]
 name = "pillars"
 test = true
+
+[[example]]
+name = "observer"
+required-features = ["astro"]
