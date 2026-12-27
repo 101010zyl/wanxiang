@@ -1,6 +1,8 @@
 //! Lahiri natal charts, divisional placements and full graha drishti.
 
+mod kala;
 mod nakshatra;
+mod shadbala;
 mod strength;
 mod transits;
 mod varga;
@@ -10,7 +12,9 @@ use crate::{
     Error,
     astro::{Axes, Body, De440s, Epoch, LunarNodes, Planet},
 };
+pub use kala::KalaBala;
 pub use nakshatra::Nakshatra;
+pub use shadbala::{PlanetStrength, Shadbala, SthanaBala};
 pub use strength::{DivisionScore, Vimsopaka};
 pub use transits::{Ingress, Transits};
 pub use varga::{Division, Varga};

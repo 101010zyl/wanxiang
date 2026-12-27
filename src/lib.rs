@@ -92,6 +92,8 @@ pub enum Error {
     InvalidTimeCorrection,
     /// The site or geometry admits no unique eastern intersection.
     UndefinedAxes,
+    /// The local horizon does not bracket a complete sunrise day.
+    UndefinedSolarDay,
     /// Placidus cusps cannot be resolved at this latitude and instant.
     UndefinedHouses,
     /// A longitude, relative speed or aspect tolerance is outside its domain.
@@ -121,6 +123,7 @@ impl std::fmt::Display for Error {
             Self::InvalidLongitude => "expected a finite longitude from -180 to 180 degrees",
             Self::InvalidLatitude => "expected a finite latitude from -90 to 90 degrees",
             Self::InvalidTimeCorrection => "expected finite time corrections smaller than one day",
+            Self::UndefinedSolarDay => "no complete local sunrise day at this site and time",
             Self::UndefinedAxes => "no unique local axes at this site and time",
             Self::UnsupportedLatitude => "birth windows require latitude within ±66 degrees",
             Self::UndefinedHouses => "Placidus houses are undefined at this site and time",

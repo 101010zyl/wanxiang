@@ -116,6 +116,19 @@ if "DE440S" in os.environ:
     def natal(**query):
         return json.loads(kernel.calculate(json.dumps(query)))
 
+    strength = natal(shadbala=dict(site, latitude=0))["ok"]
+    assert abs(strength["bodies"][0]["total_virupas"] - 529.62272092) < 1e-6
+    assert natal(shadbala=dict(site, latitude=80)) == {"error": "undefined_solar_day"}
+    charts = dict(a=site, b=site, house_system="whole_sign", aspect_orb_deg=0)
+    syn = natal(western_synastry=charts)["ok"]
+    assert len(syn["aspects"]) == len(syn["overlays"]) == 10
+    assert all(p["a_in_b"] == p["b_in_a"] for p in syn["overlays"])
+    composite = natal(western_composite=charts)["ok"]
+    assert composite["bodies"] == syn["a"]["bodies"]
+    assert composite["cusps_deg"] == west["cusps_deg"]
+    assert natal(western_synastry=dict(charts, aspect_orb_deg=11)) == {"error": "invalid_aspect"}
+    assert natal(western_composite=dict(charts, house_system="placidus")) == {"error": "invalid_request"}
+
     base = dict(site, node_model="mean")
     assert natal(indian_natal=dict(base, divisions=[]))["ok"] == india
     for bad in [[9, 9], [6]]:

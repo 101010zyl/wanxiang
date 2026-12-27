@@ -3,7 +3,7 @@
 //! Wanxiang uses routines and computations derived from IAU SOFA under
 //! license via unmodified sofars 0.6.3. Wanxiang is neither provided nor
 //! endorsed by SOFA. We use its sidereal angle, obliquity, nutation,
-//! lunar node argument, geocentric TDB correction and atomic time offsets
+//! lunar node and planetary arguments, geocentric TDB correction and atomic time offsets
 //! with our own interpolation of ΔT and horizon geometry.
 //! See bindings/NOTICE-SOFARS.txt for the applicable terms.
 //!
@@ -38,6 +38,7 @@ mod delta_t;
 mod events;
 mod luminaries;
 mod nodes;
+mod solar_day;
 mod spk;
 pub use clock::clock_from_tt;
 pub(crate) use clock::{TT_RANGE, epoch_at};
@@ -46,6 +47,7 @@ pub(crate) use events::{bisect, distance};
 pub(crate) use luminaries::{BODIES, motion};
 pub use luminaries::{Body, Luminaries, Motion, Planet, Position};
 pub use nodes::LunarNodes;
+pub use solar_day::SolarDay;
 pub use spk::De440s;
 
 /// How the automatic clock estimate treats the resolved Greenwich label.
@@ -161,7 +163,7 @@ pub(crate) fn advance(angle: f64, offset: f64) -> f64 {
 }
 
 impl Axes {
-    fn from_angles(ascendant: f64, midheaven: f64) -> Self {
+    pub(crate) fn from_angles(ascendant: f64, midheaven: f64) -> Self {
         Self {
             ascendant,
             descendant: advance(ascendant, 180.0),

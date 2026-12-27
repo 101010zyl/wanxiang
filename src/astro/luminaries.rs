@@ -255,6 +255,25 @@ fn analytic(body: i32, et: f64, tdb_minus_tt: f64) -> Result<[[f64; 3]; 2], Erro
     Ok([sxp(AU_KM, &pv[0]), sxp(AU_KM / DAYSEC, &pv[1])])
 }
 
+impl Epoch {
+    // IERS fundamental arguments referred to the chart's sidereal origin.
+    // Return the mean Sun, Mercury, Venus, Mars, Jupiter and Saturn, in order.
+    pub(crate) fn mean_longitudes(self) -> [f64; 6] {
+        use sofars::fundargs::{fae03, faju03, fama03, fame03, fapa03, fasa03, fave03};
+        let t = self.tt_seconds() / (36525. * 86400.);
+        let shift = (fapa03(t) + self.dpsi).to_degrees() - self.lahiri_deg();
+        [
+            fae03(t) + std::f64::consts::PI,
+            fame03(t),
+            fave03(t),
+            fama03(t),
+            faju03(t),
+            fasa03(t),
+        ]
+        .map(|x| super::wrap(x.to_degrees() + shift))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

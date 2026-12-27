@@ -3,6 +3,7 @@
 mod aspects;
 mod houses;
 mod progressions;
+mod relationships;
 mod transits;
 use crate::{
     Error,
@@ -13,6 +14,9 @@ pub use houses::{HouseSystem, Houses};
 pub use progressions::{
     AngleMethod, PROGRESSION_YEAR_DAYS, ProgressedBody, ProgressedHouses, ProgressionEvent,
     ProgressionMethod, Progressions,
+};
+pub use relationships::{
+    Composite, CompositeBody, CompositeHouses, Overlay, StaticAspect, Synastry,
 };
 pub use transits::Transit;
 

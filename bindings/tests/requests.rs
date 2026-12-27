@@ -701,3 +701,43 @@ fn strength_yogas_and_progressed_houses_are_explicit() {
         assert_eq!(get(json!({"western_progressions":wrong})), invalid);
     }
 }
+
+#[test]
+fn relationship_and_shadbala_requests_are_strict() {
+    let birth = json!({"local":"2000-01-01T12:00:00","zone":{"offset_seconds":0}});
+    let site = json!({"birth":birth,"longitude":0,"latitude":51.5});
+    let required = json!({"error":"ephemeris_required"});
+    let invalid = json!({"error":"invalid_request"});
+    assert_eq!(get(json!({"shadbala":site})), required);
+    assert_eq!(get(json!({"shadbala":[birth,0,51.5]})), invalid);
+    let mut bad = site.clone();
+    bad["node_model"] = json!("true");
+    assert_eq!(get(json!({"shadbala":bad})), invalid);
+    for op in ["western_synastry", "western_composite"] {
+        let mut pair = json!({"a":site,"b":site,"house_system":"equal","aspect_orb_deg":0});
+        assert_eq!(get(json!({op:pair})), required);
+        for key in ["a", "b", "aspect_orb_deg", "house_system"] {
+            let mut missing = pair.clone();
+            missing.as_object_mut().unwrap().remove(key);
+            assert_eq!(get(json!({op:missing})), invalid);
+        }
+        for (key, value) in [
+            ("a", json!([birth, 0, 51.5])),
+            ("b", bad.clone()),
+            ("aspect_orb_deg", Value::Null),
+            ("house_system", json!({"equal":null})),
+            ("extra", json!(true)),
+        ] {
+            let mut q = pair.clone();
+            q[key] = value;
+            assert_eq!(get(json!({op:q})), invalid);
+        }
+        pair["house_system"] = json!("placidus");
+        let expected = if op == "western_synastry" {
+            &required
+        } else {
+            &invalid
+        };
+        assert_eq!(get(json!({op:pair})), *expected);
+    }
+}

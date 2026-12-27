@@ -97,6 +97,9 @@ Do not send positional arrays, duplicate keys or host date objects.
 | `true_nodes` | Same input as `luminaries`, verified handle required | Osculating lunar nodes and rates |
 | `planets` | Same input as `luminaries`, verified handle required | Ten directions, rates and motions, lunar mansion and quarter |
 | `western_natal` | Birth, site, house system and verified handle | Tropical angles, cusps, ten signs and houses |
+| `western_synastry` | Two birth sites, house system, orb and verified handle | Cross-chart aspects and reciprocal house placements |
+| `western_composite` | Two birth sites, whole-sign or equal houses, orb and verified handle | Midpoint axes, cusps, bodies and aspects |
+| `shadbala` | Birth, site and verified handle | Solar day, six strengths, components and totals for seven planets |
 | `indian_natal` | Birth, site, node model, optional divisions and verified handle | Lahiri placements, optional divisions, D1 yogas and divisional strength |
 | `varga` | Division, sidereal point and rising longitude, plain calculator | Part, divisional sign and house |
 | `birth_changes` | Site, house system, TT interval and verified handle | Tropical signs, houses and Lahiri quarter changes |
@@ -376,6 +379,51 @@ and non-booleans are invalid.
 
 The example gives `sunapha` with IDs 301 and 299 and `vosi` with IDs
 10 and 299. The Sun's `shodashavarga` is 12.475.
+
+### Six strengths
+
+Use a verified handle with a birth record and coordinates. No node
+model is needed. The [calculation profile](../docs/shadbala.md)
+defines the thresholds, geometric solar day and polarity choices.
+
+```json
+{"shadbala":{"birth":{"local":"2000-01-01T12:00:00","zone":{"offset_seconds":0},"corrections":{"ut1_minus_clock_seconds":0,"delta_t_seconds":0}},"longitude":0,"latitude":0}}
+```
+
+Alongside birth timing, `birth_tt_seconds`, `lahiri_deg` and `lahiri`
+axes, `clock` supplies the local solar `sunrise_date`, `apparent_hour`,
+`sunrise_tt_seconds`, `sunset_tt_seconds` and `next_sunrise_tt_seconds`.
+Missing required horizon crossings give `undefined_solar_day`.
+
+Each of the seven `bodies` has `naif`, `lahiri_deg`, `declination_deg`,
+`benefic`, the five `sthana` and [nine `kala`](../docs/kala.md) terms
+with their respective `total`, then `dig`, `chesta`, `naisargika` and
+`drik`. Read `total_virupas`, `rupas`, `required_virupas` and `ratio`
+directly. Here the Sun's 529.622721 virupas give a ratio of 1.765409.
+
+### Synastry and midpoint composites
+
+Both [operations](../docs/relationships.md) require a verified handle,
+two independent birth sites, one shared house system and an explicit
+`aspect_orb_deg` from 0 to 10 inclusive. The output includes each chart's
+time information, coordinates, `tropical` axes, `cusps_deg` and `bodies`
+(`naif`, `tropical_deg`, `sign`, `house`) under `a` and `b`. Static
+`aspects` contain `a_naif`, `b_naif`, `angle_deg` and `orb_deg`, without
+an applying or separating phase.
+
+```json
+{"western_synastry":{"a":{"birth":{"local":"2000-01-01T12:00:00","zone":{"offset_seconds":0}},"longitude":0,"latitude":51.5},"b":{"birth":{"local":"2024-04-01T12:00:00","zone":{"offset_seconds":0}},"longitude":120,"latitude":30},"house_system":"equal","aspect_orb_deg":2}}
+```
+
+Synastry checks 100 pairs, including the two Suns (a square here).
+Each of the ten `overlays` gives `naif`, `a_in_b` and `b_in_a`. All
+three natal house systems are available.
+
+Change the operation key to `western_composite` for the midpoint chart.
+It adds top-level `tropical` axes, `cusps_deg` and `bodies`. Its aspects
+compare the 45 distinct pairs within those ten bodies. The example
+gives a composite Sun at 326.307359°. Choose `equal` or `whole_sign`.
+A Placidus composite gives `invalid_request`.
 
 ### Event time
 

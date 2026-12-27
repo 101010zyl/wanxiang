@@ -1,4 +1,5 @@
 //! Optional, offline adapter shared by Python and JavaScript.
+mod charts;
 mod details;
 mod placements;
 mod timeline;
@@ -31,6 +32,9 @@ enum Request {
     MeanNodes(#[serde(deserialize_with = "object")] SkyInput),
     TrueNodes(#[serde(deserialize_with = "object")] SkyInput),
     BirthChanges(#[serde(deserialize_with = "object")] placements::BirthChanges),
+    Shadbala(#[serde(deserialize_with = "object")] charts::Site),
+    WesternSynastry(#[serde(deserialize_with = "object")] charts::Pair),
+    WesternComposite(#[serde(deserialize_with = "object")] charts::Pair),
     WesternNatal(#[serde(deserialize_with = "object")] placements::Western),
     Varga(#[serde(deserialize_with = "object")] placements::VargaInput),
     IndianNatal(#[serde(deserialize_with = "object")] placements::Indian),
@@ -211,6 +215,7 @@ fn error(e: Error) -> Code {
         Error::UnsupportedLatitude => "unsupported_latitude",
         Error::InvalidLatitude => "invalid_latitude",
         Error::InvalidTimeCorrection => "invalid_time_correction",
+        Error::UndefinedSolarDay => "undefined_solar_day",
         Error::UndefinedAxes => "undefined_axes",
         Error::UndefinedHouses => "undefined_houses",
         Error::InvalidAspect => "invalid_aspect",
@@ -660,6 +665,9 @@ fn run(input: &str, kernel: Option<&De440s<'_>>) -> Result<Value, Code> {
         Request::TrueNodes(input) => nodes(input, Some(required?)),
         Request::Planets(input) => planets(input, required?),
         Request::BirthChanges(input) => input.calculate(required?),
+        Request::Shadbala(input) => input.shadbala(required?),
+        Request::WesternSynastry(input) => input.calculate(kernel, false),
+        Request::WesternComposite(input) => input.calculate(kernel, true),
         Request::WesternNatal(input) => input.calculate(required?),
         Request::IndianNatal(input) => input.calculate(required?),
         Request::Vimshottari(input) => input.calculate(required?),

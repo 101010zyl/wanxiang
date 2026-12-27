@@ -303,6 +303,15 @@ fn compare(epoch: Epoch, kernel: &De440s<'_>) -> Result<(), wanxiang::Error> {
 }
 ```
 
+For [Shadbala](docs/shadbala.md) call `epoch.shadbala(kernel, east, latitude)`.
+Each of the seven rows exposes the six strengths and a threshold ratio.
+The solar clock requires a complete sunrise-to-sunrise day.
+
+With two Western charts, `a.synastry(&b, 2.)` tests all 100 body
+pairs and gives reciprocal house placements. Use
+`a.midpoint_composite(&b, western::CompositeHouses::Equal, 2.)` for
+the [midpoint chart](docs/relationships.md). Both examples use a 2° orb.
+
 When the birth time is uncertain, search [a window of up to 24 hours](docs/events.md#birth-time-windows)
 with `kernel.birth_changes(start, end, east, latitude, system)`.
 This reports repeated sign, house and Lahiri quarter changes even

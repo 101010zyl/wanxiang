@@ -21,6 +21,7 @@ of date conversion from birth times.
 | Secondary progressions and true solar arc | [Progressions](docs/progressions.md) | `cargo test --locked --features astro --lib --test progressions` (add `-- --include-ignored` with DE440S) |
 | Birth-time windows | [Changes](docs/events.md#birth-time-windows) | `cargo test --locked --features astro --lib --test events` |
 | D1 yoga placements and divisional strength | [Yogas](docs/yogas.md), [Vimsopaka](docs/strength.md) | `cargo test --release --locked --features astro --lib --test yogas --test strength` (add `-- --include-ignored` with DE440S) |
+| Six strengths, solar day and relationship charts | [Shadbala](docs/shadbala.md), [Kala](docs/kala.md), [Synastry and composites](docs/relationships.md) | `cargo test --release --locked --features astro --lib --test shadbala --test relationships` (add `-- --include-ignored` with DE440S) |
 | Vimshottari periods | [Vimshottari](docs/vimshottari.md) | `cargo test --locked --features astro --test vimshottari` |
 | Mean and true lunar nodes | [Lunar nodes](docs/nodes.md) | `cargo test --locked --features astro --test nodes` |
 | Mean and apparent clocks | [Solar time](docs/solar-time.md) | `cargo test --locked --all-features --test solar` |

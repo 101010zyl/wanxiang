@@ -113,6 +113,17 @@ if (process.env.DE440S) {
   const west = run({western_natal:{...site, house_system:"equal"}});
   assert.equal(west.cusps_deg[0], west.tropical.ascendant);
   assert.equal(west.bodies.length, 10);
+  const strength = run({shadbala:{...site, latitude:0}});
+  assert.equal(strength.clock.sunrise_date, "2000-01-01");
+  assert.ok(Math.abs(strength.bodies[0].total_virupas - 529.62272092) < 1e-6);
+  const charts = {a:site, b:site, house_system:"equal", aspect_orb_deg:0};
+  const syn = run({western_synastry:charts});
+  assert.equal(syn.aspects.length, 10);
+  assert.equal(syn.overlays.length, 10);
+  assert.ok(syn.aspects.every(x => x.a_naif === x.b_naif && !("phase" in x)));
+  const composite = run({western_composite:charts});
+  assert.deepEqual(composite.bodies, syn.a.bodies);
+  assert.deepEqual(composite.cusps_deg, west.cusps_deg);
   const india = run({indian_natal:{...site, node_model:"true"}});
   assert.equal(india.rahu.lahiri_deg, pair.ascending.lahiri_deg);
   assert.equal(india.ketu.lahiri_deg, pair.descending.lahiri_deg);

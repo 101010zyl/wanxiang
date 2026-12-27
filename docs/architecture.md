@@ -10,15 +10,16 @@ stem–branch relations, ten-year periods, Zi Wei natal charts and six-line
 figures. The optional `astro` feature enables four modules.
 
 - [astro](../src/astro.rs) owns time scales, apparent positions, local
-  angles, lunar nodes, both zodiac origins and longitude searches. The
-  event solver takes a longitude function. Tests can supply analytic
-  tracks without loading a planetary kernel.
+  angles, solar horizon crossings, lunar nodes, both zodiac origins and
+  longitude searches. The event solver takes a longitude function.
+  Tests can supply analytic tracks without loading a planetary kernel.
 - [western](../src/western.rs) uses those measurements to build tropical
   charts, place bodies in houses, pair aspects and find transits, returns
-  and progressed contacts. Progressed angles reuse the natal house geometry.
+  and progressed contacts. Synastry and composites use two natal charts.
+  Progressed angles reuse the natal house geometry.
 - [indian](../src/indian.rs) uses the same measurements for Lahiri natal
   charts, lunar quarters, sixteen divisional placements, graha drishti,
-  yoga placements, divisional strength, Vimshottari periods and transits.
+  yoga placements, divisional strength, Shadbala, Vimshottari periods and transits.
 - [sensitivity](../src/sensitivity.rs) combines house and sign changes
   with Lahiri quarter changes for a birth window.
 
@@ -57,6 +58,8 @@ supplies Gregorian dates, times and offsets with its system clock disabled.
 | Which Vimshottari periods contain birth? | [vimshottari.rs](../src/indian/vimshottari.rs) | [Major and minor periods](vimshottari.md) use lunar longitude, a fixed year length and offsets from birth. |
 | What moves in secondary progressions or solar arc? | [progressions.rs](../src/western/progressions.rs) | Map [target TT to ephemeris TT](progressions.md) and reuse the transit solver for moving-to-natal contacts. |
 | How are progressed houses calculated? | [houses.rs](../src/western/houses.rs) | Apply the chosen [meridian progression](progressions.md#angles-and-houses) before computing axes and cusps. |
+| How are two charts compared? | [relationships.rs](../src/western/relationships.rs) | Use [cross-chart pairs or zodiac midpoints](relationships.md) with static aspects. |
+| How do the six strengths combine? | [shadbala.rs](../src/indian/shadbala.rs), [kala.rs](../src/indian/kala.rs) | Use [solar crossings](../src/astro/solar_day.rs) and Lahiri placements for the [six contributions](shadbala.md). |
 | Which D1 combinations apply? | [yogas.rs](../src/indian/yogas.rs) | Check [angular placements and adjacent signs](yogas.md) independently of strength. |
 | How do the divisions combine? | [strength.rs](../src/indian/strength.rs) | Apply [four weighting schemes](strength.md) to the seven classical planets using D1 relationships. |
 | Which divisional sign and house? | [varga.rs](../src/indian/varga.rs) | Use [the same division](nakshatra.md#sixteen-parashari-divisions) for a point and the rising longitude. |

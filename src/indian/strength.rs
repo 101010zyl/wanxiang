@@ -1,4 +1,4 @@
-use super::{Body, Chart, Division, sign_lord};
+use super::{Body, Chart, Division, Graha, sign_lord};
 
 /// One term of a Vimsopaka Bala calculation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -82,6 +82,23 @@ fn points(body: Body, lord: Body, lord_house: u8) -> u8 {
 }
 
 impl Chart {
+    pub(super) fn division_score(&self, p: &Graha, factor: u8) -> DivisionScore {
+        let body = p.planet.body;
+        let division = Division::new(factor).unwrap();
+        let (_, sign) = division
+            .part_and_sign(p.planet.position.lahiri_deg)
+            .unwrap();
+        let lord = sign_lord(sign);
+        let r = self.placement(lord).unwrap().placement.nakshatra;
+        let points = points(body, lord, r.rashi_house(p.placement.nakshatra));
+        DivisionScore {
+            division,
+            sign,
+            lord,
+            points,
+        }
+    }
+
     /// Score one classical planet over all four division groups.
     /// Use the D1 positions of the body and each sign lord for temporary
     /// friendship throughout. Outer planets return `None`.
@@ -89,22 +106,11 @@ impl Chart {
         let p = self.placement(body)?;
         let mut sums = [0u16; 4];
         let divisions = WEIGHTS.map(|(factor, weights)| {
-            let division = Division::new(factor).unwrap();
-            let (_, sign) = division
-                .part_and_sign(p.planet.position.lahiri_deg)
-                .unwrap();
-            let lord = sign_lord(sign);
-            let r = self.placement(lord).unwrap().placement.nakshatra;
-            let points = points(body, lord, r.rashi_house(p.placement.nakshatra));
+            let term = self.division_score(p, factor);
             for (total, weight) in sums.iter_mut().zip(weights) {
-                *total += u16::from(weight * points);
+                *total += u16::from(weight * term.points);
             }
-            DivisionScore {
-                division,
-                sign,
-                lord,
-                points,
-            }
+            term
         });
         let [shadvarga, saptavarga, dashavarga, shodashavarga] = sums.map(|s| f64::from(s) / 40.);
         Some(Vimsopaka {
