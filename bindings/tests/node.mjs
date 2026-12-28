@@ -113,6 +113,19 @@ if (process.env.DE440S) {
   const kernel = load_de440s(await readFile(process.env.DE440S));
   const run = q => JSON.parse(kernel.calculate(JSON.stringify(q))).ok;
   const seen = run({observe});
+  const local_events = {date:"2016-12-31",naif:10,longitude:0.86,latitude:0,height_m:0,
+    altitude_deg:0,radius_km:0,refraction_deg:0,orientation:{iers}};
+  const events = run({local_events});
+  assert.equal(events.duration_seconds,86401);
+  assert.equal(events.time_model,"iers");
+  assert.equal(events.iers.mjd,57753);
+  assert.equal(events.events.at(-1).kind,"lower_transit");
+  assert.ok(events.events.at(-1).elapsed_seconds >= 86400);
+  for (const [edit,code] of [[{altitude_deg:91},"invalid_event_search"],
+      [{orientation:{iers:{...iers,tomorrow:undefined}}},"outside_eop"]]) {
+    const q = {local_events:{...local_events,...edit}};
+    assert.deepEqual(JSON.parse(kernel.calculate(JSON.stringify(q))),{error:code});
+  }
   assert.equal(seen.time_model,"iers");
   assert.equal(seen.iers.fraction,0.5);
   assert.equal(seen.iers.source_sha256,iers.source_sha256);
@@ -143,6 +156,7 @@ if (process.env.DE440S) {
     bytes.fill(0);
     assert.deepEqual(JSON.parse(subset.calculate(JSON.stringify({planets}))).ok, sky);
     assert.deepEqual(JSON.parse(subset.calculate(JSON.stringify({observe}))).ok, seen);
+    assert.deepEqual(JSON.parse(subset.calculate(JSON.stringify({local_events}))).ok, events);
     const edge = {geometric_state:{...input, tdb_seconds:1673006400}};
     assert.deepEqual(JSON.parse(subset.calculate(JSON.stringify(edge))), {error:"outside_ephemeris"});
     subset.free();

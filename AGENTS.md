@@ -15,6 +15,7 @@ of date conversion from birth times.
 | Event time and local labels | [Time conversion](docs/astronomy.md#event-time) | `cargo test --locked --all-features --test astro` |
 | Geocentric positions, motion and lunar mansions | [Positions](docs/luminaries.md), [nakshatra](docs/nakshatra.md) | `cargo test --locked --features astro --test luminaries --test nakshatra` |
 | Daily Earth orientation | [IERS samples](docs/eop.md) | `cargo test --locked --features astro --test eop` and `python -m unittest discover -s tools -p test_eop.py` |
+| Altitude crossings and meridian transits | [Local events](docs/local-events.md) | `cargo test --locked --features astro --lib local_events` and `cargo test --locked --release --features astro --test local_events --test civil_subset -- --ignored` with DE440S |
 | Earth-based observations | [Observer](docs/observer.md) | `cargo test --locked --features astro --lib --test observer` (add `-- --include-ignored` with DE440S) |
 | Native natal charts | [Architecture](docs/architecture.md) | `cargo test --locked --features astro --test natal` (add `-- --include-ignored` with DE440S) |
 | Houses and divisional placements | [Houses](docs/houses.md), [Sixteen divisions](docs/nakshatra.md#sixteen-parashari-divisions) | `cargo test --locked --features astro --test houses --test nakshatra --test varga` |

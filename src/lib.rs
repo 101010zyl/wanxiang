@@ -108,7 +108,7 @@ pub enum Error {
     UndefinedHouses,
     /// A longitude, relative speed or aspect tolerance is outside its domain.
     InvalidAspect,
-    /// A TT search interval or list of longitude targets is invalid.
+    /// An event interval, target list or horizon rule is invalid.
     InvalidEventSearch,
     /// Supplied bytes do not match the selected DE440s format.
     InvalidEphemeris,
@@ -143,7 +143,7 @@ impl std::fmt::Display for Error {
             Self::UnsupportedLatitude => "birth windows require latitude within ±66 degrees",
             Self::UndefinedHouses => "Placidus houses are undefined at this site and time",
             Self::InvalidAspect => "invalid aspect longitude, speed or orb",
-            Self::InvalidEventSearch => "invalid TT interval or longitude targets",
+            Self::InvalidEventSearch => "invalid event interval, targets or horizon",
             Self::InvalidEphemeris => "unexpected bytes for the selected DE440s format",
             Self::OutsideEphemeris => "time outside the selected ephemeris",
             Self::LeapSecond => "leap-second input is unsupported",

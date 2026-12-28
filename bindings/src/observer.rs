@@ -4,7 +4,10 @@ use super::{
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
-use wanxiang::astro::{EopSample, PolarMotion, Site, earth_orientation};
+use wanxiang::astro::{
+    DayClock, EopSample, Horizon, HorizonStatus, LocalEventKind, PolarMotion, Site,
+    earth_orientation,
+};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -78,15 +81,22 @@ impl From<Sample> for EopSample {
     }
 }
 
+impl Iers {
+    fn validate_source(&self) -> Result<(), Code> {
+        if self.source_sha256.len() != 64
+            || !self.source_sha256.bytes().all(|b| b.is_ascii_hexdigit())
+        {
+            return Err("invalid_request");
+        }
+        Ok(())
+    }
+}
+
 impl Orientation {
     fn at(self, local: String, zone: Zone) -> Result<(Epoch, PolarMotion, Value), Code> {
         let (pole, corrections) = match self {
             Self::Iers(i) => {
-                if i.source_sha256.len() != 64
-                    || !i.source_sha256.bytes().all(|b| b.is_ascii_hexdigit())
-                {
-                    return Err("invalid_request");
-                }
+                i.validate_source()?;
                 let t = resolve(local_time(&local)?, zone)?;
                 let o = earth_orientation(t, i.today.into(), i.tomorrow.map(Into::into))
                     .map_err(error)?;
@@ -154,6 +164,88 @@ impl Input {
         result["altitude_deg"] = json!(o.altitude_deg);
         result["range_km"] = json!(o.range_km);
         result["light_time_seconds"] = json!(o.light_time_seconds);
+        Ok(result)
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Events {
+    date: String,
+    naif: i32,
+    longitude: f64,
+    latitude: f64,
+    height_m: f64,
+    orientation: Orientation,
+    altitude_deg: f64,
+    refraction_deg: f64,
+    radius_km: f64,
+}
+
+impl Events {
+    pub(super) fn calculate(self, kernel: &De440s<'_>) -> Result<Value, Code> {
+        let date: super::NaiveDate = self.date.parse().map_err(|_| "invalid_date")?;
+        if date.to_string() != self.date {
+            return Err("invalid_date");
+        }
+        let body = timeline::body(self.naif).map_err(|_| "invalid_request")?;
+        let site = Site {
+            east_deg: self.longitude,
+            latitude_deg: self.latitude,
+            height_m: self.height_m,
+        };
+        let horizon = Horizon {
+            altitude_deg: self.altitude_deg,
+            refraction_deg: self.refraction_deg,
+            radius_km: self.radius_km,
+        };
+        let mut result = json!({"date":self.date, "naif":self.naif, "ephemeris":"de440s"});
+        let clock = match self.orientation {
+            Orientation::Estimate(p) => DayClock::Estimate(PolarMotion {
+                xp_arcsec: p.xp_arcsec,
+                yp_arcsec: p.yp_arcsec,
+            }),
+            Orientation::Iers(i) => {
+                i.validate_source()?;
+                let today = i.today;
+                let tomorrow = i.tomorrow.ok_or("outside_eop")?;
+                result["iers"] = json!({
+                    "source_sha256": i.source_sha256, "mjd": today.mjd,
+                    "dut1_predicted": today.dut1_predicted || tomorrow.dut1_predicted,
+                    "polar_motion_predicted": today.polar_motion_predicted || tomorrow.polar_motion_predicted,
+                });
+                DayClock::Iers {
+                    today: today.into(),
+                    tomorrow: tomorrow.into(),
+                }
+            }
+            Orientation::Explicit(_) => return Err("invalid_request"),
+        };
+        let day = kernel
+            .local_events(date, body, site, clock, horizon)
+            .map_err(error)?;
+        result["time_model"] = json!(day.time_model.map(super::model_name).unwrap_or("iers"));
+        result["duration_seconds"] = json!(day.duration_seconds);
+        result["status"] = json!(match day.status {
+            HorizonStatus::AlwaysAbove => "always_above",
+            HorizonStatus::AlwaysBelow => "always_below",
+            HorizonStatus::Crossing => "crossing",
+            HorizonStatus::Grazing => "grazing",
+            HorizonStatus::Unresolved => "unresolved",
+        });
+        result["events"] = Value::Array(day.events.iter().map(|e| {
+            let kind = match e.kind {
+                LocalEventKind::Rise => "rise",
+                LocalEventKind::Set => "set",
+                LocalEventKind::Grazing => "grazing",
+                LocalEventKind::UpperTransit => "upper_transit",
+                LocalEventKind::LowerTransit => "lower_transit",
+            };
+            json!({
+                "kind":kind, "elapsed_seconds":e.elapsed_seconds, "tt_seconds":e.tt_seconds,
+                "altitude_deg":e.altitude_deg, "solar_deflection_limited":e.solar_deflection_limited
+            })
+        }).collect());
         Ok(result)
     }
 }

@@ -137,6 +137,7 @@ one [possible error](#errors) at a supported entry point. TT means
 | `from_tt` | Either | TT seconds and zone | Local date and time with the event offset | `clock_gap` |
 | `luminaries` | Either | Civil time and optional corrections | Sun, Moon, lunar mansion and quarter using built-in or DE440s positions | `outside_ephemeris` |
 | `mean_nodes` | Either | Same as `luminaries` | IERS mean lunar nodes and rates | `invalid_time` |
+| `local_events` | Kernel | Greenwich date, site, body, daily clock and horizon | [Altitude contacts and transits](#local-events) | `invalid_event_search` |
 | `observe` | Kernel | Civil time, WGS84 site, body ID and orientation | [Airless observation](#observations-from-earth) and station state | `outside_eop` |
 | `geometric_state` | Kernel | Target and center IDs, TDB seconds | J2000 position, velocity and distance | `outside_ephemeris` |
 | `planets` | Kernel | Same as `luminaries` | Ten directions, rates and motions, lunar mansion and quarter | `unknown_zone` |
@@ -354,6 +355,33 @@ give `invalid_dut1`, `invalid_height` or `invalid_polar_motion`. No fallback.
 - `range_km` and `light_time_seconds` describe the geometric light path.
   Inspect [`solar_deflection_limited`](../docs/observer.md#solar-alignment)
   before interpreting a direction near solar conjunction.
+
+### Local events
+
+Search one [Greenwich day](../docs/local-events.md) for airless center
+crossings, upper-limb contacts or twilight, and local meridian transits.
+For civil twilight at longitude 0°, latitude 51.5° N use
+
+```json
+{"local_events":{"date":"2024-06-21","naif":10,"longitude":0,"latitude":51.5,"height_m":0,
+"orientation":{"estimate":{"xp_arcsec":0,"yp_arcsec":0}},
+"altitude_deg":-6,"refraction_deg":0,"radius_km":0}}
+```
+
+Supply all three horizon fields. Use a positive `radius_km` for the
+upper limb, and `refraction_deg` for a constant upward shift. The
+orientation accepts the `estimate` or `iers` shape from [observe](#observations-from-earth).
+The latter requires both midnights. Single-instant `explicit` corrections
+and local zones are unsupported for this operation.
+
+The result gives `date`, `naif`, `ephemeris`, `time_model`, `duration_seconds`,
+`status` and chronological `events`. IERS results include `iers` with the
+source digest, opening MJD and each prediction flag combined over the day.
+Status is `always_above`, `always_below`, `crossing`, `grazing` or
+`unresolved`. Events give `kind` (`rise`, `set`, `grazing`, `upper_transit`
+or `lower_transit`), `elapsed_seconds` since midnight, `tt_seconds`,
+airless center `altitude_deg` and `solar_deflection_limited`.
+The next midnight is excluded. Preserve values ≥86400 during leap insertions.
 
 ### Geometric states
 

@@ -3,7 +3,7 @@
 
 use wanxiang::{
     DateTime, Error,
-    astro::{Body, De440s, Epoch, PolarMotion, Site, StateCenter, StateTarget},
+    astro::{Body, DayClock, De440s, Epoch, Horizon, PolarMotion, Site, StateCenter, StateTarget},
 };
 
 #[test]
@@ -91,6 +91,18 @@ fn civil_subset() {
             height_m: 1000.,
         };
         for planet in planets {
+            let events = |kernel: &De440s<'_>| {
+                kernel
+                    .local_events(
+                        time.date_naive(),
+                        planet.body,
+                        site,
+                        DayClock::Estimate(PolarMotion::ZERO),
+                        Horizon::center(0.),
+                    )
+                    .unwrap()
+            };
+            assert_eq!(events(&full), events(&subset));
             assert_eq!(
                 epoch
                     .observe(&subset, planet.body, site, PolarMotion::ZERO)

@@ -857,3 +857,26 @@ fn observe_requires_a_named_orientation_and_dated_records() {
         assert_eq!(get(json!({"observe":input}))["error"], "invalid_request");
     }
 }
+
+#[test]
+fn local_events_require_a_complete_day_request() {
+    let mut q = json!({"local_events":{
+        "date":"2024-06-21","naif":10,"longitude":0,"latitude":51.5,"height_m":0,
+        "altitude_deg":-6,"radius_km":0,"refraction_deg":0,
+        "orientation":{"estimate":{"xp_arcsec":0,"yp_arcsec":0}}
+    }});
+    assert_eq!(get(q.clone())["error"], "ephemeris_required");
+    for key in [
+        "orientation",
+        "altitude_deg",
+        "radius_km",
+        "refraction_deg",
+        "date",
+    ] {
+        let mut bad = q.clone();
+        bad["local_events"].as_object_mut().unwrap().remove(key);
+        assert_eq!(get(bad)["error"], "invalid_request");
+    }
+    q["local_events"]["zone"] = json!({"offset_seconds":7200});
+    assert_eq!(get(q)["error"], "invalid_request");
+}

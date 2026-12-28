@@ -102,6 +102,17 @@ if "DE440S" in os.environ:
     def observation(**change):
         return json.loads(kernel.calculate(json.dumps({"observe": observe | change})))
 
+    local = dict(date="2024-06-21", naif=10, longitude=0, latitude=90, height_m=0,
+                 altitude_deg=-6, radius_km=0, refraction_deg=0,
+                 orientation=dict(estimate=dict(xp_arcsec=0, yp_arcsec=0)))
+    def day(**edits):
+        return json.loads(kernel.calculate(json.dumps(dict(local_events=local | edits))))
+
+    assert day()["ok"]["status"] == "always_above"
+    assert day(latitude=-90)["ok"]["status"] == "always_below"
+    assert day(latitude=-90)["ok"]["events"] == []
+    assert day(date="2024-6-1") == {"error": "invalid_date"}
+    assert day(orientation=observe["orientation"]) == {"error": "invalid_request"}
     seen = observation()["ok"]
     assert seen["time_model"] == "explicit" and seen["offset_seconds"] == 28800
     assert abs(seen["right_ascension_deg"] - 166.22049106) < 1e-8

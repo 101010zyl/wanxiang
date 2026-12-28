@@ -31,6 +31,7 @@ enum Request {
     ToTt(#[serde(deserialize_with = "object")] SkyInput),
     FromTt(#[serde(deserialize_with = "object")] EventTime),
     Luminaries(#[serde(deserialize_with = "object")] SkyInput),
+    LocalEvents(#[serde(deserialize_with = "object")] observer::Events),
     Observe(#[serde(deserialize_with = "object")] observer::Input),
     GeometricState(#[serde(deserialize_with = "object")] StateInput),
     Planets(#[serde(deserialize_with = "object")] SkyInput),
@@ -341,12 +342,16 @@ fn estimated_axes(input: SiteInput) -> Result<Value, Code> {
     Ok(result)
 }
 
-fn add_estimate(result: &mut Value, time: TimeEstimate) {
-    result["time_model"] = json!(match time.model {
+fn model_name(model: TimeModel) -> &'static str {
+    match model {
         TimeModel::Historical => "historical",
         TimeModel::Estimated => "estimated",
         TimeModel::Projected => "projected",
-    });
+    }
+}
+
+fn add_estimate(result: &mut Value, time: TimeEstimate) {
+    result["time_model"] = json!(model_name(time.model));
     result["ut1_minus_clock_seconds"] = json!(time.ut1_minus_clock_seconds);
     result["delta_t_seconds"] = json!(time.delta_t_seconds);
 }
@@ -711,6 +716,7 @@ fn run(input: &str, kernel: Option<&De440s<'_>>) -> Result<Value, Code> {
         Request::Luminaries(input) => luminaries(input, kernel),
         Request::MeanNodes(input) => nodes(input, None),
         Request::TrueNodes(input) => nodes(input, Some(required?)),
+        Request::LocalEvents(input) => input.calculate(required?),
         Request::Observe(input) => input.calculate(required?),
         Request::GeometricState(input) => geometric_state(input, required?),
         Request::Planets(input) => planets(input, required?),

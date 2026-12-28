@@ -270,6 +270,8 @@ your own corrections. [Python and WASM](bindings/README.md#observations-from-ear
 accept the same three choices of clock source as Rust.
 The [Rust example](examples/observer.rs) gives the Moon's apparent
 equatorial and airless horizontal coordinates, range and light time.
+Search a [day of local events](docs/local-events.md) with
+`kernel.local_events` for altitude crossings, twilight and transits.
 Natal charts continue to use geocentric planetary positions.
 
 For [tropical houses](docs/houses.md) call `epoch.houses(east, 51.5, system)`

@@ -69,10 +69,19 @@ pub fn earth_orientation(
 ) -> Result<EarthOrientation, Error> {
     solar::civil_time(instant)?;
     let utc = instant.naive_utc();
-    let date = utc.date();
+    let elapsed = f64::from(utc.num_seconds_from_midnight()) + f64::from(utc.nanosecond()) * 1e-9;
+    at_elapsed(utc.date(), elapsed, today, tomorrow)
+}
+
+// A continuous search can also land inside an inserted second.
+pub(super) fn at_elapsed(
+    date: NaiveDate,
+    elapsed: f64,
+    today: EopSample,
+    tomorrow: Option<EopSample>,
+) -> Result<EarthOrientation, Error> {
     today.validate(date)?;
     let tai = tai_minus_utc(date)?;
-    let elapsed = f64::from(utc.num_seconds_from_midnight()) + f64::from(utc.nanosecond()) * 1e-9;
     let next_date = date.succ_opt().ok_or(Error::OutsideEop)?;
     if let Some(next) = tomorrow {
         next.validate(next_date)?;
